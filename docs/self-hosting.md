@@ -43,6 +43,8 @@ Database migrations run when the container starts.
 
 All data is one SQLite file in the `fullscope-data` volume.
 
+To move your data to another install, or keep a readable copy, use **Export** in the app ([format](export-format.md)).
+
 ```sh
 # Back up (safe while running)
 docker compose exec fullscope python -c "import sqlite3; sqlite3.connect('/data/fullscope.db').backup(sqlite3.connect('/data/backup.db'))"

@@ -29,7 +29,7 @@ def list_accounts(db: Session) -> list[Account]:
     return list(db.scalars(select(Account).order_by(Account.name_key)))
 
 
-def _set_name(db: Session, account: Account, name: str) -> None:
+def set_name(db: Session, account: Account, name: str) -> None:
     name = name.strip()
     if not 1 <= len(name) <= NAME_MAX:
         raise InvalidAccount(f"Name must be 1 to {NAME_MAX} characters.")
@@ -45,7 +45,7 @@ def create_account(db: Session, name: str, account_type: AccountType, currency: 
     if currency not in MINOR_UNITS:
         raise InvalidAccount(f"{currency!r} is not an ISO 4217 currency code.")
     account = Account(type=account_type, currency=currency, created_at=datetime.now(UTC))
-    _set_name(db, account, name)
+    set_name(db, account, name)
     db.add(account)
     db.commit()
     return account
@@ -68,7 +68,7 @@ def update_account(
     """
     account = _get(db, account_id)
     if name is not None:
-        _set_name(db, account, name)
+        set_name(db, account, name)
     if account_type is not None:
         changes_kind = kind_of(account_type) != kind_of(AccountType(account.type))
         has_balances = db.scalar(select(Balance.id).where(Balance.account_id == account_id))
