@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import secrets
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -70,7 +71,7 @@ def create_account(db: Session, setup_code: str, username: str, password: str) -
     global _setup_code
     if not setup_needed(db):
         raise AccountExists("An account already exists.")
-    if _setup_code is None or not secrets.compare_digest(setup_code, _setup_code):
+    if _setup_code is None or not secrets.compare_digest(setup_code.encode(), _setup_code.encode()):
         raise WrongSetupCode("Wrong setup code. It is in the container log.")
     if not username.strip():
         raise SetupError("Username is required.")
@@ -90,23 +91,28 @@ def reset_account(db: Session) -> None:
 
 # --- Sign-in rate limit: in memory, for the whole app (one account).
 
+# An attempt counts as a failure from the start, under the lock, so parallel requests
+# can't all pass the check before any of them fails. Success clears the list.
 _failures: list[float] = []
+_failures_lock = threading.Lock()
 
 
 def _monotonic() -> float:
     return time.monotonic()
 
 
-def _recent_failures() -> list[float]:
-    cutoff = _monotonic() - FAILURE_WINDOW_SECONDS
-    _failures[:] = [t for t in _failures if t > cutoff]
-    return _failures
+def _count_attempt() -> None:
+    with _failures_lock:
+        cutoff = _monotonic() - FAILURE_WINDOW_SECONDS
+        _failures[:] = [t for t in _failures if t > cutoff]
+        if len(_failures) >= MAX_FAILURES:
+            raise TooManyFailures
+        _failures.append(_monotonic())
 
 
 def sign_in(db: Session, username: str, password: str) -> str | None:
     """Return a new session token, or None for a wrong username or password."""
-    if len(_recent_failures()) >= MAX_FAILURES:
-        raise TooManyFailures
+    _count_attempt()
     user = db.scalar(select(User))
     known = user is not None and user.username == username
     ok = False
@@ -117,9 +123,9 @@ def sign_in(db: Session, username: str, password: str) -> str | None:
         except VerifyMismatchError:
             pass
     if not ok:
-        _failures.append(_monotonic())
         return None
-    _failures.clear()
+    with _failures_lock:
+        _failures.clear()
     return _start_session(db)
 
 

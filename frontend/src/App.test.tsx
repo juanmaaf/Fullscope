@@ -51,3 +51,13 @@ test("says so when the server is down", async () => {
   render(<App />);
   expect(await screen.findByText("Can't reach the Fullscope server.")).toBeTruthy();
 });
+
+test("says so when sign-in can't reach the server", async () => {
+  const fetchMock = stubStatus(false, false);
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText("Username"), { target: { value: "owner" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "anything" } });
+  fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+});

@@ -1,4 +1,5 @@
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -71,6 +72,12 @@ def test_setup_needs_the_logged_code(client: TestClient) -> None:
     assert status(client)["setup_needed"]
 
 
+def test_non_ascii_setup_code_is_just_wrong(client: TestClient) -> None:
+    client.get("/api/auth/status")
+    form = {"setup_code": "é", "username": "owner", "password": PASSWORD}
+    assert client.post("/api/auth/setup", json=form).status_code == 403
+
+
 @pytest.mark.parametrize("password", ["x" * 11, "x" * 1025])
 def test_setup_rejects_password_length(
     client: TestClient, caplog: pytest.LogCaptureFixture, password: str
@@ -119,6 +126,24 @@ def test_sixth_failure_locks_sign_in_until_the_window_passes(
     assert sign_in(client) == 429
     now += service.FAILURE_WINDOW_SECONDS + 1
     assert sign_in(client) == 204
+
+
+def test_parallel_failures_cannot_exceed_the_limit(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    set_up(client, caplog)
+
+    def attempt(_: int) -> str:
+        with SessionLocal() as db:
+            try:
+                return "signed in" if service.sign_in(db, "owner", WRONG) else "wrong"
+            except service.TooManyFailures:
+                return "locked"
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        results = list(pool.map(attempt, range(10)))
+    assert results.count("wrong") == service.MAX_FAILURES
+    assert results.count("locked") == 10 - service.MAX_FAILURES
 
 
 def test_stored_secrets_are_hashes(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:

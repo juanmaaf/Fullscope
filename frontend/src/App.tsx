@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AuthForm, post, setupFields, signInFields, type AuthStatus } from "./auth";
+import { AuthForm, post, setupFields, signInFields, unreachable, type AuthStatus } from "./auth";
 
 export default function App() {
   const [status, setStatus] = useState<AuthStatus | "loading" | "down">("loading");
@@ -14,7 +14,8 @@ export default function App() {
   useEffect(refresh, [refresh]);
 
   async function signOut() {
-    await post("/api/auth/logout");
+    // If the server is down, refresh() says so.
+    await post("/api/auth/logout").catch(() => null);
     refresh();
   }
 
@@ -22,7 +23,7 @@ export default function App() {
     <main className="mx-auto max-w-xl p-8">
       <h1 className="text-2xl font-semibold">Fullscope</h1>
       {status === "loading" && <p className="mt-2">Loading…</p>}
-      {status === "down" && <p className="mt-2">Can't reach the Fullscope server.</p>}
+      {status === "down" && <p className="mt-2">{unreachable}</p>}
       {typeof status === "object" && status.setup_needed && (
         <AuthForm title="Create your account" path="/api/auth/setup" fields={setupFields} onDone={refresh} />
       )}

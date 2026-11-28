@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 
 // Sign-in API (backend/fullscope/auth/routes.py).
+export const unreachable = "Can't reach the Fullscope server.";
+
 export type AuthStatus = { setup_needed: boolean; signed_in: boolean };
 
 export function post(path: string, body: unknown = {}): Promise<Response> {
@@ -39,8 +41,10 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const response = await post(path, Object.fromEntries(new FormData(event.currentTarget)));
-    if (response.ok) onDone();
+    const body = Object.fromEntries(new FormData(event.currentTarget));
+    const response = await post(path, body).catch(() => null);
+    if (response === null) setError(unreachable);
+    else if (response.ok) onDone();
     else setError(await errorMessage(response));
   }
 

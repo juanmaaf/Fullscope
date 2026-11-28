@@ -14,10 +14,10 @@ Open <http://localhost:8080>.
 
 ## First run
 
-Fullscope asks you to create its one account. The form needs a one-time setup code, printed in the log so only someone with access to the host can claim the install:
+Fullscope asks you to create its one account. The form needs a one-time setup code, printed in the log so only someone with access to the host can claim the install. Each restart prints a new one; only the latest works:
 
 ```sh
-docker compose logs fullscope | grep "setup code"
+docker compose logs fullscope | grep "setup code" | tail -n 1
 ```
 
 ## Forgotten password
