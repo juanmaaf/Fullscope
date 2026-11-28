@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Accounts } from "./accounts";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
+import { BaseCurrencyPrompt, Rates } from "./rates";
 
 export default function App() {
   const [status, setStatus] = useState<AuthStatus | "loading" | "down">("loading");
@@ -37,9 +38,31 @@ export default function App() {
           <button onClick={signOut} className="mt-4 rounded border px-3 py-1">
             Sign out
           </button>
-          <Accounts />
+          <SignedIn />
         </>
       )}
     </main>
+  );
+}
+
+// Until the base currency is chosen, ask for it above the accounts (ADR-0010).
+function SignedIn() {
+  const [base, setBase] = useState<string | null | undefined>(undefined);
+
+  const loadBase = useCallback(() => {
+    fetch("/api/base-currency")
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
+      .then((body: { code: string | null }) => setBase(body.code))
+      .catch(() => setBase(undefined));
+  }, []);
+
+  useEffect(loadBase, [loadBase]);
+
+  return (
+    <>
+      {base === null && <BaseCurrencyPrompt onSet={loadBase} />}
+      <Accounts />
+      {base && <Rates base={base} />}
+    </>
   );
 }

@@ -13,7 +13,11 @@ function json(body: unknown, status = 200): Response {
 
 function stubStatus(setup_needed: boolean, signed_in: boolean) {
   const fetchMock = vi.fn((path: string) =>
-    Promise.resolve(path === "/api/accounts" ? json([]) : json({ setup_needed, signed_in })),
+    Promise.resolve(
+      path === "/api/auth/status"
+        ? json({ setup_needed, signed_in })
+        : json(path === "/api/base-currency" ? { code: null } : []),
+    ),
   );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -62,4 +66,10 @@ test("says so when sign-in can't reach the server", async () => {
   fetchMock.mockRejectedValueOnce(new TypeError("offline"));
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+});
+
+test("asks for the base currency until it is set", async () => {
+  stubStatus(false, true);
+  render(<App />);
+  expect(await screen.findByLabelText("Base currency")).toBeTruthy();
 });

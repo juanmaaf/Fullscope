@@ -10,3 +10,4 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Sign-in with one local account. **After upgrading:** open Fullscope and create the account with the setup code from `docker compose logs fullscope` ([self-hosting](docs/self-hosting.md#first-run)).
 - Accounts: assets and liabilities, each with a type and a currency.
 - Balances: record an account's balance on any date.
+- Base currency, chosen once, and dated exchange rates you enter.
