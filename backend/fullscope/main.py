@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from fullscope import settings
+from fullscope.accounts import routes as accounts
 from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
 from fullscope.db import SessionLocal
@@ -30,6 +31,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth.router)
+app.include_router(accounts.router)
 
 
 @app.get("/api/health")

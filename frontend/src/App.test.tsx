@@ -12,7 +12,9 @@ function json(body: unknown, status = 200): Response {
 }
 
 function stubStatus(setup_needed: boolean, signed_in: boolean) {
-  const fetchMock = vi.fn().mockResolvedValue(json({ setup_needed, signed_in }));
+  const fetchMock = vi.fn((path: string) =>
+    Promise.resolve(path === "/api/accounts" ? json([]) : json({ setup_needed, signed_in })),
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

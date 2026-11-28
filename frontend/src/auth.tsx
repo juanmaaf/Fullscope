@@ -1,23 +1,8 @@
 import { useState, type FormEvent } from "react";
+import { attempt, post } from "./api";
 
 // Sign-in API (backend/fullscope/auth/routes.py).
-export const unreachable = "Can't reach the Fullscope server.";
-
 export type AuthStatus = { setup_needed: boolean; signed_in: boolean };
-
-export function post(path: string, body: unknown = {}): Promise<Response> {
-  return fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-async function errorMessage(response: Response): Promise<string> {
-  const body: unknown = await response.json().catch(() => null);
-  const detail = (body as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" ? detail : "Something went wrong. Check the form.";
-}
 
 type Field = { name: string; label: string; type: string; autoComplete: string };
 
@@ -41,11 +26,9 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const body = Object.fromEntries(new FormData(event.currentTarget));
-    const response = await post(path, body).catch(() => null);
-    if (response === null) setError(unreachable);
-    else if (response.ok) onDone();
-    else setError(await errorMessage(response));
+    const message = await attempt(post(path, Object.fromEntries(new FormData(event.currentTarget))));
+    if (message) setError(message);
+    else onDone();
   }
 
   return (
