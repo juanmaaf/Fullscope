@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { unreachable } from "./api";
+import { today, unreachable } from "./api";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
 type Line = {
@@ -24,7 +24,6 @@ type Summary = {
 };
 export type Point = { date: string; net_worth: string; incomplete: boolean };
 
-const today = () => new Date().toLocaleDateString("en-CA");
 
 // A liability's value is an amount owed: shown with the opposite sign, as text.
 export function owed(value: string): string {

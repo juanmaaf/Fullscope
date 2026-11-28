@@ -22,6 +22,10 @@ const types: Record<Kind, Record<string, string>> = {
   },
 };
 
+export function typeLabel(type: string): string {
+  return types.asset[type] ?? types.liability[type] ?? type;
+}
+
 const sections: [Kind, string][] = [
   ["asset", "Assets"],
   ["liability", "Liabilities"],

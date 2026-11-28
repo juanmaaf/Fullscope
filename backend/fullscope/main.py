@@ -38,6 +38,7 @@ app.include_router(accounts.router)
 app.include_router(balances.router)
 app.include_router(rates.router)
 app.include_router(networth.router)
+app.include_router(networth.allocation_router)
 
 
 @app.get("/api/health")

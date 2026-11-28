@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Accounts } from "./accounts";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
+import { Allocation } from "./allocation";
 import { NetWorth } from "./networth";
 import { BaseCurrencyPrompt, Rates } from "./rates";
 
@@ -49,7 +50,7 @@ export default function App() {
 // Until the base currency is chosen, ask for it above the accounts (ADR-0010).
 function SignedIn() {
   const [base, setBase] = useState<string | null | undefined>(undefined);
-  // Bumped after any change to accounts, balances or rates: remounts NetWorth to reload it.
+  // Bumped after any change to accounts, balances or rates: remounts the totals to reload them.
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -66,6 +67,7 @@ function SignedIn() {
     <>
       {base === null && <BaseCurrencyPrompt onSet={loadBase} />}
       {base && <NetWorth key={version} />}
+      {base && <Allocation key={version} />}
       <Accounts onChange={changed} />
       {base && <Rates base={base} onChange={changed} />}
     </>

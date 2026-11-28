@@ -71,7 +71,25 @@ def test_history_lists_each_change(signed_in: TestClient) -> None:
     ]
 
 
+def test_allocation_by_type(signed_in: TestClient) -> None:
+    assert signed_in.get("/api/allocation").status_code == 409
+    signed_in.put("/api/base-currency", json={"code": "EUR"})
+    cash = add_account(signed_in, "Cash", "cash", "EUR")
+    home = add_account(signed_in, "Home loan", "mortgage", "EUR")
+    put(signed_in, f"/api/accounts/{cash}/balances/2026-01-31", {"amount": "600"})
+    put(signed_in, f"/api/accounts/{home}/balances/2026-01-31", {"amount": "300"})
+    body = signed_in.get("/api/allocation", params={"on": "2026-01-31"}).json()
+    assert body == {
+        "date": "2026-01-31",
+        "currency": "EUR",
+        "incomplete": [],
+        "assets": [{"type": "cash", "value": "600.00", "share": "100.0"}],
+        "liabilities": [{"type": "mortgage", "value": "300.00", "share": "100.0"}],
+    }
+
+
 def test_net_worth_needs_a_session() -> None:
     client = TestClient(app)
     assert client.get("/api/net-worth").status_code == 401
     assert client.get("/api/net-worth/history").status_code == 401
+    assert client.get("/api/allocation").status_code == 401

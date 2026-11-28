@@ -12,3 +12,4 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Balances: record an account's balance on any date.
 - Base currency, chosen once, and dated exchange rates you enter.
 - Net worth: today's figure with the records behind each line, and a chart over time.
+- Allocation: assets and liabilities by account type, with shares.

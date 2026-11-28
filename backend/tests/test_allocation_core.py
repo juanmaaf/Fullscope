@@ -1,0 +1,92 @@
+from datetime import date
+from decimal import Decimal
+
+from fullscope.accounts.core import AccountType
+from fullscope.networth.core import AccountData, Group, allocation, net_worth
+
+ON = date(2026, 1, 31)
+T = AccountType
+
+
+def account(
+    account_id: int, account_type: AccountType, minor: int, currency: str = "EUR"
+) -> AccountData:
+    return AccountData(
+        id=account_id,
+        name=f"Account {account_id}",
+        type=account_type,
+        currency=currency,
+        balances=[(ON, minor)],
+    )
+
+
+def groups(accounts: list[AccountData], rates: dict[str, list[tuple[date, str]]] | None = None):
+    result = allocation(ON, "EUR", accounts, rates or {})
+    return result.assets, result.liabilities
+
+
+def test_nothing_recorded_has_no_groups() -> None:
+    assert groups([]) == ([], [])
+
+
+def test_groups_by_type_with_shares_largest_first() -> None:
+    assets, _ = groups([account(1, T.INVESTMENT, 40000), account(2, T.CASH, 60000)])
+    assert assets == [
+        Group(T.CASH, 60000, Decimal("60.0")),
+        Group(T.INVESTMENT, 40000, Decimal("40.0")),
+    ]
+
+
+def test_accounts_of_one_type_are_summed() -> None:
+    assets, _ = groups([account(1, T.CASH, 100), account(2, T.CASH, 200)])
+    assert assets == [Group(T.CASH, 300, Decimal("100.0"))]
+
+
+def test_liabilities_are_their_own_side() -> None:
+    assets, liabilities = groups([account(1, T.MORTGAGE, 30000)])
+    assert (assets, liabilities) == ([], [Group(T.MORTGAGE, 30000, Decimal("100.0"))])
+
+
+def test_shares_are_not_forced_to_add_up_to_100() -> None:
+    assets, _ = groups(
+        [account(1, T.CASH, 100), account(2, T.PENSION, 100), account(3, T.PROPERTY, 100)]
+    )
+    assert [g.share for g in assets] == [Decimal("33.3")] * 3
+
+
+def test_shares_round_half_away_from_zero() -> None:
+    assets, _ = groups([account(1, T.CASH, 200), account(2, T.PENSION, 100)])
+    assert [g.share for g in assets] == [Decimal("66.7"), Decimal("33.3")]
+    # 15 / 16 = 93.75 % -> 93.8 and 1 / 16 = 6.25 % -> 6.3: ties go away from zero.
+    assets, _ = groups([account(1, T.CASH, 15), account(2, T.PENSION, 1)])
+    assert [g.share for g in assets] == [Decimal("93.8"), Decimal("6.3")]
+
+
+def test_a_side_totalling_zero_has_no_shares() -> None:
+    assets, _ = groups([account(1, T.CASH, 10000), account(2, T.INVESTMENT, -10000)])
+    assert [g.share for g in assets] == [None, None]
+
+
+def test_foreign_accounts_use_the_converted_value_or_are_left_out() -> None:
+    usd = account(2, T.INVESTMENT, 10000, currency="USD")
+    assets, _ = groups([account(1, T.CASH, 10000), usd], {"USD": [(ON, "0.5")]})
+    assert assets == [
+        Group(T.CASH, 10000, Decimal("66.7")),
+        Group(T.INVESTMENT, 5000, Decimal("33.3")),
+    ]
+    result = allocation(ON, "EUR", [account(1, T.CASH, 10000), usd], {})
+    assert (result.assets, result.incomplete) == ([Group(T.CASH, 10000, Decimal("100.0"))], ["USD"])
+
+
+def test_sides_add_up_to_net_worth() -> None:
+    accounts = [
+        account(1, T.CASH, 12345),
+        account(2, T.INVESTMENT, 10001, currency="USD"),
+        account(3, T.MORTGAGE, 5000),
+        account(4, T.LOAN, 777),
+    ]
+    rates = {"USD": [(ON, "0.9333")]}
+    result = allocation(ON, "EUR", accounts, rates)
+    totals = net_worth(ON, "EUR", accounts, rates)
+    assert sum(g.value_minor for g in result.assets) == totals.assets_minor
+    assert sum(g.value_minor for g in result.liabilities) == totals.liabilities_minor

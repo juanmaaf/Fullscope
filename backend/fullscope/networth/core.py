@@ -7,13 +7,16 @@
    currency's minor units, half away from zero. Integers are summed, so the total
    equals the sum of the lines.
 4. Net worth = assets - liabilities (liabilities are amounts owed).
+
+Allocation (#11) groups the same lines by account type, so the two always agree.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
-from fullscope.accounts.core import Kind
+from fullscope.accounts.core import AccountType, Kind, kind_of
 from fullscope.money.currencies import MINOR_UNITS
 
 # Amounts have at most 16 digits and rates at most 40 characters: their product fits.
@@ -24,7 +27,7 @@ PRECISION = 80
 class AccountData:
     id: int
     name: str
-    kind: Kind
+    type: AccountType
     currency: str
     balances: list[tuple[date, int]]  # (date, minor units of `currency`)
 
@@ -39,6 +42,7 @@ class Line:
 
     account_id: int
     name: str
+    type: AccountType
     kind: Kind
     currency: str
     balance_date: date
@@ -89,7 +93,8 @@ def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | Non
     return Line(
         account.id,
         account.name,
-        account.kind,
+        account.type,
+        kind_of(account.type),
         account.currency,
         balance_date,
         minor,
@@ -118,3 +123,50 @@ def history(base: str, accounts: list[AccountData], rates: Rates, today: date) -
     if first <= today:
         dates.add(today)
     return [net_worth(d, base, accounts, rates) for d in sorted(dates)]
+
+
+@dataclass(frozen=True)
+class Group:
+    type: AccountType
+    value_minor: int  # in the base currency
+    share: Decimal | None  # % of its side, 1 decimal; None when the side's total is 0 or less
+
+
+@dataclass(frozen=True)
+class Allocation:
+    on: date
+    base: str
+    incomplete: list[str]
+    assets: list[Group]
+    liabilities: list[Group]
+
+
+def share(value_minor: int, total_minor: int) -> Decimal | None:
+    """value / total as a percentage, rounded to 1 decimal half away from zero."""
+    if total_minor <= 0:
+        return None
+    with localcontext() as context:
+        context.prec = PRECISION
+        percent = Decimal(value_minor) * 100 / Decimal(total_minor)
+        return percent.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _groups(lines: list[Line], kind: Kind) -> list[Group]:
+    by_type: dict[AccountType, int] = defaultdict(int)
+    for line in lines:
+        if line.kind == kind and line.value_minor is not None:
+            by_type[line.type] += line.value_minor
+    total = sum(by_type.values())
+    largest_first = sorted(by_type.items(), key=lambda item: (-item[1], item[0]))
+    return [Group(t, value, share(value, total)) for t, value in largest_first]
+
+
+def allocation(on: date, base: str, accounts: list[AccountData], rates: Rates) -> Allocation:
+    result = net_worth(on, base, accounts, rates)
+    return Allocation(
+        on,
+        base,
+        result.incomplete,
+        _groups(result.lines, Kind.ASSET),
+        _groups(result.lines, Kind.LIABILITY),
+    )
