@@ -21,7 +21,7 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
       <h2 className="text-xl font-semibold">Currency for totals</h2>
       <p>Net worth is shown in this currency. It can't be changed later.</p>
       <div className="flex gap-2">
-        <input name="code" aria-label="Base currency" placeholder="EUR" maxLength={3} required className="w-20 rounded border px-2 py-1" />
+        <input name="code" aria-label="Base currency" placeholder="e.g. EUR" maxLength={3} required className="w-24 rounded border px-2 py-1" />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
           Set
         </button>
@@ -57,9 +57,9 @@ export function Rates({ base, onChange }: { base: string; onChange?: () => void 
       <h2 className="text-xl font-semibold">Exchange rates</h2>
       <p>1 unit of a currency = how many {base}, from that date on.</p>
       <form onSubmit={save} className="flex gap-2">
-        <input name="currency" aria-label="Rate currency" placeholder="USD" maxLength={3} required className="w-20 rounded border px-2 py-1" />
+        <input name="currency" aria-label="Rate currency" placeholder="Currency, e.g. USD" maxLength={3} required className="w-40 rounded border px-2 py-1" />
         <input name="date" type="date" aria-label="Rate date" defaultValue={today()} required className="rounded border px-2 py-1" />
-        <input name="rate" aria-label={`Rate in ${base}`} placeholder="0.92" inputMode="decimal" required className="rounded border px-2 py-1" />
+        <input name="rate" aria-label={`Rate in ${base}`} placeholder="Rate, e.g. 0.92" inputMode="decimal" required className="rounded border px-2 py-1" />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
           Save rate
         </button>

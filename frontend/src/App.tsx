@@ -74,7 +74,7 @@ function SignedIn() {
           <Allocation />
         </div>
       )}
-      <Accounts onChange={changed} />
+      <Accounts base={base ?? undefined} onChange={changed} />
       {base && <Rates base={base} onChange={changed} />}
       <Transfer />
     </>
