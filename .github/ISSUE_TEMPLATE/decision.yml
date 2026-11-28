@@ -1,0 +1,22 @@
+name: Decision (ADR)
+description: An architectural decision to record in docs/adr/
+labels: [decision]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Decision to make
+      placeholder: How do we store amounts in more than one currency?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and constraints
+      description: What forces the decision now; relevant principles in docs/vision.md and existing ADRs.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options already known

@@ -1,0 +1,13 @@
+# Fullscope on one host (docs/self-hosting.md).
+services:
+  fullscope:
+    build: .
+    restart: unless-stopped
+    # Localhost only. To reach it from other devices, put a reverse proxy with TLS in front.
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - fullscope-data:/data
+
+volumes:
+  fullscope-data:

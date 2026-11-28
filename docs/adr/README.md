@@ -1,0 +1,20 @@
+# Architecture Decision Records
+
+[MADR 4.0.0](https://adr.github.io/madr/), minimal template plus front matter and More Information ([adr-template.md](adr-template.md)). Why: [ADR-0001](0001-record-architecture-decisions-in-madr.md).
+
+- One file per decision, `NNNN-short-title.md`, never renumbered.
+- Drafted as `proposed` with a recommendation; the maintainer decides, then it's `accepted` or `rejected`.
+- An accepted ADR isn't changed; a new ADR supersedes it. Wording edits are fine.
+- Short: real options compared in one table, then the recommendation.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions-in-madr.md) | Record architecture decisions in MADR | accepted |
+| [0002](0002-single-repository-with-top-level-folders.md) | Single repository with top-level folders per component | accepted |
+| [0003](0003-backend-python-fastapi-sqlalchemy.md) | Backend: Python, FastAPI, SQLAlchemy 2, a REST API | accepted |
+| [0004](0004-sqlite-money-as-integer-minor-units.md) | Database: SQLite, money as integer minor units | accepted |
+| [0005](0005-frontend-react-vite-spa.md) | Frontend: React + Vite SPA, TypeScript, Tailwind CSS v4 | accepted |
+| [0006](0006-one-container-with-docker-compose.md) | Deployment: one container with Docker Compose, migrations at startup | accepted |
+| [0007](0007-checks-prek-ci-dependabot-tests.md) | Checks: prek at commit, the same in CI, Dependabot, tests | accepted |
+| [0008](0008-local-only-no-outbound-calls.md) | Local only: no telemetry, no outbound calls, nothing hosted by us | accepted |
+| [0009](0009-authentication-one-local-account-server-sessions.md) | Authentication: one local account, server-side sessions | proposed |

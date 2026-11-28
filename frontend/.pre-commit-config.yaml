@@ -1,0 +1,9 @@
+# Runs in frontend/ with pnpm-lock.yaml's ESLint.
+repos:
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint
+        entry: pnpm exec eslint --max-warnings 0
+        language: system
+        files: \.tsx?$

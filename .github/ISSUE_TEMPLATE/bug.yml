@@ -1,0 +1,33 @@
+name: Bug
+description: Something in Fullscope doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste real financial data (balances, account numbers, names). Use made-up figures.
+  - type: input
+    id: version
+    attributes:
+      label: Fullscope version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add an account "Savings" with a balance of 1,000.00 EUR
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Browser, how you run it (docker compose, from source), logs without personal data.

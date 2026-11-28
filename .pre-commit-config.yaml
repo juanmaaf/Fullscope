@@ -1,0 +1,12 @@
+# Root config: secret scan and workflow scan. Component hooks live in each folder's config (prek workspace mode).
+repos:
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.9.0
+    hooks:
+      - id: betterleaks
+  # GitHub Actions security. CI runs the same version (ci.yml).
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.31.1
+    hooks:
+      - id: zizmor
+        args: [--offline]

@@ -1,0 +1,94 @@
+# Checks on every PR and on main (ADR-0007). Each step checks everything: the repo is small.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # SHA-256 of betterleaks_<version>_linux_x64.tar.gz. A `rev` bump must update it
+      # (from the release's checksums.txt), or this job fails.
+      BETTERLEAKS_SHA256: f8b185a39ffcece2a1ca82bf3a4e7435cd81963ffd16b7a9128daf75f35f6de7 # v1.9.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Same Betterleaks version as the root .pre-commit-config.yaml `rev`.
+      - name: Install Betterleaks
+        working-directory: ${{ runner.temp }}
+        run: |
+          version=$(grep -A1 'betterleaks/betterleaks$' "$GITHUB_WORKSPACE/.pre-commit-config.yaml" | sed -n 's/^ *rev: *v//p')
+          tarball="betterleaks_${version}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/betterleaks/betterleaks/releases/download/v${version}/${tarball}"
+          echo "${BETTERLEAKS_SHA256}  ${tarball}" | sha256sum --check
+          tar -xzf "$tarball" betterleaks
+      - name: Scan for secrets
+        run: '"$RUNNER_TEMP/betterleaks" git --redact --verbose --no-banner'
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          working-directory: backend
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: frontend/package.json
+
+      # Same zizmor version as the root .pre-commit-config.yaml `rev`.
+      - name: Scan workflows (zizmor)
+        if: ${{ !cancelled() }}
+        run: |
+          version=$(grep -A1 'zizmorcore/zizmor-pre-commit$' .pre-commit-config.yaml | sed -n 's/^ *rev: *v//p')
+          uvx "zizmor==${version}" --offline .github/
+
+      # shell: bash adds pipefail, so a failed export fails the step.
+      - name: Audit backend dependencies (pip-audit)
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        shell: bash
+        run: uv export --frozen --no-emit-project | uv run --locked --only-group audit pip-audit -r /dev/stdin --require-hashes --disable-pip --progress-spinner off
+      - name: Audit frontend dependencies (pnpm audit)
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm audit --audit-level low
+
+      - name: Backend checks
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run ruff format --check .
+          uv run ruff check .
+          uv run pyright
+          uv run lint-imports
+          uv run pytest
+
+      - name: Frontend checks
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec eslint . --max-warnings 0
+          pnpm exec tsc --noEmit
+          pnpm exec vitest run
+
+      # The image users build with `docker compose up --build`: it must build and answer.
+      - name: Container smoke test
+        if: ${{ !cancelled() }}
+        run: |
+          docker compose up --build --detach --wait
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8080/api/health && exit 0; sleep 1; done
+          docker compose logs
+          exit 1

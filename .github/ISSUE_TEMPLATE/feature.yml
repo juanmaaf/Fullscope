@@ -1,0 +1,35 @@
+name: Feature
+description: Something a Fullscope user can do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: What and for whom
+      placeholder: As a user, I want to record a property's value each year, so that…
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements. For money calculations, these become the test cases to agree first.
+      placeholder: |
+        - [ ] Net worth includes the latest value on or before the chosen date
+    validations:
+      required: true
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Touches
+      description: Ticking any of these means the PR needs the maintainer's review.
+      options:
+        - label: Auth or sessions
+        - label: Money calculations (net worth, totals, currency conversion)
+        - label: Deleting, importing or exporting data
+        - label: Network access (anything that calls out of the user's host)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Related ADRs, open questions, out of scope.
