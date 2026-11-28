@@ -67,8 +67,13 @@ function SignedIn() {
   return (
     <>
       {base === null && <BaseCurrencyPrompt onSet={loadBase} />}
-      {base && <NetWorth key={version} />}
-      {base && <Allocation key={version} />}
+      {base && (
+        // One keyed wrapper: sibling elements must not share a key.
+        <div key={version}>
+          <NetWorth />
+          <Allocation />
+        </div>
+      )}
       <Accounts onChange={changed} />
       {base && <Rates base={base} onChange={changed} />}
       <Transfer />

@@ -73,3 +73,30 @@ test("asks for the base currency until it is set", async () => {
   render(<App />);
   expect(await screen.findByLabelText("Base currency")).toBeTruthy();
 });
+
+test("after a change, net worth and allocation still show once each", async () => {
+  const summary = { date: "2026-01-31", currency: "EUR", net_worth: "0.00", assets: "0.00", liabilities: "0.00", incomplete: [], lines: [] };
+  const empty = { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] };
+  const responses: Record<string, unknown> = {
+    "/api/auth/status": { setup_needed: false, signed_in: true },
+    "/api/base-currency": { code: "EUR" },
+    "/api/net-worth": summary,
+    "/api/net-worth/history": [],
+    "/api/allocation": empty,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "POST") return Promise.resolve(json({}, 201));
+      return Promise.resolve(json(responses[path.split("?")[0]] ?? []));
+    }),
+  );
+  render(<App />);
+  await screen.findByRole("heading", { name: "Net worth: 0.00 EUR" });
+  fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "Savings" } });
+  fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "EUR" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+  await new Promise((resolve) => setTimeout(resolve, 50)); // let the reload after the change settle
+  expect(screen.getAllByRole("heading", { name: "Net worth: 0.00 EUR" })).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { name: "Allocation" })).toHaveLength(1);
+});
