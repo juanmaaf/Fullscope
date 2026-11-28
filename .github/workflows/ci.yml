@@ -27,6 +27,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Tools first: the checks below run even if an earlier one fails (`!cancelled()`).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: backend
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+
       # Same Betterleaks version as the root .pre-commit-config.yaml `rev`.
       - name: Install Betterleaks
         working-directory: ${{ runner.temp }}
@@ -38,13 +46,6 @@ jobs:
           tar -xzf "$tarball" betterleaks
       - name: Scan for secrets
         run: '"$RUNNER_TEMP/betterleaks" git --redact --verbose --no-banner'
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          working-directory: backend
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: frontend/package.json
 
       # Same zizmor version as the root .pre-commit-config.yaml `rev`.
       - name: Scan workflows (zizmor)
