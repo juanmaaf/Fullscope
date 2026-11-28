@@ -49,6 +49,7 @@ class GroupOut(BaseModel):
     type: AccountType
     value: str
     share: str | None  # percent of its side, 1 decimal
+    accounts: list[str]  # the accounts summed
 
 
 class AllocationOut(BaseModel):
@@ -133,6 +134,7 @@ def allocation(db: Db, on: date | None = None) -> AllocationOut:
                 type=g.type,
                 value=_money(g.value_minor, result.base),
                 share=None if g.share is None else str(g.share),
+                accounts=g.accounts,
             )
             for g in side
         ]

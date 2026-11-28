@@ -130,6 +130,7 @@ class Group:
     type: AccountType
     value_minor: int  # in the base currency
     share: Decimal | None  # % of its side, 1 decimal; None when the side's total is 0 or less
+    accounts: list[str]  # names of the accounts summed, for traceability
 
 
 @dataclass(frozen=True)
@@ -148,17 +149,20 @@ def share(value_minor: int, total_minor: int) -> Decimal | None:
     with localcontext() as context:
         context.prec = PRECISION
         percent = Decimal(value_minor) * 100 / Decimal(total_minor)
-        return percent.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        rounded = percent.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        return rounded.copy_abs() if rounded.is_zero() else rounded  # no "-0.0"
 
 
 def _groups(lines: list[Line], kind: Kind) -> list[Group]:
     by_type: dict[AccountType, int] = defaultdict(int)
+    names: dict[AccountType, list[str]] = defaultdict(list)
     for line in lines:
         if line.kind == kind and line.value_minor is not None:
             by_type[line.type] += line.value_minor
+            names[line.type].append(line.name)
     total = sum(by_type.values())
     largest_first = sorted(by_type.items(), key=lambda item: (-item[1], item[0]))
-    return [Group(t, value, share(value, total)) for t, value in largest_first]
+    return [Group(t, v, share(v, total), sorted(names[t])) for t, v in largest_first]
 
 
 def allocation(on: date, base: str, accounts: list[AccountData], rates: Rates) -> Allocation:

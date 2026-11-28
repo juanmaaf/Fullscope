@@ -83,8 +83,10 @@ def test_allocation_by_type(signed_in: TestClient) -> None:
         "date": "2026-01-31",
         "currency": "EUR",
         "incomplete": [],
-        "assets": [{"type": "cash", "value": "600.00", "share": "100.0"}],
-        "liabilities": [{"type": "mortgage", "value": "300.00", "share": "100.0"}],
+        "assets": [{"type": "cash", "value": "600.00", "share": "100.0", "accounts": ["Cash"]}],
+        "liabilities": [
+            {"type": "mortgage", "value": "300.00", "share": "100.0", "accounts": ["Home loan"]}
+        ],
     }
 
 
