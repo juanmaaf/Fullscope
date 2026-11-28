@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { AuthForm, post, setupFields, signInFields, unreachable, type AuthStatus } from "./auth";
+import { Accounts } from "./accounts";
+import { post, unreachable } from "./api";
+import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 
 export default function App() {
   const [status, setStatus] = useState<AuthStatus | "loading" | "down">("loading");
@@ -31,9 +33,12 @@ export default function App() {
         <AuthForm title="Sign in" path="/api/auth/login" fields={signInFields} onDone={refresh} />
       )}
       {typeof status === "object" && status.signed_in && (
-        <button onClick={signOut} className="mt-4 rounded border px-3 py-1">
-          Sign out
-        </button>
+        <>
+          <button onClick={signOut} className="mt-4 rounded border px-3 py-1">
+            Sign out
+          </button>
+          <Accounts />
+        </>
       )}
     </main>
   );
