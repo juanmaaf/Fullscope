@@ -31,7 +31,7 @@ Chosen option: "SQLite, money as integer minor units", because storing integers 
 
 ## More Information
 
-* Money: an integer of the currency's minor units plus an ISO 4217 code, `Decimal` in Python for arithmetic, never `float`. The rounding rule is decided and tested with the first calculation.
+* Money: an integer of the currency's minor units plus an ISO 4217 code; `Decimal` or integer arithmetic in Python, never `float`. The rounding rule is decided and tested with the first calculation.
 * `PRAGMA foreign_keys = ON` and WAL on every connection (`backend/fullscope/db.py`).
 * Revisit if Fullscope ever serves many users per install.
 * Supersedes the first round's PostgreSQL decision.
