@@ -1,12 +1,10 @@
 import { type FormEvent } from "react";
-import { send, useList } from "./api";
+import { send, today, useList } from "./api";
 
 // Balances API (backend/fullscope/balances/routes.py). Amounts are decimal strings, never numbers.
 type Balance = { date: string; amount: string };
 export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string };
 
-// Today as YYYY-MM-DD in the user's time zone (en-CA formats dates that way).
-const today = () => new Date().toLocaleDateString("en-CA");
 
 type Props = { account: BalanceAccount; onChange?: () => void };
 

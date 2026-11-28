@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { attempt, send, useList } from "./api";
+import { attempt, send, today, useList } from "./api";
 
 // Base currency and rates API (backend/fullscope/rates/routes.py). Rates are decimal strings.
 type Rate = { currency: string; date: string; rate: string };
 
-const today = () => new Date().toLocaleDateString("en-CA");
 
 export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
   const [error, setError] = useState("");
