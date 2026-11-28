@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fullscope.accounts.core import AccountType
@@ -25,31 +25,26 @@ class NotFound(Exception):
 
 
 def list_accounts(db: Session) -> list[Account]:
-    return list(db.scalars(select(Account).order_by(func.lower(Account.name))))
+    return list(db.scalars(select(Account).order_by(Account.name_key)))
 
 
-def _clean_name(db: Session, name: str, account_id: int | None = None) -> str:
+def _set_name(db: Session, account: Account, name: str) -> None:
     name = name.strip()
     if not 1 <= len(name) <= NAME_MAX:
         raise InvalidAccount(f"Name must be 1 to {NAME_MAX} characters.")
-    same = select(Account.id).where(func.lower(Account.name) == name.lower())
-    if account_id is not None:
-        same = same.where(Account.id != account_id)
+    key = name.casefold()
+    same = select(Account.id).where(Account.name_key == key, Account.id != account.id)
     if db.scalar(same) is not None:
         raise DuplicateName(f"An account named {name!r} already exists.")
-    return name
+    account.name, account.name_key = name, key
 
 
 def create_account(db: Session, name: str, account_type: AccountType, currency: str) -> Account:
     currency = currency.strip().upper()
     if currency not in MINOR_UNITS:
         raise InvalidAccount(f"{currency!r} is not an ISO 4217 currency code.")
-    account = Account(
-        name=_clean_name(db, name),
-        type=account_type,
-        currency=currency,
-        created_at=datetime.now(UTC),
-    )
+    account = Account(type=account_type, currency=currency, created_at=datetime.now(UTC))
+    _set_name(db, account, name)
     db.add(account)
     db.commit()
     return account
@@ -68,7 +63,7 @@ def update_account(
     """Change the name or type. The currency is fixed: it gives recorded amounts their meaning."""
     account = _get(db, account_id)
     if name is not None:
-        account.name = _clean_name(db, name, account_id)
+        _set_name(db, account, name)
     if account_type is not None:
         account.type = account_type
     db.commit()

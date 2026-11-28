@@ -21,8 +21,8 @@ def upgrade() -> None:
         "account",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("name", sa.String(100), nullable=False),
+        sa.Column("name_key", sa.String(100), nullable=False, unique=True),
         sa.Column("type", sa.String(20), nullable=False),
         sa.Column("currency", sa.String(3), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("uq_account_name", "account", [sa.text("lower(name)")], unique=True)

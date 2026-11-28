@@ -54,6 +54,12 @@ def test_duplicate_name_ignoring_case_is_rejected(signed_in: TestClient) -> None
     assert create(signed_in, name="savings").status_code == 409
 
 
+def test_duplicate_name_ignoring_case_in_any_alphabet_is_rejected(signed_in: TestClient) -> None:
+    create(signed_in, name="Épargne")
+    assert create(signed_in, name="épargne").status_code == 409
+    assert create(signed_in, name="ÉPARGNE").status_code == 409
+
+
 def test_name_and_type_can_change(signed_in: TestClient) -> None:
     account_id = create(signed_in).json()["id"]
     change = {"name": "Home", "type": "property"}
