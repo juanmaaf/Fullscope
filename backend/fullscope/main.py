@@ -1,5 +1,7 @@
 """FastAPI app: the API under /api, and the built SPA when STATIC_DIR is set (ADR-0006)."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -7,13 +9,27 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from fullscope import settings
+from fullscope.auth import routes as auth
+from fullscope.auth import service as auth_service
+from fullscope.db import SessionLocal
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    # A fresh install logs its setup code at start.
+    with SessionLocal() as db:
+        auth_service.ensure_setup_code(db)
+    yield
+
 
 app = FastAPI(
     title="Fullscope",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     redoc_url=None,
+    lifespan=lifespan,
 )
+app.include_router(auth.router)
 
 
 @app.get("/api/health")

@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = "==3.14.*"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.165.0",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.54.0",
@@ -32,7 +33,8 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "DTZ", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"] # pytest asserts
+"tests/**" = ["S101", "S105", "S106"] # pytest asserts, fake test passwords
+"tests/conftest.py" = ["E402"] # env var set before imports
 
 [tool.pyright]
 typeCheckingMode = "strict"

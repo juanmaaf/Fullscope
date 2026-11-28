@@ -1,8 +1,10 @@
-"""SQLite engine (ADR-0004)."""
+"""SQLite engine, ORM base and request sessions (ADR-0004)."""
 
+from collections.abc import Iterator
 from typing import Any
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from fullscope import settings
 
@@ -17,3 +19,16 @@ def _sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
     cursor.execute("PRAGMA foreign_keys = ON")
     cursor.execute("PRAGMA journal_mode = WAL")
     cursor.close()
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+SessionLocal = sessionmaker(engine)
+
+
+def get_db() -> Iterator[Session]:
+    """FastAPI dependency: one database session per request."""
+    with SessionLocal() as db:
+        yield db
