@@ -7,3 +7,4 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Added
 
 - Project skeleton: one container with the API and the web app, SQLite storage.
+- Sign-in with one local account. **After upgrading:** open Fullscope and create the account with the setup code from `docker compose logs fullscope` ([self-hosting](docs/self-hosting.md#first-run)).
