@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-28
 decision-makers: Juanma
 ---
@@ -20,7 +20,7 @@ Fullscope listens on localhost by default, but users may expose it through a rev
 
 ## Decision Outcome
 
-Recommended option: "One local account, server-side sessions", because it's the simplest safe model for one browser client and keeps the first round's choice. Pending Juanma's decision.
+Chosen option: "One local account, server-side sessions", because it's the simplest safe model for one browser client and keeps the first round's choice.
 
 ### Consequences
 

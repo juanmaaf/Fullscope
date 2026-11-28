@@ -17,4 +17,4 @@
 | [0006](0006-one-container-with-docker-compose.md) | Deployment: one container with Docker Compose, migrations at startup | accepted |
 | [0007](0007-checks-prek-ci-dependabot-tests.md) | Checks: prek at commit, the same in CI, Dependabot, tests | accepted |
 | [0008](0008-local-only-no-outbound-calls.md) | Local only: no telemetry, no outbound calls, nothing hosted by us | accepted |
-| [0009](0009-authentication-one-local-account-server-sessions.md) | Authentication: one local account, server-side sessions | proposed |
+| [0009](0009-authentication-one-local-account-server-sessions.md) | Authentication: one local account, server-side sessions | accepted |
