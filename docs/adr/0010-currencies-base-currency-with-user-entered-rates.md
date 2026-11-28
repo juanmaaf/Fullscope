@@ -27,13 +27,13 @@ Recommended option: "Base currency, dated rates the user enters", because it giv
 
 * Good, because a fetched source can be added later as a second, opt-in way to fill the same rates table.
 * Good, because a figure can show the rate and date it used.
-* Bad, because users type rates; one per foreign currency per date they record balances.
-* Net worth on a date converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
+* Bad, because users type rates, and a converted figure is only as current as the latest rate entered.
+* Every total across accounts (net worth, allocation) converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
 * Rates are stored exactly (decimal text, never `REAL`) and applied with `Decimal`; the rounding rule is fixed with the first calculation (#10).
 * The base currency is chosen at setup. Changing it later is out of V1.
 
 ## More Information
 
-* One currency lost because V1 already gives accounts a currency and the vision's user holds accounts in many places. Fetched rates lost for V1 only: they need an outbound call (ADR-0008). Per-currency totals lost because net worth is the product's core figure.
-* Comparable apps: [Actual Budget](https://actualbudget.org/docs/budgeting/multi-currency) has no multi-currency support; [Wealthfolio](https://wealthfolio.app/docs/concepts/market-data-and-fx/) uses a base currency with fetched rates, where manual rates take precedence. Not verified: Firefly III, Ghostfolio (docs unreadable).
+* One currency lost because a user with a single foreign account couldn't use Fullscope, and V1 already gives accounts a currency (#7). Fetched rates lost for V1 only: they need an outbound call (ADR-0008). Per-currency totals lost because net worth is the product's core figure.
+* Comparable apps: [Actual Budget](https://actualbudget.org/docs/budgeting/multi-currency) has no multi-currency support; [Wealthfolio](https://wealthfolio.app/docs/concepts/market-data-and-fx/) uses a base currency with fetched rates, where manual rates take precedence.
 * Revisit when users ask for fetched rates.
