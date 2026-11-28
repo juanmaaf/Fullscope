@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { attempt, send, unreachable } from "./api";
+import { useState, type FormEvent } from "react";
+import { attempt, send, useList } from "./api";
 
 // Base currency and rates API (backend/fullscope/rates/routes.py). Rates are decimal strings.
 type Rate = { currency: string; date: string; rate: string };
@@ -36,25 +36,8 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
   );
 }
 
-export function Rates({ base }: { base: string }) {
-  const [rates, setRates] = useState<Rate[]>([]);
-  const [error, setError] = useState("");
-
-  const load = useCallback(() => {
-    fetch("/api/rates")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
-      .then(setRates)
-      .catch(() => setError(unreachable));
-  }, []);
-
-  useEffect(load, [load]);
-
-  async function change(request: Promise<Response>): Promise<boolean> {
-    const message = await attempt(request);
-    setError(message);
-    if (!message) load();
-    return !message;
-  }
+export function Rates({ base, onChange }: { base: string; onChange?: () => void }) {
+  const { items: rates, error, change } = useList<Rate>("/api/rates", onChange);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

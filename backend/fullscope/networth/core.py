@@ -1,0 +1,120 @@
+"""Net worth on a date: the rule agreed in #10, pure (no database, no web).
+
+1. Each account counts its latest balance on or before the date.
+2. A foreign balance is converted with the latest rate on or before the date (ADR-0010);
+   without one, the account is left out and the result is incomplete.
+3. Conversion is exact (Decimal, 80 digits), then rounded once per account to the base
+   currency's minor units, half away from zero. Integers are summed, so the total
+   equals the sum of the lines.
+4. Net worth = assets - liabilities (liabilities are amounts owed).
+"""
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+
+from fullscope.accounts.core import Kind
+from fullscope.money.currencies import MINOR_UNITS
+
+# Amounts have at most 16 digits and rates at most 40 characters: their product fits.
+PRECISION = 80
+
+
+@dataclass(frozen=True)
+class AccountData:
+    id: int
+    name: str
+    kind: Kind
+    currency: str
+    balances: list[tuple[date, int]]  # (date, minor units of `currency`)
+
+
+# currency -> [(from date, rate as decimal text)]: 1 unit of currency = rate base units.
+Rates = dict[str, list[tuple[date, str]]]
+
+
+@dataclass(frozen=True)
+class Line:
+    """One account's part of the figure, and the records that produced it."""
+
+    account_id: int
+    name: str
+    kind: Kind
+    currency: str
+    balance_date: date
+    balance_minor: int
+    rate: str | None  # None: same currency as the base, or no rate (then value is None)
+    rate_date: date | None
+    value_minor: int | None  # in the base currency; None when the rate is missing
+
+
+@dataclass(frozen=True)
+class NetWorth:
+    on: date
+    base: str
+    assets_minor: int
+    liabilities_minor: int
+    net_minor: int
+    incomplete: list[str]  # currencies with no rate on or before `on`
+    lines: list[Line]
+
+
+def latest_on_or_before[T](items: list[tuple[date, T]], on: date) -> tuple[date, T] | None:
+    eligible = [item for item in items if item[0] <= on]
+    return max(eligible, key=lambda item: item[0]) if eligible else None
+
+
+def convert(minor: int, currency: str, rate: str, base: str) -> int:
+    """Minor units of `currency` -> minor units of `base`, rounded half away from zero."""
+    with localcontext() as context:
+        context.prec = PRECISION
+        value = Decimal(minor).scaleb(-MINOR_UNITS[currency]) * Decimal(rate)
+        in_base_minor = value.scaleb(MINOR_UNITS[base])
+        return int(in_base_minor.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | None:
+    balance = latest_on_or_before(account.balances, on)
+    if balance is None:
+        return None
+    balance_date, minor = balance
+    rate, rate_date, value = None, None, minor
+    if account.currency != base:
+        found = latest_on_or_before(rates.get(account.currency, []), on)
+        if found is None:
+            value = None
+        else:
+            rate_date, rate = found
+            value = convert(minor, account.currency, rate, base)
+    return Line(
+        account.id,
+        account.name,
+        account.kind,
+        account.currency,
+        balance_date,
+        minor,
+        rate,
+        rate_date,
+        value,
+    )
+
+
+def net_worth(on: date, base: str, accounts: list[AccountData], rates: Rates) -> NetWorth:
+    lines = [line for a in accounts if (line := _line(a, on, base, rates)) is not None]
+    assets = sum(ln.value_minor or 0 for ln in lines if ln.kind == Kind.ASSET)
+    liabilities = sum(ln.value_minor or 0 for ln in lines if ln.kind == Kind.LIABILITY)
+    incomplete = sorted({ln.currency for ln in lines if ln.value_minor is None})
+    return NetWorth(on, base, assets, liabilities, assets - liabilities, incomplete, lines)
+
+
+def history(base: str, accounts: list[AccountData], rates: Rates, today: date) -> list[NetWorth]:
+    """Net worth on each date something starts to apply, from the first balance to today."""
+    balance_dates = {d for a in accounts for d, _ in a.balances}
+    if not balance_dates:
+        return []
+    first = min(balance_dates)
+    rate_dates = {d for currency_rates in rates.values() for d, _ in currency_rates}
+    dates = {d for d in balance_dates | rate_dates if first <= d <= today}
+    if first <= today:
+        dates.add(today)
+    return [net_worth(d, base, accounts, rates) for d in sorted(dates)]

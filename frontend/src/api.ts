@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useState } from "react";
+
 // Calls to the Fullscope API under /api.
 
 export const unreachable = "Can't reach the Fullscope server.";
@@ -26,4 +28,32 @@ export async function attempt(request: Promise<Response>): Promise<string> {
   const response = await request.catch(() => null);
   if (response === null) return unreachable;
   return response.ok ? "" : errorMessage(response);
+}
+
+// A list from GET `path`, and `change` to send an edit: on success it reloads the list
+// and calls `onChange` (so totals elsewhere refresh); otherwise `error` says why.
+export function useList<T>(path: string, onChange?: () => void) {
+  const [items, setItems] = useState<T[]>([]);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    fetch(path)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
+      .then(setItems)
+      .catch(() => setError(unreachable));
+  }, [path]);
+
+  useEffect(load, [load]);
+
+  async function change(request: Promise<Response>): Promise<boolean> {
+    const message = await attempt(request);
+    setError(message);
+    if (!message) {
+      load();
+      onChange?.();
+    }
+    return !message;
+  }
+
+  return { items, error, change };
 }
