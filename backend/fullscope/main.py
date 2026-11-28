@@ -12,6 +12,7 @@ from fullscope import settings
 from fullscope.accounts import routes as accounts
 from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
+from fullscope.balances import routes as balances
 from fullscope.db import SessionLocal
 
 
@@ -32,6 +33,7 @@ app = FastAPI(
 )
 app.include_router(auth.router)
 app.include_router(accounts.router)
+app.include_router(balances.router)
 
 
 @app.get("/api/health")

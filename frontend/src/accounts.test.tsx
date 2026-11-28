@@ -82,3 +82,11 @@ test("edits the name and type in place", async () => {
   expect(init?.method).toBe("PATCH");
   expect(JSON.parse(init!.body as string)).toEqual({ name: "Rainy day", type: "cash" });
 });
+
+test("opens an account's balances", async () => {
+  stubApi([savings]);
+  render(<Accounts />);
+  fireEvent.click(await screen.findByRole("button", { name: "Savings · Cash · EUR" }));
+  expect(await screen.findByRole("heading", { name: "Savings" })).toBeTruthy();
+  expect(screen.getByLabelText("Balance (EUR)")).toBeTruthy();
+});

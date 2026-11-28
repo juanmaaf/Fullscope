@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { attempt, post, send, unreachable } from "./api";
+import { Balances } from "./balances";
 
 // Accounts API (backend/fullscope/accounts/routes.py). The type decides the kind.
 type Kind = "asset" | "liability";
@@ -47,9 +48,13 @@ function formData(event: FormEvent<HTMLFormElement>): Record<string, FormDataEnt
   return Object.fromEntries(new FormData(event.currentTarget));
 }
 
-type RowProps = { account: Account; onChange: (request: Promise<Response>) => Promise<boolean> };
+type RowProps = {
+  account: Account;
+  onChange: (request: Promise<Response>) => Promise<boolean>;
+  onOpen: () => void;
+};
 
-function AccountRow({ account, onChange }: RowProps) {
+function AccountRow({ account, onChange, onOpen }: RowProps) {
   const [editing, setEditing] = useState(false);
   const path = `/api/accounts/${account.id}`;
 
@@ -77,9 +82,9 @@ function AccountRow({ account, onChange }: RowProps) {
   }
   return (
     <li className="flex gap-2">
-      <span className="grow">
+      <button onClick={onOpen} className="grow text-left underline">
         {account.name} · {types[account.kind][account.type]} · {account.currency}
-      </span>
+      </button>
       <button onClick={() => setEditing(true)}>Edit</button>
       <button onClick={remove}>Delete</button>
     </li>
@@ -89,6 +94,8 @@ function AccountRow({ account, onChange }: RowProps) {
 export function Accounts() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [error, setError] = useState("");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const open = accounts.find((account) => account.id === openId);
 
   const load = useCallback(() => {
     fetch("/api/accounts")
@@ -121,7 +128,12 @@ export function Accounts() {
             {accounts
               .filter((account) => account.kind === kind)
               .map((account) => (
-                <AccountRow key={account.id} account={account} onChange={change} />
+                <AccountRow
+                  key={account.id}
+                  account={account}
+                  onChange={change}
+                  onOpen={() => setOpenId(account.id)}
+                />
               ))}
           </ul>
         </div>
@@ -146,6 +158,7 @@ export function Accounts() {
           Add account
         </button>
       </form>
+      {open && <Balances key={open.id} account={open} />}
     </section>
   );
 }
