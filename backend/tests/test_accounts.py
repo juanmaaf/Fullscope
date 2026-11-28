@@ -80,6 +80,21 @@ def test_renaming_to_another_accounts_name_is_rejected(signed_in: TestClient) ->
     assert response.status_code == 409
 
 
+def test_with_balances_the_type_keeps_its_kind(signed_in: TestClient) -> None:
+    account_id = create(signed_in, account_type="cash").json()["id"]
+    signed_in.put(f"/api/accounts/{account_id}/balances/2026-01-31", json={"amount": "1000"})
+    path = f"/api/accounts/{account_id}"
+    assert signed_in.patch(path, json={"type": "loan"}).status_code == 422
+    assert signed_in.patch(path, json={"type": "investment"}).status_code == 200
+    assert signed_in.get("/api/accounts").json()[0]["kind"] == "asset"
+
+
+def test_without_balances_the_type_can_change_kind(signed_in: TestClient) -> None:
+    account_id = create(signed_in, account_type="cash").json()["id"]
+    body = signed_in.patch(f"/api/accounts/{account_id}", json={"type": "loan"}).json()
+    assert body["kind"] == "liability"
+
+
 def test_currency_cannot_change(signed_in: TestClient) -> None:
     account_id = create(signed_in).json()["id"]
     response = signed_in.patch(f"/api/accounts/{account_id}", json={"currency": "USD"})
