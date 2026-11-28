@@ -45,3 +45,5 @@ def test_limit_is_inclusive() -> None:
         parse_amount("10000000000000.01", EUR)
     with pytest.raises(InvalidAmount):
         parse_amount("9" * 100, EUR)
+    with pytest.raises(InvalidAmount):
+        parse_amount("9" * 5000, EUR)  # beyond int()'s digit limit

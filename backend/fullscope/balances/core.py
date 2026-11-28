@@ -8,6 +8,8 @@ import re
 
 # 10^15 minor units: far below SQLite's 64-bit integers, so sums can't overflow.
 MAX_MINOR = 10**15
+# Longer text is always over MAX_MINOR; checked first, as int() refuses > 4300 digits.
+MAX_LENGTH = 40
 # [0-9], not \d: \d also matches other scripts' digits, which int() would accept.
 _AMOUNT = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 
@@ -18,6 +20,8 @@ class InvalidAmount(ValueError):
 
 def parse_amount(text: str, minor_units: int) -> int:
     """'1234.5' with 2 minor units -> 123450."""
+    if len(text) > MAX_LENGTH:
+        raise InvalidAmount("Amount too large.")
     if not _AMOUNT.fullmatch(text):
         raise InvalidAmount("Enter an amount like 1234.56 (a dot for decimals, no separators).")
     decimals = len(text.partition(".")[2])
