@@ -124,6 +124,10 @@ def broken(data: dict[str, Any], change: str) -> dict[str, Any]:
         savings["balances"][0]["amount"] = 1234.5
     elif change == "unknown field":
         savings["iban"] = "fake"
+    elif change == "date as number":
+        savings["balances"][0]["date"] = 86400 * 20000
+    elif change == "rate date as number":
+        data["rates"][0]["date"] = 86400 * 20000
     return data
 
 
@@ -138,6 +142,8 @@ def broken(data: dict[str, Any], change: str) -> dict[str, Any]:
         "rate",
         "amount as number",
         "unknown field",
+        "date as number",
+        "rate date as number",
     ],
 )
 def test_a_bad_item_is_named_and_nothing_is_written(signed_in: TestClient, change: str) -> None:
@@ -160,6 +166,17 @@ def test_a_bad_item_is_named_and_nothing_is_written(signed_in: TestClient, chang
         ),
         ({"version": 1, "accounts": []}, "Not a Fullscope export file."),
         ([1, 2], "Not a Fullscope export file."),
+        (
+            {
+                "format": "fullscope",
+                "version": True,
+                "exported_at": "2026-01-01T00:00:00Z",
+                "base_currency": None,
+                "accounts": [],
+                "rates": [],
+            },
+            "version: Input should be 1",
+        ),
     ],
 )
 def test_wrong_file_is_rejected(signed_in: TestClient, data: object, message: str) -> None:

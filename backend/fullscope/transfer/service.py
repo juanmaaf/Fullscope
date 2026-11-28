@@ -4,6 +4,7 @@ Import applies the same rules as the API, in one transaction: any error writes n
 No account credentials or sessions are exported.
 """
 
+import json
 from datetime import UTC, date, datetime
 from typing import Any, Literal, cast
 
@@ -101,7 +102,9 @@ def parse(data: Any) -> ExportFile:
     if isinstance(version, int) and version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
-        return ExportFile.model_validate(data)
+        # Strict JSON mode: dates must be "YYYY-MM-DD" strings (lax mode would turn a
+        # number into a date, and true into version 1).
+        return ExportFile.model_validate_json(json.dumps(data), strict=True)
     except ValidationError as e:
         first = e.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
