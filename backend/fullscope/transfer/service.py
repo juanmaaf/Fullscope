@@ -99,11 +99,14 @@ def parse(data: Any) -> ExportFile:
     if fields.get("format") != FORMAT:
         raise InvalidImport("Not a Fullscope export file.")
     version = fields.get("version")
-    if isinstance(version, int) and version > VERSION:
+    # type() and not isinstance(): true is an int in Python, and Pydantic takes true or 1.0 as 1.
+    if type(version) is not int:
+        raise InvalidImport("version: Input should be 1")
+    if version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
         # Strict JSON mode: dates must be "YYYY-MM-DD" strings (lax mode would turn a
-        # number into a date, and true into version 1).
+        # number into a date).
         return ExportFile.model_validate_json(json.dumps(data), strict=True)
     except ValidationError as e:
         first = e.errors()[0]

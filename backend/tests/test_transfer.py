@@ -177,6 +177,8 @@ def test_a_bad_item_is_named_and_nothing_is_written(signed_in: TestClient, chang
             },
             "version: Input should be 1",
         ),
+        ({"format": "fullscope", "version": 1.0}, "version: Input should be 1"),
+        ({"format": "fullscope"}, "version: Input should be 1"),
     ],
 )
 def test_wrong_file_is_rejected(signed_in: TestClient, data: object, message: str) -> None:
