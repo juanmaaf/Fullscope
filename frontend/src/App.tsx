@@ -4,6 +4,7 @@ import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { NetWorth } from "./networth";
 import { BaseCurrencyPrompt, Rates } from "./rates";
+import { Transfer } from "./transfer";
 
 export default function App() {
   const [status, setStatus] = useState<AuthStatus | "loading" | "down">("loading");
@@ -68,6 +69,7 @@ function SignedIn() {
       {base && <NetWorth key={version} />}
       <Accounts onChange={changed} />
       {base && <Rates base={base} onChange={changed} />}
+      <Transfer />
     </>
   );
 }

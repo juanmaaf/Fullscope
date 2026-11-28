@@ -11,4 +11,5 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Accounts: assets and liabilities, each with a type and a currency.
 - Balances: record an account's balance on any date.
 - Base currency, chosen once, and dated exchange rates you enter.
+- Export all data to one JSON file, and import it into an empty install ([format](docs/export-format.md)).
 - Net worth: today's figure with the records behind each line, and a chart over time.

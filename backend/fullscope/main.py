@@ -16,6 +16,7 @@ from fullscope.balances import routes as balances
 from fullscope.db import SessionLocal
 from fullscope.networth import routes as networth
 from fullscope.rates import routes as rates
+from fullscope.transfer import routes as transfer
 
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ app.include_router(accounts.router)
 app.include_router(balances.router)
 app.include_router(rates.router)
 app.include_router(networth.router)
+app.include_router(transfer.router)
 
 
 @app.get("/api/health")
