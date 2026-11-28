@@ -28,7 +28,7 @@ Recommended option: "Base currency, dated rates the user enters", because it giv
 * Good, because a fetched source can be added later as a second, opt-in way to fill the same rates table.
 * Good, because a figure can show the rate and date it used.
 * Bad, because users type rates, and a converted figure is only as current as the latest rate entered.
-* Every total across accounts (net worth, allocation) converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
+* Every total across accounts (net worth, allocation) on a date converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
 * Rates are stored exactly (decimal text, never `REAL`) and applied with `Decimal`; the rounding rule is fixed with the first calculation (#10).
 * The base currency is chosen at setup. Changing it later is out of V1.
 
