@@ -1,6 +1,6 @@
 from datetime import date
 
-from fullscope.accounts.core import Kind
+from fullscope.accounts.core import AccountType
 from fullscope.networth.core import AccountData, history, net_worth
 
 D = date.fromisoformat
@@ -8,14 +8,14 @@ D = date.fromisoformat
 
 def account(
     balances: dict[str, int],
-    kind: Kind = Kind.ASSET,
+    account_type: AccountType = AccountType.CASH,
     currency: str = "EUR",
     account_id: int = 1,
 ) -> AccountData:
     return AccountData(
         id=account_id,
         name=f"Account {account_id}",
-        kind=kind,
+        type=account_type,
         currency=currency,
         balances=[(D(day), minor) for day, minor in balances.items()],
     )
@@ -53,7 +53,7 @@ def test_the_latest_balance_on_or_before_the_date_counts() -> None:
 def test_liabilities_subtract() -> None:
     accounts = [
         account({"2026-01-31": 100000}),
-        account({"2026-01-31": 30000}, kind=Kind.LIABILITY, account_id=2),
+        account({"2026-01-31": 30000}, account_type=AccountType.MORTGAGE, account_id=2),
     ]
     result = net_worth(D("2026-01-31"), "EUR", accounts, {})
     assert (result.assets_minor, result.liabilities_minor, result.net_minor) == (

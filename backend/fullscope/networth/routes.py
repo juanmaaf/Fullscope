@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from fullscope.accounts.core import Kind
+from fullscope.accounts.core import AccountType, Kind
 from fullscope.auth.routes import require_session
 from fullscope.balances.core import format_amount
 from fullscope.db import get_db
@@ -16,6 +16,9 @@ from fullscope.networth import core, service
 
 router = APIRouter(
     prefix="/api/net-worth", tags=["net worth"], dependencies=[Depends(require_session)]
+)
+allocation_router = APIRouter(
+    prefix="/api/allocation", tags=["net worth"], dependencies=[Depends(require_session)]
 )
 Db = Annotated[Session, Depends(get_db)]
 
@@ -40,6 +43,21 @@ class NetWorthOut(BaseModel):
     liabilities: str
     incomplete: list[str]
     lines: list[LineOut]
+
+
+class GroupOut(BaseModel):
+    type: AccountType
+    value: str
+    share: str | None  # percent of its side, 1 decimal
+    accounts: list[str]  # the accounts summed
+
+
+class AllocationOut(BaseModel):
+    date: date
+    currency: str
+    incomplete: list[str]
+    assets: list[GroupOut]
+    liabilities: list[GroupOut]
 
 
 class PointOut(BaseModel):
@@ -101,3 +119,30 @@ def history(db: Db, until: date | None = None) -> list[PointOut]:
         PointOut(date=p.on, net_worth=_money(p.net_minor, p.base), incomplete=bool(p.incomplete))
         for p in points
     ]
+
+
+@allocation_router.get("")
+def allocation(db: Db, on: date | None = None) -> AllocationOut:
+    try:
+        result = service.allocation_on(db, on or _today())
+    except service.NoBaseCurrency as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+
+    def groups(side: list[core.Group]) -> list[GroupOut]:
+        return [
+            GroupOut(
+                type=g.type,
+                value=_money(g.value_minor, result.base),
+                share=None if g.share is None else str(g.share),
+                accounts=g.accounts,
+            )
+            for g in side
+        ]
+
+    return AllocationOut(
+        date=result.on,
+        currency=result.base,
+        incomplete=result.incomplete,
+        assets=groups(result.assets),
+        liabilities=groups(result.liabilities),
+    )

@@ -6,7 +6,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fullscope.accounts.core import AccountType, kind_of
+from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.networth import core
@@ -29,7 +29,7 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
         core.AccountData(
             id=a.id,
             name=a.name,
-            kind=kind_of(AccountType(a.type)),
+            type=AccountType(a.type),
             currency=a.currency,
             balances=balances[a.id],
         )
@@ -48,3 +48,7 @@ def on_date(db: Session, on: date) -> core.NetWorth:
 def over_time(db: Session, until: date) -> list[core.NetWorth]:
     base, accounts, rates = _load(db)
     return core.history(base, accounts, rates, until)
+
+
+def allocation_on(db: Session, on: date) -> core.Allocation:
+    return core.allocation(on, *_load(db))

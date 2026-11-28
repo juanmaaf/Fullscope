@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 
 export const unreachable = "Can't reach the Fullscope server.";
 
+// Today as YYYY-MM-DD in the user's time zone (en-CA formats dates that way).
+export const today = () => new Date().toLocaleDateString("en-CA");
+
 export function send(method: string, path: string, body?: unknown): Promise<Response> {
   if (body === undefined) return fetch(path, { method });
   return fetch(path, {
