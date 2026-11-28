@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NetWorth, StepChart } from "./networth";
+import { NetWorth, StepChart, owed } from "./networth";
 
 afterEach(() => {
   cleanup();
@@ -64,12 +64,36 @@ test("draws one step per point", () => {
   );
   const path = screen.getByRole("img").querySelector("path")!;
   // Starts at 1000 (below the top), steps right to the last date, then up to 1200 (the top).
-  const [start, step] = path.getAttribute("d")!.split(" H ");
+  const [start, ...steps] = path.getAttribute("d")!.split(" H ");
   expect(Number(start.split(" ")[2])).toBeCloseTo(160 - (1000 / 1200) * 160);
-  expect(step).toBe("600 V 0");
+  expect(steps).toEqual(["600 V 0", "600"]);
 });
 
 test("says so when there is nothing to draw", () => {
   render(<StepChart points={[]} />);
   expect(screen.getByText("No balances yet.")).toBeTruthy();
+});
+
+test("a single point draws a flat line across", () => {
+  render(<StepChart points={[{ date: "2026-01-31", net_worth: "1000.00", incomplete: false }]} />);
+  expect(screen.getByRole("img").querySelector("path")!.getAttribute("d")).toBe("M 0 0 H 600");
+});
+
+test("names the dates where the chart is incomplete", () => {
+  render(
+    <StepChart
+      points={[
+        { date: "2025-06-01", net_worth: "0.00", incomplete: true },
+        { date: "2025-09-01", net_worth: "0.00", incomplete: true },
+        { date: "2026-06-01", net_worth: "92.00", incomplete: false },
+      ]}
+    />,
+  );
+  expect(screen.getByText(/Incomplete on 2025-06-01 to 2025-09-01/)).toBeTruthy();
+});
+
+test("a liability shows the opposite sign, once", () => {
+  expect(owed("300.00")).toBe("−300.00");
+  expect(owed("-50.00")).toBe("50.00");
+  expect(owed("0.00")).toBe("0.00");
 });

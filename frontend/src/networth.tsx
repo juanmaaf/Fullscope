@@ -26,6 +26,12 @@ export type Point = { date: string; net_worth: string; incomplete: boolean };
 
 const today = () => new Date().toLocaleDateString("en-CA");
 
+// A liability's value is an amount owed: shown with the opposite sign, as text.
+export function owed(value: string): string {
+  if (/^0(\.0+)?$/.test(value)) return value;
+  return value.startsWith("-") ? value.slice(1) : `−${value}`;
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
   if (!response.ok) throw new Error(path);
@@ -80,7 +86,7 @@ export function NetWorth() {
               <td className="text-right">
                 {line.value === null
                   ? "no rate"
-                  : `${line.kind === "liability" ? "−" : ""}${line.value} ${currency}`}
+                  : `${line.kind === "liability" ? owed(line.value) : line.value} ${currency}`}
               </td>
             </tr>
           ))}
@@ -103,18 +109,27 @@ export function StepChart({ points }: { points: Point[] }) {
   const [v0, v1] = [Math.min(0, ...values), Math.max(0, ...values)];
   const x = (t: number) => (t1 === t0 ? WIDTH : ((t - t0) / (t1 - t0)) * WIDTH);
   const y = (v: number) => (v1 === v0 ? HEIGHT / 2 : HEIGHT - ((v - v0) / (v1 - v0)) * HEIGHT);
-  const path = points
-    .map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`))
-    .join(" ");
+  // Ends with H WIDTH so a single point still draws a flat line.
+  const steps = points.map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`));
+  const path = [...steps, `H ${WIDTH}`].join(" ");
+  const incomplete = points.filter((p) => p.incomplete).map((p) => p.date);
   return (
     <figure>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Net worth over time" className="w-full">
         <line x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
         <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
       </svg>
-      <figcaption className="flex justify-between text-sm">
-        <span>{points[0].date}</span>
-        <span>{points[points.length - 1].date}</span>
+      <figcaption className="text-sm">
+        <div className="flex justify-between">
+          <span>{points[0].date}</span>
+          <span>{points[points.length - 1].date}</span>
+        </div>
+        {incomplete.length > 0 && (
+          <p className="text-amber-800">
+            Incomplete on {incomplete.length === 1 ? incomplete[0] : `${incomplete[0]} to ${incomplete[incomplete.length - 1]}`}{" "}
+            (some points): accounts without an exchange rate yet are left out.
+          </p>
+        )}
       </figcaption>
     </figure>
   );
