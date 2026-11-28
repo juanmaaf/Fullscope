@@ -14,6 +14,7 @@ from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
 from fullscope.balances import routes as balances
 from fullscope.db import SessionLocal
+from fullscope.rates import routes as rates
 
 
 @asynccontextmanager
@@ -34,6 +35,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(balances.router)
+app.include_router(rates.router)
 
 
 @app.get("/api/health")
