@@ -1,7 +1,7 @@
 # Root config: secret scan and workflow scan. Component hooks live in each folder's config (prek workspace mode).
 repos:
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.9.0
+    rev: v1.10.1
     hooks:
       - id: betterleaks
   # GitHub Actions security. CI runs the same version (ci.yml).

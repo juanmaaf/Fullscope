@@ -20,7 +20,7 @@ jobs:
     env:
       # SHA-256 of betterleaks_<version>_linux_x64.tar.gz. A `rev` bump must update it
       # (from the release's checksums.txt), or this job fails.
-      BETTERLEAKS_SHA256: f8b185a39ffcece2a1ca82bf3a4e7435cd81963ffd16b7a9128daf75f35f6de7 # v1.9.0
+      BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e # v1.10.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
