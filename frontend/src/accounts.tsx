@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { attempt, post, send, unreachable } from "./api";
+import { useState, type FormEvent } from "react";
+import { post, send, useList } from "./api";
 import { Balances } from "./balances";
 
 // Accounts API (backend/fullscope/accounts/routes.py). The type decides the kind.
@@ -91,28 +91,10 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
   );
 }
 
-export function Accounts() {
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [error, setError] = useState("");
+export function Accounts({ onChange }: { onChange?: () => void }) {
+  const { items: accounts, error, change } = useList<Account>("/api/accounts", onChange);
   const [openId, setOpenId] = useState<number | null>(null);
   const open = accounts.find((account) => account.id === openId);
-
-  const load = useCallback(() => {
-    fetch("/api/accounts")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
-      .then(setAccounts)
-      .catch(() => setError(unreachable));
-  }, []);
-
-  useEffect(load, [load]);
-
-  // Runs a change, then reloads the list or shows why it failed.
-  async function change(request: Promise<Response>): Promise<boolean> {
-    const message = await attempt(request);
-    setError(message);
-    if (!message) load();
-    return !message;
-  }
 
   async function add(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
@@ -158,7 +140,7 @@ export function Accounts() {
           Add account
         </button>
       </form>
-      {open && <Balances key={open.id} account={open} />}
+      {open && <Balances key={open.id} account={open} onChange={onChange} />}
     </section>
   );
 }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { attempt, send, unreachable } from "./api";
+import { type FormEvent } from "react";
+import { send, useList } from "./api";
 
 // Balances API (backend/fullscope/balances/routes.py). Amounts are decimal strings, never numbers.
 type Balance = { date: string; amount: string };
@@ -8,26 +8,11 @@ export type BalanceAccount = { id: number; name: string; kind: "asset" | "liabil
 // Today as YYYY-MM-DD in the user's time zone (en-CA formats dates that way).
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export function Balances({ account }: { account: BalanceAccount }) {
-  const [balances, setBalances] = useState<Balance[]>([]);
-  const [error, setError] = useState("");
+type Props = { account: BalanceAccount; onChange?: () => void };
+
+export function Balances({ account, onChange }: Props) {
   const path = `/api/accounts/${account.id}/balances`;
-
-  const load = useCallback(() => {
-    fetch(path)
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
-      .then(setBalances)
-      .catch(() => setError(unreachable));
-  }, [path]);
-
-  useEffect(load, [load]);
-
-  async function change(request: Promise<Response>): Promise<boolean> {
-    const message = await attempt(request);
-    setError(message);
-    if (!message) load();
-    return !message;
-  }
+  const { items: balances, error, change } = useList<Balance>(path, onChange);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

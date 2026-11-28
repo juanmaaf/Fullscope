@@ -1,0 +1,121 @@
+import { useEffect, useState } from "react";
+import { unreachable } from "./api";
+
+// Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
+type Line = {
+  account_id: number;
+  name: string;
+  kind: "asset" | "liability";
+  currency: string;
+  balance_date: string;
+  balance: string;
+  rate: string | null;
+  rate_date: string | null;
+  value: string | null;
+};
+type Summary = {
+  date: string;
+  currency: string;
+  net_worth: string;
+  assets: string;
+  liabilities: string;
+  incomplete: string[];
+  lines: Line[];
+};
+export type Point = { date: string; net_worth: string; incomplete: boolean };
+
+const today = () => new Date().toLocaleDateString("en-CA");
+
+async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(path);
+  return response.json() as Promise<T>;
+}
+
+export function NetWorth() {
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const day = today();
+    Promise.all([
+      getJson<Summary>(`/api/net-worth?on=${day}`),
+      getJson<Point[]>(`/api/net-worth/history?until=${day}`),
+    ])
+      .then(([s, p]) => {
+        setSummary(s);
+        setPoints(p);
+      })
+      .catch(() => setError(unreachable));
+  }, []);
+
+  if (error) return <p className="mt-6">{error}</p>;
+  if (!summary) return null;
+  const { currency } = summary;
+  return (
+    <section className="mt-6 flex flex-col gap-2">
+      <h2 className="text-xl font-semibold">
+        Net worth: {summary.net_worth} {currency}
+      </h2>
+      <p>
+        Assets {summary.assets} · Liabilities {summary.liabilities} · on {summary.date}
+      </p>
+      {summary.incomplete.length > 0 && (
+        <p role="alert" className="text-amber-800">
+          Incomplete: no exchange rate for {summary.incomplete.join(", ")} on or before {summary.date}. Those
+          accounts are left out.
+        </p>
+      )}
+      <StepChart points={points} />
+      <table className="text-sm">
+        <tbody>
+          {summary.lines.map((line) => (
+            <tr key={line.account_id}>
+              <td>{line.name}</td>
+              <td>
+                {line.balance} {line.currency} on {line.balance_date}
+              </td>
+              <td>{line.rate && `× ${line.rate} (rate of ${line.rate_date})`}</td>
+              <td className="text-right">
+                {line.value === null
+                  ? "no rate"
+                  : `${line.kind === "liability" ? "−" : ""}${line.value} ${currency}`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+const WIDTH = 600;
+const HEIGHT = 160;
+
+// Net worth only changes on the dates in `points`, so it is drawn as steps.
+// Numbers here only place pixels; every figure shown as text comes from the API.
+export function StepChart({ points }: { points: Point[] }) {
+  if (points.length === 0) return <p>No balances yet.</p>;
+  const times = points.map((p) => Date.parse(p.date));
+  const values = points.map((p) => Number(p.net_worth));
+  const [t0, t1] = [Math.min(...times), Math.max(...times)];
+  const [v0, v1] = [Math.min(0, ...values), Math.max(0, ...values)];
+  const x = (t: number) => (t1 === t0 ? WIDTH : ((t - t0) / (t1 - t0)) * WIDTH);
+  const y = (v: number) => (v1 === v0 ? HEIGHT / 2 : HEIGHT - ((v - v0) / (v1 - v0)) * HEIGHT);
+  const path = points
+    .map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`))
+    .join(" ");
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Net worth over time" className="w-full">
+        <line x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
+        <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
+      </svg>
+      <figcaption className="flex justify-between text-sm">
+        <span>{points[0].date}</span>
+        <span>{points[points.length - 1].date}</span>
+      </figcaption>
+    </figure>
+  );
+}
