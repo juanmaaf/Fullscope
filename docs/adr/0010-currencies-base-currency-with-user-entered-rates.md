@@ -30,7 +30,7 @@ Chosen option: "Base currency, dated rates the user enters", because it gives on
 * Bad, because users type rates, and a converted figure is only as current as the latest rate entered.
 * Every total across accounts (net worth, allocation) on a date converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
 * Rates are stored exactly (decimal text, never `REAL`) and applied with `Decimal`; the rounding rule is fixed with the first calculation (#10).
-* The base currency is chosen at setup. Changing it later is out of V1.
+* The base currency is chosen once, on first use. Changing it later is out of V1.
 
 ## More Information
 

@@ -93,4 +93,7 @@ def test_delete_removes_one_rate(signed_in: TestClient) -> None:
 def test_rates_need_a_session() -> None:
     client = TestClient(app)
     assert client.get("/api/base-currency").status_code == 401
+    assert set_base(client).status_code == 401
     assert client.get("/api/rates").status_code == 401
+    assert put_rate(client, "USD", "2026-01-31", "0.92").status_code == 401
+    assert client.delete("/api/rates/USD/2026-01-31").status_code == 401
