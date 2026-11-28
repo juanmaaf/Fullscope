@@ -96,6 +96,22 @@ export function NetWorth() {
   );
 }
 
+// Each value holds until the next point, so an incomplete stretch runs from its first
+// incomplete point until the next complete one (or on, if it never ends).
+export function incompleteRuns(points: Point[]): string[] {
+  const runs: string[] = [];
+  let start: string | null = null;
+  for (const point of points) {
+    if (point.incomplete && start === null) start = point.date;
+    if (!point.incomplete && start !== null) {
+      runs.push(`from ${start} until ${point.date}`);
+      start = null;
+    }
+  }
+  if (start !== null) runs.push(`from ${start} on`);
+  return runs;
+}
+
 const WIDTH = 600;
 const HEIGHT = 160;
 
@@ -112,7 +128,7 @@ export function StepChart({ points }: { points: Point[] }) {
   // Ends with H WIDTH so a single point still draws a flat line.
   const steps = points.map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`));
   const path = [...steps, `H ${WIDTH}`].join(" ");
-  const incomplete = points.filter((p) => p.incomplete).map((p) => p.date);
+  const incomplete = incompleteRuns(points);
   return (
     <figure>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Net worth over time" className="w-full">
@@ -126,8 +142,7 @@ export function StepChart({ points }: { points: Point[] }) {
         </div>
         {incomplete.length > 0 && (
           <p className="text-amber-800">
-            Incomplete on {incomplete.length === 1 ? incomplete[0] : `${incomplete[0]} to ${incomplete[incomplete.length - 1]}`}{" "}
-            (some points): accounts without an exchange rate yet are left out.
+            Incomplete {incomplete.join("; ")}: accounts without an exchange rate yet are left out.
           </p>
         )}
       </figcaption>

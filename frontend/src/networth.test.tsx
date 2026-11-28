@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NetWorth, StepChart, owed } from "./networth";
+import { NetWorth, StepChart, incompleteRuns, owed, type Point } from "./networth";
 
 afterEach(() => {
   cleanup();
@@ -89,7 +89,20 @@ test("names the dates where the chart is incomplete", () => {
       ]}
     />,
   );
-  expect(screen.getByText(/Incomplete on 2025-06-01 to 2025-09-01/)).toBeTruthy();
+  expect(screen.getByText(/Incomplete from 2025-06-01 until 2026-06-01:/)).toBeTruthy();
+});
+
+test("each incomplete stretch ends at the next complete point", () => {
+  const point = (date: string, incomplete: boolean): Point => ({ date, net_worth: "0.00", incomplete });
+  expect(incompleteRuns([point("2026-01-01", false)])).toEqual([]);
+  expect(
+    incompleteRuns([
+      point("2026-01-01", true),
+      point("2026-02-01", false),
+      point("2026-03-01", true),
+      point("2026-04-01", true),
+    ]),
+  ).toEqual(["from 2026-01-01 until 2026-02-01", "from 2026-03-01 on"]);
 });
 
 test("a liability shows the opposite sign, once", () => {
