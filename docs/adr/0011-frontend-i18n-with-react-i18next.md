@@ -34,7 +34,7 @@ Chosen option: "react-i18next", because it is widely used (Actual Budget among c
 * Translations are imported into the bundle; `i18next-http-backend` and any remote loading are not used.
 * The language follows the browser's preferred languages, falling back to English. A manual switch belongs to the page structure, not this ADR.
 * Amounts are shown with `Intl.NumberFormat` from their decimal strings, never through `Number`. A string argument is formatted exactly ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#parameters)) in current Chrome, Firefox and Safari ([compatibility](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#browser_compatibility)); older browsers aren't supported.
-* Amount inputs accept `.` or `,` as the decimal separator and no thousands separators; the frontend sends a decimal string with `.`, as today.
+* Amount inputs accept only the UI language's decimal separator (`.` in English, `,` in Spanish) and no thousands separators, so `12,500` is never read as 12.5; the frontend sends a decimal string with `.`, as today.
 
 ## More Information
 
