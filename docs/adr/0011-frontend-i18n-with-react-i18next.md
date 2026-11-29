@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-29
 decision-makers: Juanma
 ---
@@ -24,16 +24,17 @@ Every option formats numbers and dates with the browser's [`Intl`](https://devel
 
 ## Decision Outcome
 
-Recommended option: "react-i18next", because it is the common choice in comparable apps, needs no build step, keeps translations in plain JSON any contributor or tool can edit, and types its keys from the bundled English file. Pending Juanma's decision.
+Chosen option: "react-i18next", because it is widely used (Actual Budget among comparable apps), needs no build step, keeps translations in plain JSON any contributor or tool can edit, and types its keys from the bundled English file.
 
 ### Consequences
 
-* Good, because a missing or misspelled key fails `tsc`, so CI catches it.
+* Good, because a misspelled key fails `tsc`, and so does a key missing from `es.json`, which is assigned to the English file's type; CI catches both.
 * Good, because adding a language is one JSON file.
 * Bad, because the runtime is larger than a compiler's output; acceptable for an app served on the local machine.
 * Translations are imported into the bundle; `i18next-http-backend` and any remote loading are not used.
 * The language follows the browser's preferred languages, falling back to English. A manual switch belongs to the page structure, not this ADR.
-* Amounts are formatted with `Intl.NumberFormat` from their decimal strings, never through `Number`. A string argument is formatted exactly ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#parameters)); support in every target browser is unverified, so the first PR tests it.
+* Amounts are shown with `Intl.NumberFormat` from their decimal strings, never through `Number`. A string argument is formatted exactly ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#parameters)) in current Chrome, Firefox and Safari ([compatibility](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#browser_compatibility)); older browsers aren't supported.
+* Amount inputs accept `.` or `,` as the decimal separator and no thousands separators; the frontend sends a decimal string with `.`, as today.
 
 ## More Information
 
