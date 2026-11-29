@@ -104,3 +104,10 @@ test("without a base currency the currency starts empty, with a hint", () => {
   expect(currency.placeholder).toBe("Currency, e.g. EUR");
   expect(currency.value).toBe("");
 });
+
+test("the currency follows a base currency that arrives later", () => {
+  stubApi([]);
+  const { rerender } = render(<Accounts />);
+  rerender(<Accounts base="EUR" />);
+  expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
+});

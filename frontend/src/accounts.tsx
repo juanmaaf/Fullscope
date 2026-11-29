@@ -130,8 +130,7 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
           {error}
         </p>
       )}
-      {/* key: a newly chosen base currency resets the form to it */}
-      <form key={base} onSubmit={add} className="flex gap-2">
+      <form onSubmit={add} className="flex gap-2">
         <input name="name" aria-label="New account name" placeholder="Name" required className="rounded border px-2 py-1" />
         <TypeSelect />
         <input
