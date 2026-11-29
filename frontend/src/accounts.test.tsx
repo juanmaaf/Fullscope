@@ -90,3 +90,24 @@ test("opens an account's balances", async () => {
   expect(await screen.findByRole("heading", { name: "Savings" })).toBeTruthy();
   expect(screen.getByLabelText("Balance (EUR)")).toBeTruthy();
 });
+
+test("a new account starts with the base currency", () => {
+  stubApi([]);
+  render(<Accounts base="EUR" />);
+  expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
+});
+
+test("without a base currency the currency starts empty, with a hint", () => {
+  stubApi([]);
+  render(<Accounts />);
+  const currency = screen.getByLabelText("Currency") as HTMLInputElement;
+  expect(currency.placeholder).toBe("Currency, e.g. EUR");
+  expect(currency.value).toBe("");
+});
+
+test("the currency follows a base currency that arrives later", () => {
+  stubApi([]);
+  const { rerender } = render(<Accounts />);
+  rerender(<Accounts base="EUR" />);
+  expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
+});

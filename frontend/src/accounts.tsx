@@ -95,7 +95,8 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
   );
 }
 
-export function Accounts({ onChange }: { onChange?: () => void }) {
+// `base`: the base currency, once chosen; new accounts start with it (#32).
+export function Accounts({ base, onChange }: { base?: string; onChange?: () => void }) {
   const { items: accounts, error, change } = useList<Account>("/api/accounts", onChange);
   const [openId, setOpenId] = useState<number | null>(null);
   const open = accounts.find((account) => account.id === openId);
@@ -135,10 +136,11 @@ export function Accounts({ onChange }: { onChange?: () => void }) {
         <input
           name="currency"
           aria-label="Currency"
-          placeholder="EUR"
+          placeholder="Currency, e.g. EUR"
+          defaultValue={base}
           required
           maxLength={3}
-          className="w-20 rounded border px-2 py-1"
+          className="w-40 rounded border px-2 py-1"
         />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
           Add account
