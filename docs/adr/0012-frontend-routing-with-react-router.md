@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Juanma
 ---
@@ -23,7 +23,7 @@ Sizes are the projects' own claims (wouter: 2.1 KB gzipped vs 18.7 KB for React 
 
 ## Decision Outcome
 
-Recommended option: "React Router, declarative mode", because it is the standard React router with the most documentation, it is what comparable apps use (Actual Budget's web client), and declarative mode is a few components and hooks with no build step. Pending Juanma's decision.
+Chosen option: "React Router, declarative mode", because it is the standard React router with the most documentation, it is what comparable apps use (Actual Budget's web client), and declarative mode is a few components and hooks with no build step.
 
 ### Consequences
 
