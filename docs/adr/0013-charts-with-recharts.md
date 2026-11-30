@@ -27,9 +27,9 @@ Recommended option: "Recharts for the net worth chart, HTML bars for allocation"
 ### Consequences
 
 * Good, because #49's interaction and axis criteria come from the library, not our code.
-* Good, because the chart is SVG: theme colours are CSS variables, and tests can query it in jsdom.
-* Bad, because Recharts pulls about ten dependencies into the bundle; acceptable for an app served from the local machine.
-* Amounts reach Recharts as `Number` only to place points. Tick labels and the tooltip show the API's decimal strings or `Intl.NumberFormat` output from them (ADR-0011), never Recharts' own number formatting.
+* Good, because the chart is SVG: theme colours are CSS variables, and tests can query it in jsdom given a fixed size (jsdom lacks `ResizeObserver`, which the responsive wrapper uses, so tests stub it or pass a width).
+* Bad, because Recharts pulls about ten dependencies, plus its `react-is` peer, into the bundle; acceptable for an app served from the local machine.
+* Amounts reach Recharts as `Number` only to place points. The tooltip shows the point's API decimal string, formatted per language (ADR-0011). Axis ticks are round values Recharts picks for scale; `tickFormatter` formats them with `Intl.NumberFormat`. They label the scale, not a recorded figure.
 * The chart also gets a text alternative we write (#49); we don't rely on the library's accessibility alone.
 
 ## More Information
