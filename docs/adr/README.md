@@ -20,3 +20,4 @@
 | [0009](0009-authentication-one-local-account-server-sessions.md) | Authentication: one local account, server-side sessions | accepted |
 | [0010](0010-currencies-base-currency-with-user-entered-rates.md) | Currencies: one base currency, rates entered by the user | accepted |
 | [0011](0011-frontend-i18n-with-react-i18next.md) | Frontend i18n: react-i18next with bundled translations | accepted |
+| [0012](0012-frontend-routing-with-react-router.md) | Frontend routing: React Router in declarative mode | proposed |
