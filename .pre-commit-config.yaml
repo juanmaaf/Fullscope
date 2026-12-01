@@ -6,7 +6,7 @@ repos:
       - id: betterleaks
   # GitHub Actions security. CI runs the same version (ci.yml).
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.32.0
+    rev: v1.33.1
     hooks:
       - id: zizmor
         args: [--offline]
