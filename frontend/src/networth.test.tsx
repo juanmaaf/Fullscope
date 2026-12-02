@@ -102,7 +102,7 @@ test("each incomplete stretch ends at the next complete point", () => {
       point("2026-03-01", true),
       point("2026-04-01", true),
     ]),
-  ).toEqual(["from 2026-01-01 until 2026-02-01", "from 2026-03-01 on"]);
+  ).toEqual([{ from: "2026-01-01", until: "2026-02-01" }, { from: "2026-03-01" }]);
 });
 
 test("a liability shows the opposite sign, once", () => {

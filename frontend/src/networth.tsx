@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { today, unreachable } from "./api";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
@@ -38,6 +39,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function NetWorth() {
+  const { t } = useTranslation();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [points, setPoints] = useState<Point[]>([]);
   const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export function NetWorth() {
         setSummary(s);
         setPoints(p);
       })
-      .catch(() => setError(unreachable));
+      .catch(() => setError(unreachable()));
   }, []);
 
   if (error) return <p className="mt-6">{error}</p>;
@@ -61,15 +63,14 @@ export function NetWorth() {
   return (
     <section className="mt-6 flex flex-col gap-2">
       <h2 className="text-xl font-semibold">
-        Net worth: {summary.net_worth} {currency}
+        {t("netWorth.title", { value: summary.net_worth, currency })}
       </h2>
       <p>
-        Assets {summary.assets} · Liabilities {summary.liabilities} · on {summary.date}
+        {t("netWorth.totals", { assets: summary.assets, liabilities: summary.liabilities, date: summary.date })}
       </p>
       {summary.incomplete.length > 0 && (
         <p role="alert" className="text-amber-800">
-          Incomplete: no exchange rate for {summary.incomplete.join(", ")} on or before {summary.date}. Those
-          accounts are left out.
+          {t("netWorth.incomplete", { currencies: summary.incomplete.join(", "), date: summary.date })}
         </p>
       )}
       <StepChart points={points} />
@@ -79,12 +80,12 @@ export function NetWorth() {
             <tr key={line.account_id}>
               <td>{line.name}</td>
               <td>
-                {line.balance} {line.currency} on {line.balance_date}
+                {t("netWorth.line", { balance: line.balance, currency: line.currency, date: line.balance_date })}
               </td>
-              <td>{line.rate && `× ${line.rate} (rate of ${line.rate_date})`}</td>
+              <td>{line.rate && t("netWorth.rate", { rate: line.rate, date: line.rate_date })}</td>
               <td className="text-right">
                 {line.value === null
-                  ? "no rate"
+                  ? t("netWorth.noRate")
                   : `${line.kind === "liability" ? owed(line.value) : line.value} ${currency}`}
               </td>
             </tr>
@@ -96,18 +97,20 @@ export function NetWorth() {
 }
 
 // Each value holds until the next point, so an incomplete stretch runs from its first
-// incomplete point until the next complete one (or on, if it never ends).
-export function incompleteRuns(points: Point[]): string[] {
-  const runs: string[] = [];
+// incomplete point until the next complete one (or on, if it never ends: no `until`).
+export type Run = { from: string; until?: string };
+
+export function incompleteRuns(points: Point[]): Run[] {
+  const runs: Run[] = [];
   let start: string | null = null;
   for (const point of points) {
     if (point.incomplete && start === null) start = point.date;
     if (!point.incomplete && start !== null) {
-      runs.push(`from ${start} until ${point.date}`);
+      runs.push({ from: start, until: point.date });
       start = null;
     }
   }
-  if (start !== null) runs.push(`from ${start} on`);
+  if (start !== null) runs.push({ from: start });
   return runs;
 }
 
@@ -117,7 +120,8 @@ const HEIGHT = 160;
 // Net worth only changes on the dates in `points`, so it is drawn as steps.
 // Numbers here only place pixels; every figure shown as text comes from the API.
 export function StepChart({ points }: { points: Point[] }) {
-  if (points.length === 0) return <p>No balances yet.</p>;
+  const { t } = useTranslation();
+  if (points.length === 0) return <p>{t("common.noBalances")}</p>;
   const times = points.map((p) => Date.parse(p.date));
   const values = points.map((p) => Number(p.net_worth));
   const [t0, t1] = [Math.min(...times), Math.max(...times)];
@@ -127,10 +131,12 @@ export function StepChart({ points }: { points: Point[] }) {
   // Ends with H WIDTH so a single point still draws a flat line.
   const steps = points.map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`));
   const path = [...steps, `H ${WIDTH}`].join(" ");
-  const incomplete = incompleteRuns(points);
+  const incomplete = incompleteRuns(points).map((run) =>
+    run.until ? t("netWorth.runUntil", { from: run.from, until: run.until }) : t("netWorth.runOn", { from: run.from }),
+  );
   return (
     <figure>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Net worth over time" className="w-full">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("netWorth.chartLabel")} className="w-full">
         <line x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
         <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
       </svg>
@@ -141,7 +147,7 @@ export function StepChart({ points }: { points: Point[] }) {
         </div>
         {incomplete.length > 0 && (
           <p className="text-amber-800">
-            Incomplete {incomplete.join("; ")}: accounts without an exchange rate yet are left out.
+            {t("netWorth.incompleteRuns", { runs: incomplete.join("; ") })}
           </p>
         )}
       </figcaption>
