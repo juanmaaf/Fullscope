@@ -6,19 +6,19 @@ import { attempt, post } from "./api";
 export type AuthStatus = { setup_needed: boolean; signed_in: boolean };
 
 // `label` is a translation key.
-type Field = { name: string; label: "auth.setupCode" | "auth.username" | "auth.newPassword" | "auth.password"; type: string; autoComplete: string };
+type Field = { name: string; label: "auth.setupCode" | "auth.username" | "auth.newPasswordLabel" | "auth.passwordLabel"; type: string; autoComplete: string };
 
 const username: Field = { name: "username", label: "auth.username", type: "text", autoComplete: "username" };
 
 export const setupFields: Field[] = [
   { name: "setup_code", label: "auth.setupCode", type: "text", autoComplete: "off" },
   username,
-  { name: "password", label: "auth.newPassword", type: "password", autoComplete: "new-password" },
+  { name: "password", label: "auth.newPasswordLabel", type: "password", autoComplete: "new-password" },
 ];
 
 export const signInFields: Field[] = [
   username,
-  { name: "password", label: "auth.password", type: "password", autoComplete: "current-password" },
+  { name: "password", label: "auth.passwordLabel", type: "password", autoComplete: "current-password" },
 ];
 
 type Props = { title: string; path: string; fields: Field[]; onDone: () => void };

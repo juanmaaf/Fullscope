@@ -19,8 +19,8 @@
     "signInTitle": "Iniciar sesión",
     "setupCode": "Código de configuración (en el registro del contenedor)",
     "username": "Usuario",
-    "newPassword": "Contraseña (12 caracteres o más)",
-    "password": "Contraseña"
+    "newPasswordLabel": "Contraseña (12 caracteres o más)",
+    "passwordLabel": "Contraseña"
   },
   "accountType": {
     "cash": "Efectivo",

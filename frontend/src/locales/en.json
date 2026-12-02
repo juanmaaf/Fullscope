@@ -19,8 +19,8 @@
     "signInTitle": "Sign in",
     "setupCode": "Setup code (in the container log)",
     "username": "Username",
-    "newPassword": "Password (12 characters or more)",
-    "password": "Password"
+    "newPasswordLabel": "Password (12 characters or more)",
+    "passwordLabel": "Password"
   },
   "accountType": {
     "cash": "Cash",
