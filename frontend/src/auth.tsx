@@ -1,27 +1,30 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { attempt, post } from "./api";
 
 // Sign-in API (backend/fullscope/auth/routes.py).
 export type AuthStatus = { setup_needed: boolean; signed_in: boolean };
 
-type Field = { name: string; label: string; type: string; autoComplete: string };
+// `label` is a translation key.
+type Field = { name: string; label: "auth.setupCode" | "auth.username" | "auth.newPassword" | "auth.password"; type: string; autoComplete: string };
 
-const username: Field = { name: "username", label: "Username", type: "text", autoComplete: "username" };
+const username: Field = { name: "username", label: "auth.username", type: "text", autoComplete: "username" };
 
 export const setupFields: Field[] = [
-  { name: "setup_code", label: "Setup code (in the container log)", type: "text", autoComplete: "off" },
+  { name: "setup_code", label: "auth.setupCode", type: "text", autoComplete: "off" },
   username,
-  { name: "password", label: "Password (12 characters or more)", type: "password", autoComplete: "new-password" },
+  { name: "password", label: "auth.newPassword", type: "password", autoComplete: "new-password" },
 ];
 
 export const signInFields: Field[] = [
   username,
-  { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
+  { name: "password", label: "auth.password", type: "password", autoComplete: "current-password" },
 ];
 
 type Props = { title: string; path: string; fields: Field[]; onDone: () => void };
 
 export function AuthForm({ title, path, fields, onDone }: Props) {
+  const { t } = useTranslation();
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,7 +39,7 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
       <h2 className="text-xl font-semibold">{title}</h2>
       {fields.map(({ label, ...input }) => (
         <label key={input.name} className="flex flex-col gap-1">
-          {label}
+          {t(label)}
           <input {...input} required className="rounded border px-2 py-1" />
         </label>
       ))}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import i18n from "./i18n";
 
 // Calls to the Fullscope API under /api.
 
-export const unreachable = "Can't reach the Fullscope server.";
+export const unreachable = () => i18n.t("common.unreachable");
 
 // Today as YYYY-MM-DD in the user's time zone (en-CA formats dates that way).
 export const today = () => new Date().toLocaleDateString("en-CA");
@@ -23,13 +24,14 @@ export function post(path: string, body: unknown = {}): Promise<Response> {
 async function errorMessage(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
   const detail = (body as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" ? detail : "Something went wrong. Check the form.";
+  // The server's messages are in English for now.
+  return typeof detail === "string" ? detail : i18n.t("common.genericError");
 }
 
 // Waits for a change; returns the message to show, or "" when it worked.
 export async function attempt(request: Promise<Response>): Promise<string> {
   const response = await request.catch(() => null);
-  if (response === null) return unreachable;
+  if (response === null) return unreachable();
   return response.ok ? "" : errorMessage(response);
 }
 
@@ -43,7 +45,7 @@ export function useList<T>(path: string, onChange?: () => void) {
     fetch(path)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
       .then(setItems)
-      .catch(() => setError(unreachable));
+      .catch(() => setError(unreachable()));
   }, [path]);
 
   useEffect(load, [load]);

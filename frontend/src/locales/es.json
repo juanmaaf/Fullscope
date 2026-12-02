@@ -1,0 +1,92 @@
+{
+  "common": {
+    "assets": "Activos",
+    "liabilities": "Pasivos",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "noBalances": "Aún no hay saldos.",
+    "unreachable": "No se puede conectar con el servidor de Fullscope.",
+    "genericError": "Algo ha fallado. Revisa el formulario."
+  },
+  "app": {
+    "loading": "Cargando…",
+    "signOut": "Cerrar sesión"
+  },
+  "auth": {
+    "setupTitle": "Crea tu cuenta",
+    "signInTitle": "Iniciar sesión",
+    "setupCode": "Código de configuración (en el registro del contenedor)",
+    "username": "Usuario",
+    "newPassword": "Contraseña (12 caracteres o más)",
+    "password": "Contraseña"
+  },
+  "accountType": {
+    "cash": "Efectivo",
+    "investment": "Inversión",
+    "property": "Inmueble",
+    "pension": "Pensión",
+    "other_asset": "Otro activo",
+    "loan": "Préstamo",
+    "mortgage": "Hipoteca",
+    "credit_card": "Tarjeta de crédito",
+    "other_liability": "Otro pasivo"
+  },
+  "accounts": {
+    "name": "Nombre",
+    "newName": "Nombre de la nueva cuenta",
+    "currency": "Moneda",
+    "currencyPlaceholder": "Moneda, p. ej. EUR",
+    "add": "Añadir cuenta",
+    "confirmDelete": "¿Eliminar «{{name}}» y todos sus saldos?"
+  },
+  "balances": {
+    "balance": "Saldo",
+    "amountOwed": "Importe adeudado",
+    "date": "Fecha",
+    "amountLabel": "{{label}} ({{currency}})",
+    "amountPlaceholder": "{{label}}, p. ej. 1234.56",
+    "save": "Guardar saldo",
+    "confirmDelete": "¿Eliminar el saldo del {{date}}?"
+  },
+  "netWorth": {
+    "title": "Patrimonio neto: {{value}} {{currency}}",
+    "totals": "Activos {{assets}} · Pasivos {{liabilities}} · a {{date}}",
+    "incomplete": "Incompleto: no hay tipo de cambio para {{currencies}} en o antes del {{date}}. Esas cuentas quedan fuera.",
+    "line": "{{balance}} {{currency}} a {{date}}",
+    "rate": "× {{rate}} (tipo del {{date}})",
+    "noRate": "sin tipo",
+    "chartLabel": "Patrimonio neto a lo largo del tiempo",
+    "incompleteRuns": "Incompleto {{runs}}: las cuentas aún sin tipo de cambio quedan fuera.",
+    "runUntil": "desde {{from}} hasta {{until}}",
+    "runOn": "desde {{from}} en adelante"
+  },
+  "allocation": {
+    "title": "Distribución"
+  },
+  "rates": {
+    "baseTitle": "Moneda de los totales",
+    "baseHint": "El patrimonio neto se muestra en esta moneda. No se puede cambiar después.",
+    "baseLabel": "Moneda base",
+    "basePlaceholder": "p. ej. EUR",
+    "set": "Fijar",
+    "title": "Tipos de cambio",
+    "hint": "1 unidad de una moneda = cuántos {{base}}, desde esa fecha.",
+    "currency": "Moneda del tipo",
+    "currencyPlaceholder": "Moneda, p. ej. USD",
+    "date": "Fecha del tipo",
+    "rateLabel": "Tipo en {{base}}",
+    "ratePlaceholder": "Tipo, p. ej. 0.92",
+    "save": "Guardar tipo",
+    "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
+    "confirmDelete": "¿Eliminar el tipo de {{currency}} del {{date}}?"
+  },
+  "transfer": {
+    "title": "Exportar e importar",
+    "hint": "Exportar guarda todos tus datos en un archivo. Importar solo funciona en un Fullscope vacío.",
+    "export": "Exportar",
+    "import": "Importar…",
+    "notJson": "Este archivo no es una exportación de Fullscope (no es JSON)."
+  }
+}

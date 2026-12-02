@@ -1,0 +1,92 @@
+{
+  "common": {
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "noBalances": "No balances yet.",
+    "unreachable": "Can't reach the Fullscope server.",
+    "genericError": "Something went wrong. Check the form."
+  },
+  "app": {
+    "loading": "Loading…",
+    "signOut": "Sign out"
+  },
+  "auth": {
+    "setupTitle": "Create your account",
+    "signInTitle": "Sign in",
+    "setupCode": "Setup code (in the container log)",
+    "username": "Username",
+    "newPassword": "Password (12 characters or more)",
+    "password": "Password"
+  },
+  "accountType": {
+    "cash": "Cash",
+    "investment": "Investment",
+    "property": "Property",
+    "pension": "Pension",
+    "other_asset": "Other asset",
+    "loan": "Loan",
+    "mortgage": "Mortgage",
+    "credit_card": "Credit card",
+    "other_liability": "Other liability"
+  },
+  "accounts": {
+    "name": "Name",
+    "newName": "New account name",
+    "currency": "Currency",
+    "currencyPlaceholder": "Currency, e.g. EUR",
+    "add": "Add account",
+    "confirmDelete": "Delete \"{{name}}\" and all its balances?"
+  },
+  "balances": {
+    "balance": "Balance",
+    "amountOwed": "Amount owed",
+    "date": "Date",
+    "amountLabel": "{{label}} ({{currency}})",
+    "amountPlaceholder": "{{label}}, e.g. 1234.56",
+    "save": "Save balance",
+    "confirmDelete": "Delete the balance of {{date}}?"
+  },
+  "netWorth": {
+    "title": "Net worth: {{value}} {{currency}}",
+    "totals": "Assets {{assets}} · Liabilities {{liabilities}} · on {{date}}",
+    "incomplete": "Incomplete: no exchange rate for {{currencies}} on or before {{date}}. Those accounts are left out.",
+    "line": "{{balance}} {{currency}} on {{date}}",
+    "rate": "× {{rate}} (rate of {{date}})",
+    "noRate": "no rate",
+    "chartLabel": "Net worth over time",
+    "incompleteRuns": "Incomplete {{runs}}: accounts without an exchange rate yet are left out.",
+    "runUntil": "from {{from}} until {{until}}",
+    "runOn": "from {{from}} on"
+  },
+  "allocation": {
+    "title": "Allocation"
+  },
+  "rates": {
+    "baseTitle": "Currency for totals",
+    "baseHint": "Net worth is shown in this currency. It can't be changed later.",
+    "baseLabel": "Base currency",
+    "basePlaceholder": "e.g. EUR",
+    "set": "Set",
+    "title": "Exchange rates",
+    "hint": "1 unit of a currency = how many {{base}}, from that date on.",
+    "currency": "Rate currency",
+    "currencyPlaceholder": "Currency, e.g. USD",
+    "date": "Rate date",
+    "rateLabel": "Rate in {{base}}",
+    "ratePlaceholder": "Rate, e.g. 0.92",
+    "save": "Save rate",
+    "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
+    "confirmDelete": "Delete the {{currency}} rate of {{date}}?"
+  },
+  "transfer": {
+    "title": "Export and import",
+    "hint": "Export saves all your data to one file. Import only works on an empty Fullscope.",
+    "export": "Export",
+    "import": "Import…",
+    "notJson": "This file isn't a Fullscope export (not JSON)."
+  }
+}

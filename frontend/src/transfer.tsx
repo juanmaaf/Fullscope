@@ -1,14 +1,16 @@
 import { useState, type ChangeEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { attempt, post, unreachable } from "./api";
 
 // Export and import (backend/fullscope/transfer/, format in docs/export-format.md).
 export function Transfer() {
+  const { t } = useTranslation();
   const [message, setMessage] = useState("");
 
   async function download() {
     const response = await fetch("/api/export").catch(() => null);
     if (!response?.ok) {
-      setMessage(unreachable);
+      setMessage(unreachable());
       return;
     }
     const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -30,7 +32,7 @@ export function Transfer() {
     try {
       data = JSON.parse(await file.text());
     } catch {
-      setMessage("This file isn't a Fullscope export (not JSON).");
+      setMessage(t("transfer.notJson"));
       return;
     }
     const error = await attempt(post("/api/import", data));
@@ -40,14 +42,14 @@ export function Transfer() {
 
   return (
     <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">Export and import</h2>
-      <p>Export saves all your data to one file. Import only works on an empty Fullscope.</p>
+      <h2 className="text-xl font-semibold">{t("transfer.title")}</h2>
+      <p>{t("transfer.hint")}</p>
       <div className="flex gap-2">
         <button onClick={download} className="rounded border px-3 py-1">
-          Export
+          {t("transfer.export")}
         </button>
         <label className="rounded border px-3 py-1">
-          Import…
+          {t("transfer.import")}
           <input type="file" accept=".json,application/json" onChange={upload} className="sr-only" />
         </label>
       </div>
