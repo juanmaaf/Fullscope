@@ -62,19 +62,19 @@ export function NetWorth() {
   const { currency } = summary;
   return (
     <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">
+      <h2 className="text-xl font-semibold tabular-nums">
         {t("netWorth.title", { value: summary.net_worth, currency })}
       </h2>
       <p>
         {t("netWorth.totals", { assets: summary.assets, liabilities: summary.liabilities, date: summary.date })}
       </p>
       {summary.incomplete.length > 0 && (
-        <p role="alert" className="text-amber-800">
+        <p role="alert" className="text-warning">
           {t("netWorth.incomplete", { currencies: summary.incomplete.join(", "), date: summary.date })}
         </p>
       )}
       <StepChart points={points} />
-      <table className="text-sm">
+      <table className="text-sm tabular-nums">
         <tbody>
           {summary.lines.map((line) => (
             <tr key={line.account_id}>
@@ -136,7 +136,7 @@ export function StepChart({ points }: { points: Point[] }) {
   );
   return (
     <figure>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("netWorth.chartLabel")} className="w-full">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("netWorth.chartLabel")} className="w-full text-accent">
         <line x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
         <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
       </svg>
@@ -146,7 +146,7 @@ export function StepChart({ points }: { points: Point[] }) {
           <span>{points[points.length - 1].date}</span>
         </div>
         {incomplete.length > 0 && (
-          <p className="text-amber-800">
+          <p className="text-warning">
             {t("netWorth.incompleteRuns", { runs: incomplete.join("; ") })}
           </p>
         )}

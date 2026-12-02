@@ -40,15 +40,15 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
       {fields.map(({ label, ...input }) => (
         <label key={input.name} className="flex flex-col gap-1">
           {t(label)}
-          <input {...input} required className="rounded border px-2 py-1" />
+          <input {...input} required className="rounded border border-border bg-surface px-2 py-1" />
         </label>
       ))}
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
-      <button type="submit" className="rounded bg-black px-3 py-1 text-white">
+      <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
         {title}
       </button>
     </form>

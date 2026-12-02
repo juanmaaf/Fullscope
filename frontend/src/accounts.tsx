@@ -28,7 +28,7 @@ const sections: [Kind, "common.assets" | "common.liabilities"][] = [
 function TypeSelect({ value }: { value?: string }) {
   const { t } = useTranslation();
   return (
-    <select name="type" defaultValue={value} required className="rounded border px-2 py-1">
+    <select name="type" defaultValue={value} required className="rounded border border-border bg-surface px-2 py-1">
       {sections.map(([kind, title]) => (
         <optgroup key={kind} label={t(title)}>
           {types[kind].map((type) => (
@@ -70,7 +70,7 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
     return (
       <li>
         <form onSubmit={save} className="flex gap-2">
-          <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border px-2 py-1" />
+          <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border border-border bg-surface px-2 py-1" />
           <TypeSelect value={account.type} />
           <button type="submit">{t("common.save")}</button>
           <button type="button" onClick={() => setEditing(false)}>
@@ -123,12 +123,12 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
         </div>
       ))}
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
       <form onSubmit={add} className="flex gap-2">
-        <input name="name" aria-label={t("accounts.newName")} placeholder={t("accounts.name")} required className="rounded border px-2 py-1" />
+        <input name="name" aria-label={t("accounts.newName")} placeholder={t("accounts.name")} required className="rounded border border-border bg-surface px-2 py-1" />
         <TypeSelect />
         <input
           name="currency"
@@ -137,9 +137,9 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
           defaultValue={base}
           required
           maxLength={3}
-          className="w-40 rounded border px-2 py-1"
+          className="w-40 rounded border border-border bg-surface px-2 py-1"
         />
-        <button type="submit" className="rounded bg-black px-3 py-1 text-white">
+        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
           {t("accounts.add")}
         </button>
       </form>

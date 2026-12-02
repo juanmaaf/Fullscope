@@ -32,28 +32,28 @@ export function Balances({ account, onChange }: Props) {
     <section className="mt-6 flex flex-col gap-2">
       <h2 className="text-xl font-semibold">{account.name}</h2>
       <form onSubmit={save} className="flex gap-2">
-        <input name="date" type="date" aria-label={t("balances.date")} defaultValue={today()} required className="rounded border px-2 py-1" />
+        <input name="date" type="date" aria-label={t("balances.date")} defaultValue={today()} required className="rounded border border-border bg-surface px-2 py-1" />
         <input
           name="amount"
           aria-label={t("balances.amountLabel", { label, currency: account.currency })}
           placeholder={t("balances.amountPlaceholder", { label })}
           inputMode="decimal"
           required
-          className="rounded border px-2 py-1"
+          className="rounded border border-border bg-surface px-2 py-1"
         />
-        <button type="submit" className="rounded bg-black px-3 py-1 text-white">
+        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
           {t("balances.save")}
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
       <ul>
         {balances.map((balance) => (
           <li key={balance.date} className="flex gap-2">
-            <span className="grow">
+            <span className="grow tabular-nums">
               {balance.date} · {balance.amount} {account.currency}
             </span>
             <button onClick={() => remove(balance)}>{t("common.delete")}</button>

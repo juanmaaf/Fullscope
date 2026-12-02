@@ -15,3 +15,4 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/export-format.md)).
 - The interface in English and Spanish, following the browser's language.
+- A new look: the Observatory palette and the Inter font, with a dark theme when the system prefers it.
