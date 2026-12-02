@@ -9,3 +9,5 @@ React + Vite SPA in TypeScript, Tailwind CSS v4 ([ADR-0005](../docs/adr/0005-fro
 | Test | `pnpm exec vitest run` |
 | Lint and types | `pnpm exec eslint . --max-warnings 0 && pnpm exec tsc --noEmit` |
 | Build | `pnpm exec vite build` |
+
+UI text lives in `src/locales/en.json` and `es.json` ([ADR-0011](../docs/adr/0011-frontend-i18n-with-react-i18next.md)). Add each new key to both; `tsc` fails if `es.json` misses one.

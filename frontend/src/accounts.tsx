@@ -1,44 +1,39 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { post, send, useList } from "./api";
 import { Balances } from "./balances";
+import i18n from "./i18n";
+import type en from "./locales/en.json";
 
 // Accounts API (backend/fullscope/accounts/routes.py). The type decides the kind.
 type Kind = "asset" | "liability";
 type Account = { id: number; name: string; type: string; kind: Kind; currency: string };
 
-const types: Record<Kind, Record<string, string>> = {
-  asset: {
-    cash: "Cash",
-    investment: "Investment",
-    property: "Property",
-    pension: "Pension",
-    other_asset: "Other asset",
-  },
-  liability: {
-    loan: "Loan",
-    mortgage: "Mortgage",
-    credit_card: "Credit card",
-    other_liability: "Other liability",
-  },
+type AccountType = keyof typeof en.accountType;
+
+const types: Record<Kind, AccountType[]> = {
+  asset: ["cash", "investment", "property", "pension", "other_asset"],
+  liability: ["loan", "mortgage", "credit_card", "other_liability"],
 };
 
 export function typeLabel(type: string): string {
-  return types.asset[type] ?? types.liability[type] ?? type;
+  return i18n.t(`accountType.${type as AccountType}`, { defaultValue: type });
 }
 
-const sections: [Kind, string][] = [
-  ["asset", "Assets"],
-  ["liability", "Liabilities"],
+const sections: [Kind, "common.assets" | "common.liabilities"][] = [
+  ["asset", "common.assets"],
+  ["liability", "common.liabilities"],
 ];
 
 function TypeSelect({ value }: { value?: string }) {
+  const { t } = useTranslation();
   return (
     <select name="type" defaultValue={value} required className="rounded border px-2 py-1">
       {sections.map(([kind, title]) => (
-        <optgroup key={kind} label={title}>
-          {Object.entries(types[kind]).map(([type, label]) => (
+        <optgroup key={kind} label={t(title)}>
+          {types[kind].map((type) => (
             <option key={type} value={type}>
-              {label}
+              {t(`accountType.${type}`)}
             </option>
           ))}
         </optgroup>
@@ -59,6 +54,7 @@ type RowProps = {
 };
 
 function AccountRow({ account, onChange, onOpen }: RowProps) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const path = `/api/accounts/${account.id}`;
 
@@ -67,18 +63,18 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
   }
 
   function remove() {
-    if (window.confirm(`Delete "${account.name}" and all its balances?`)) onChange(send("DELETE", path));
+    if (window.confirm(t("accounts.confirmDelete", { name: account.name }))) onChange(send("DELETE", path));
   }
 
   if (editing) {
     return (
       <li>
         <form onSubmit={save} className="flex gap-2">
-          <input name="name" aria-label="Name" defaultValue={account.name} required className="rounded border px-2 py-1" />
+          <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border px-2 py-1" />
           <TypeSelect value={account.type} />
-          <button type="submit">Save</button>
+          <button type="submit">{t("common.save")}</button>
           <button type="button" onClick={() => setEditing(false)}>
-            Cancel
+            {t("common.cancel")}
           </button>
         </form>
       </li>
@@ -87,16 +83,17 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
   return (
     <li className="flex gap-2">
       <button onClick={onOpen} className="grow text-left underline">
-        {account.name} · {types[account.kind][account.type]} · {account.currency}
+        {account.name} · {typeLabel(account.type)} · {account.currency}
       </button>
-      <button onClick={() => setEditing(true)}>Edit</button>
-      <button onClick={remove}>Delete</button>
+      <button onClick={() => setEditing(true)}>{t("common.edit")}</button>
+      <button onClick={remove}>{t("common.delete")}</button>
     </li>
   );
 }
 
 // `base`: the base currency, once chosen; new accounts start with it (#32).
 export function Accounts({ base, onChange }: { base?: string; onChange?: () => void }) {
+  const { t } = useTranslation();
   const { items: accounts, error, change } = useList<Account>("/api/accounts", onChange);
   const [openId, setOpenId] = useState<number | null>(null);
   const open = accounts.find((account) => account.id === openId);
@@ -110,7 +107,7 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
     <section className="mt-6 flex flex-col gap-4">
       {sections.map(([kind, title]) => (
         <div key={kind}>
-          <h2 className="text-xl font-semibold">{title}</h2>
+          <h2 className="text-xl font-semibold">{t(title)}</h2>
           <ul>
             {accounts
               .filter((account) => account.kind === kind)
@@ -131,19 +128,19 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
         </p>
       )}
       <form onSubmit={add} className="flex gap-2">
-        <input name="name" aria-label="New account name" placeholder="Name" required className="rounded border px-2 py-1" />
+        <input name="name" aria-label={t("accounts.newName")} placeholder={t("accounts.name")} required className="rounded border px-2 py-1" />
         <TypeSelect />
         <input
           name="currency"
-          aria-label="Currency"
-          placeholder="Currency, e.g. EUR"
+          aria-label={t("accounts.currency")}
+          placeholder={t("accounts.currencyPlaceholder")}
           defaultValue={base}
           required
           maxLength={3}
           className="w-40 rounded border px-2 py-1"
         />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
-          Add account
+          {t("accounts.add")}
         </button>
       </form>
       {open && <Balances key={open.id} account={open} onChange={onChange} />}

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { attempt, send, today, useList } from "./api";
 
 // Base currency and rates API (backend/fullscope/rates/routes.py). Rates are decimal strings.
@@ -6,6 +7,7 @@ type Rate = { currency: string; date: string; rate: string };
 
 
 export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
+  const { t } = useTranslation();
   const [error, setError] = useState("");
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -18,12 +20,12 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
 
   return (
     <form onSubmit={save} className="mt-6 flex flex-col gap-2 rounded border p-4">
-      <h2 className="text-xl font-semibold">Currency for totals</h2>
-      <p>Net worth is shown in this currency. It can't be changed later.</p>
+      <h2 className="text-xl font-semibold">{t("rates.baseTitle")}</h2>
+      <p>{t("rates.baseHint")}</p>
       <div className="flex gap-2">
-        <input name="code" aria-label="Base currency" placeholder="e.g. EUR" maxLength={3} required className="w-24 rounded border px-2 py-1" />
+        <input name="code" aria-label={t("rates.baseLabel")} placeholder={t("rates.basePlaceholder")} maxLength={3} required className="w-24 rounded border px-2 py-1" />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
-          Set
+          {t("rates.set")}
         </button>
       </div>
       {error && (
@@ -36,6 +38,7 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
 }
 
 export function Rates({ base, onChange }: { base: string; onChange?: () => void }) {
+  const { t } = useTranslation();
   const { items: rates, error, change } = useList<Rate>("/api/rates", onChange);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -47,21 +50,21 @@ export function Rates({ base, onChange }: { base: string; onChange?: () => void 
   }
 
   function remove(rate: Rate) {
-    if (window.confirm(`Delete the ${rate.currency} rate of ${rate.date}?`)) {
+    if (window.confirm(t("rates.confirmDelete", { currency: rate.currency, date: rate.date }))) {
       change(send("DELETE", `/api/rates/${rate.currency}/${rate.date}`));
     }
   }
 
   return (
     <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">Exchange rates</h2>
-      <p>1 unit of a currency = how many {base}, from that date on.</p>
+      <h2 className="text-xl font-semibold">{t("rates.title")}</h2>
+      <p>{t("rates.hint", { base })}</p>
       <form onSubmit={save} className="flex gap-2">
-        <input name="currency" aria-label="Rate currency" placeholder="Currency, e.g. USD" maxLength={3} required className="w-40 rounded border px-2 py-1" />
-        <input name="date" type="date" aria-label="Rate date" defaultValue={today()} required className="rounded border px-2 py-1" />
-        <input name="rate" aria-label={`Rate in ${base}`} placeholder="Rate, e.g. 0.92" inputMode="decimal" required className="rounded border px-2 py-1" />
+        <input name="currency" aria-label={t("rates.currency")} placeholder={t("rates.currencyPlaceholder")} maxLength={3} required className="w-40 rounded border px-2 py-1" />
+        <input name="date" type="date" aria-label={t("rates.date")} defaultValue={today()} required className="rounded border px-2 py-1" />
+        <input name="rate" aria-label={t("rates.rateLabel", { base })} placeholder={t("rates.ratePlaceholder")} inputMode="decimal" required className="rounded border px-2 py-1" />
         <button type="submit" className="rounded bg-black px-3 py-1 text-white">
-          Save rate
+          {t("rates.save")}
         </button>
       </form>
       {error && (
@@ -73,9 +76,9 @@ export function Rates({ base, onChange }: { base: string; onChange?: () => void 
         {rates.map((rate) => (
           <li key={`${rate.currency}-${rate.date}`} className="flex gap-2">
             <span className="grow">
-              {rate.date} · 1 {rate.currency} = {rate.rate} {base}
+              {t("rates.line", { date: rate.date, currency: rate.currency, rate: rate.rate, base })}
             </span>
-            <button onClick={() => remove(rate)}>Delete</button>
+            <button onClick={() => remove(rate)}>{t("common.delete")}</button>
           </li>
         ))}
       </ul>

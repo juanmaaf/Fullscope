@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { typeLabel } from "./accounts";
 import { today, unreachable } from "./api";
 
@@ -8,6 +9,7 @@ type Allocation = { date: string; currency: string; incomplete: string[]; assets
 
 
 export function Allocation() {
+  const { t } = useTranslation();
   const [allocation, setAllocation] = useState<Allocation | null>(null);
   const [error, setError] = useState("");
 
@@ -15,7 +17,7 @@ export function Allocation() {
     fetch(`/api/allocation?on=${today()}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
       .then(setAllocation)
-      .catch(() => setError(unreachable));
+      .catch(() => setError(unreachable()));
   }, []);
 
   if (error) return <p className="mt-6">{error}</p>;
@@ -23,10 +25,10 @@ export function Allocation() {
   const empty = allocation.assets.length === 0 && allocation.liabilities.length === 0;
   return (
     <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">Allocation</h2>
-      {empty && <p>No balances yet.</p>}
-      <Side title="Assets" groups={allocation.assets} currency={allocation.currency} />
-      <Side title="Liabilities" groups={allocation.liabilities} currency={allocation.currency} />
+      <h2 className="text-xl font-semibold">{t("allocation.title")}</h2>
+      {empty && <p>{t("common.noBalances")}</p>}
+      <Side title={t("common.assets")} groups={allocation.assets} currency={allocation.currency} />
+      <Side title={t("common.liabilities")} groups={allocation.liabilities} currency={allocation.currency} />
     </section>
   );
 }
