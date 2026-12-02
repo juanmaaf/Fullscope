@@ -45,11 +45,11 @@ function Side({ title, groups, currency }: { title: string; groups: Group[]; cur
               {typeLabel(group.type)}
               <span className="block text-xs">{group.accounts.join(", ")}</span>
             </span>
-            <span className="h-3 grow">
+            <span className="h-3 grow bg-track">
               {/* The share only sizes the bar; the text shows the API's figures. */}
-              <span className="block h-3 bg-current" style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
+              <span className="block h-3 bg-accent" style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
             </span>
-            <span className="w-40 text-right">
+            <span className="w-40 text-right tabular-nums">
               {group.value} {currency}
               {group.share !== null && ` · ${group.share} %`}
             </span>

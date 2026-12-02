@@ -1,1 +1,45 @@
 @import "tailwindcss";
+
+/* Direction A "Observatory": one palette, light by default, dark when the system prefers it.
+   Each token makes utilities such as bg-surface, text-muted and border-border.
+   contrast.test.ts checks every text colour against bg and surface in both themes. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-text: #0f1b2d;
+  --color-muted: #52606d;
+  --color-border: #dde3ea;
+  --color-track: #e5eaf0;
+  --color-accent: #0f766e;
+  --color-liability: #b45309;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0b1220;
+    --color-surface: #111a2b;
+    --color-text: #e6edf5;
+    --color-muted: #94a3b8;
+    --color-border: #24314a;
+    --color-track: #1f2a3f;
+    --color-accent: #2dd4bf;
+    --color-liability: #fbbf24;
+    --color-warning: #fbbf24;
+    --color-danger: #f87171;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+  }
+}

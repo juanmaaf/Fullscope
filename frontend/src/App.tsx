@@ -40,7 +40,7 @@ export default function App() {
       )}
       {typeof status === "object" && status.signed_in && (
         <>
-          <button onClick={signOut} className="mt-4 rounded border px-3 py-1">
+          <button onClick={signOut} className="mt-4 rounded border border-border px-3 py-1">
             {t("app.signOut")}
           </button>
           <SignedIn />

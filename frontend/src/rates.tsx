@@ -19,17 +19,17 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
   }
 
   return (
-    <form onSubmit={save} className="mt-6 flex flex-col gap-2 rounded border p-4">
+    <form onSubmit={save} className="mt-6 flex flex-col gap-2 rounded border border-border bg-surface p-4">
       <h2 className="text-xl font-semibold">{t("rates.baseTitle")}</h2>
       <p>{t("rates.baseHint")}</p>
       <div className="flex gap-2">
-        <input name="code" aria-label={t("rates.baseLabel")} placeholder={t("rates.basePlaceholder")} maxLength={3} required className="w-24 rounded border px-2 py-1" />
-        <button type="submit" className="rounded bg-black px-3 py-1 text-white">
+        <input name="code" aria-label={t("rates.baseLabel")} placeholder={t("rates.basePlaceholder")} maxLength={3} required className="w-24 rounded border border-border bg-surface px-2 py-1" />
+        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
           {t("rates.set")}
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -60,22 +60,22 @@ export function Rates({ base, onChange }: { base: string; onChange?: () => void 
       <h2 className="text-xl font-semibold">{t("rates.title")}</h2>
       <p>{t("rates.hint", { base })}</p>
       <form onSubmit={save} className="flex gap-2">
-        <input name="currency" aria-label={t("rates.currency")} placeholder={t("rates.currencyPlaceholder")} maxLength={3} required className="w-40 rounded border px-2 py-1" />
-        <input name="date" type="date" aria-label={t("rates.date")} defaultValue={today()} required className="rounded border px-2 py-1" />
-        <input name="rate" aria-label={t("rates.rateLabel", { base })} placeholder={t("rates.ratePlaceholder")} inputMode="decimal" required className="rounded border px-2 py-1" />
-        <button type="submit" className="rounded bg-black px-3 py-1 text-white">
+        <input name="currency" aria-label={t("rates.currency")} placeholder={t("rates.currencyPlaceholder")} maxLength={3} required className="w-40 rounded border border-border bg-surface px-2 py-1" />
+        <input name="date" type="date" aria-label={t("rates.date")} defaultValue={today()} required className="rounded border border-border bg-surface px-2 py-1" />
+        <input name="rate" aria-label={t("rates.rateLabel", { base })} placeholder={t("rates.ratePlaceholder")} inputMode="decimal" required className="rounded border border-border bg-surface px-2 py-1" />
+        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
           {t("rates.save")}
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
       <ul>
         {rates.map((rate) => (
           <li key={`${rate.currency}-${rate.date}`} className="flex gap-2">
-            <span className="grow">
+            <span className="grow tabular-nums">
               {t("rates.line", { date: rate.date, currency: rate.currency, rate: rate.rate, base })}
             </span>
             <button onClick={() => remove(rate)}>{t("common.delete")}</button>

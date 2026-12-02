@@ -45,16 +45,16 @@ export function Transfer() {
       <h2 className="text-xl font-semibold">{t("transfer.title")}</h2>
       <p>{t("transfer.hint")}</p>
       <div className="flex gap-2">
-        <button onClick={download} className="rounded border px-3 py-1">
+        <button onClick={download} className="rounded border border-border px-3 py-1">
           {t("transfer.export")}
         </button>
-        <label className="rounded border px-3 py-1">
+        <label className="rounded border border-border px-3 py-1">
           {t("transfer.import")}
           <input type="file" accept=".json,application/json" onChange={upload} className="sr-only" />
         </label>
       </div>
       {message && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {message}
         </p>
       )}

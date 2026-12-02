@@ -63,7 +63,7 @@ test("a share over 100 % still fits", async () => {
   });
   render(<Allocation />);
   const bars = (await screen.findAllByRole("listitem")).map(
-    (li) => (li.querySelector("span.bg-current") as HTMLElement).style.width,
+    (li) => (li.querySelector("span.bg-accent") as HTMLElement).style.width,
   );
   expect(bars).toEqual(["100%", "0%"]);
 });
