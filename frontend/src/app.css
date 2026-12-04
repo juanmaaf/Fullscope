@@ -4,7 +4,7 @@
    Each token makes utilities such as bg-surface, text-muted and border-border.
    contrast.test.ts checks every text colour against bg and surface in both themes. */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-bg: #f6f8fa;
   --color-surface: #ffffff;
