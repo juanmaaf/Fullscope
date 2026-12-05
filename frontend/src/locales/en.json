@@ -105,7 +105,6 @@
     "basePlaceholder": "e.g. EUR",
     "set": "Set",
     "title": "Exchange rates",
-    "hint": "1 unit of a currency = how many {{base}}, from that date on.",
     "currency": "Rate currency",
     "currencyPlaceholder": "Currency, e.g. USD",
     "date": "Rate date",
@@ -113,8 +112,12 @@
     "ratePlaceholder": "Rate, e.g. 0.92",
     "positive": "A rate must be more than 0.",
     "save": "Save rate",
-    "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
-    "confirmDelete": "Delete the {{currency}} rate of {{date}}?"
+    "line": "1 {{currency}} = {{rate}} {{base}}",
+    "confirmDelete": "Delete the {{currency}} rate of {{date}}?",
+    "addTitle": "Add a rate",
+    "meaning": "1 {{currency}} = 0.92 {{base}} means each {{currency}} is worth 0.92 {{base}} from that date until the next rate.",
+    "missing": "No rate yet for {{currencies}}. Accounts in a currency without a rate are left out of net worth.",
+    "none": "No exchange rates yet."
   },
   "transfer": {
     "title": "Export and import",

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import type { Account } from "./accounts";
 import { attempt, send, today, useList } from "./api";
 import { formatDate, formatNumber, parseAmount } from "./format";
 
@@ -40,7 +41,8 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
 
 export function Rates({ base }: { base: string }) {
   const { t } = useTranslation();
-  const { items: rates, error, change } = useList<Rate>("/api/rates");
+  const { items: rates, error, loaded, change } = useList<Rate>("/api/rates");
+  const { items: accounts } = useList<Account>("/api/accounts");
   const [typo, setTypo] = useState("");
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -62,33 +64,53 @@ export function Rates({ base }: { base: string }) {
     }
   }
 
+  // The API sends rates by currency, newest first; group them in that order.
+  const groups = new Map<string, Rate[]>();
+  for (const rate of rates) groups.set(rate.currency, [...(groups.get(rate.currency) ?? []), rate]);
+  // Currencies an account uses with no rate at all: those accounts are left out of net worth.
+  const missing = [...new Set(accounts.map((a) => a.currency))].filter((c) => c !== base && !groups.has(c)).sort();
+  const example = base === "USD" ? "EUR" : "USD";
+
   return (
-    <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{t("rates.title")}</h2>
-      <p>{t("rates.hint", { base })}</p>
-      <form onSubmit={save} className="flex gap-2">
-        <input name="currency" aria-label={t("rates.currency")} placeholder={t("rates.currencyPlaceholder")} maxLength={3} required className="w-40 rounded border border-border bg-surface px-2 py-1" />
-        <input name="date" type="date" aria-label={t("rates.date")} defaultValue={today()} required className="rounded border border-border bg-surface px-2 py-1" />
-        <input name="rate" aria-label={t("rates.rateLabel", { base })} placeholder={t("rates.ratePlaceholder")} inputMode="decimal" required className="rounded border border-border bg-surface px-2 py-1" />
-        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
-          {t("rates.save")}
-        </button>
-      </form>
-      {(typo || error) && (
-        <p role="alert" className="text-danger">
-          {typo || error}
-        </p>
-      )}
-      <ul>
-        {rates.map((rate) => (
-          <li key={`${rate.currency}-${rate.date}`} className="flex gap-2">
-            <span className="grow tabular-nums">
-              {t("rates.line", { date: formatDate(rate.date), currency: rate.currency, rate: formatNumber(rate.rate), base })}
-            </span>
-            <button onClick={() => remove(rate)}>{t("common.delete")}</button>
-          </li>
+    <div className="flex flex-col gap-12">
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t("rates.addTitle")}</h2>
+        <form onSubmit={save} className="flex flex-wrap gap-2">
+          <input name="currency" aria-label={t("rates.currency")} placeholder={t("rates.currencyPlaceholder")} maxLength={3} required className="w-40 rounded border border-border bg-surface px-2 py-1" />
+          <input name="date" type="date" aria-label={t("rates.date")} defaultValue={today()} required className="rounded border border-border bg-surface px-2 py-1" />
+          <input name="rate" aria-label={t("rates.rateLabel", { base })} placeholder={t("rates.ratePlaceholder")} inputMode="decimal" required className="rounded border border-border bg-surface px-2 py-1" />
+          <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+            {t("rates.save")}
+          </button>
+        </form>
+        <p className="text-sm text-muted">{t("rates.meaning", { currency: example, base })}</p>
+        {(typo || error) && (
+          <p role="alert" className="text-danger">
+            {typo || error}
+          </p>
+        )}
+      </section>
+      <section className="flex flex-col gap-6">
+        <h2 className="text-lg font-semibold">{t("rates.title")}</h2>
+        {missing.length > 0 && <p className="text-warning">{t("rates.missing", { currencies: missing.join(", ") })}</p>}
+        {loaded && groups.size === 0 && <p className="text-muted">{t("rates.none")}</p>}
+        {[...groups].map(([currency, list]) => (
+          <div key={currency} className="flex flex-col gap-1">
+            <h3 className="font-semibold">{currency}</h3>
+            <ul>
+              {list.map((rate) => (
+                <li key={rate.date} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-2 last:border-0">
+                  <span className="grow">{formatDate(rate.date)}</span>
+                  <span>{t("rates.line", { currency, rate: formatNumber(rate.rate), base })}</span>
+                  <button onClick={() => remove(rate)} className="text-sm text-muted hover:text-text">
+                    {t("common.delete")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
-    </section>
+      </section>
+    </div>
   );
 }

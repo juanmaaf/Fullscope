@@ -105,7 +105,6 @@
     "basePlaceholder": "p. ej. EUR",
     "set": "Fijar",
     "title": "Tipos de cambio",
-    "hint": "1 unidad de una moneda = cuántos {{base}}, desde esa fecha.",
     "currency": "Moneda del tipo",
     "currencyPlaceholder": "Moneda, p. ej. USD",
     "date": "Fecha del tipo",
@@ -113,8 +112,12 @@
     "ratePlaceholder": "Tipo, p. ej. 0,92",
     "positive": "El tipo debe ser mayor que 0.",
     "save": "Guardar tipo",
-    "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
-    "confirmDelete": "¿Eliminar el tipo de {{currency}} del {{date}}?"
+    "line": "1 {{currency}} = {{rate}} {{base}}",
+    "confirmDelete": "¿Eliminar el tipo de {{currency}} del {{date}}?",
+    "addTitle": "Añadir un tipo",
+    "meaning": "1 {{currency}} = 0,92 {{base}} significa que cada {{currency}} vale 0,92 {{base}} desde esa fecha hasta el siguiente tipo.",
+    "missing": "Aún no hay tipo para {{currencies}}. Las cuentas en una moneda sin tipo no entran en el patrimonio neto.",
+    "none": "Aún no hay tipos de cambio."
   },
   "transfer": {
     "title": "Exportar e importar",
