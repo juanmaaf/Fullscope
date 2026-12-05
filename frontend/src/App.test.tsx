@@ -5,6 +5,7 @@ import App from "./App";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.pushState({}, "", "/");
 });
 
 function json(body: unknown, status = 200): Response {
@@ -81,29 +82,58 @@ test("asks for the base currency until it is set", async () => {
   expect(await screen.findByLabelText("Base currency")).toBeTruthy();
 });
 
-test("after a change, net worth and allocation still show once each", async () => {
+// Signed in with base currency EUR and one account, at `url`.
+function signedInAt(url: string) {
   const summary = { date: "2026-01-31", currency: "EUR", net_worth: "0.00", assets: "0.00", liabilities: "0.00", incomplete: [], lines: [] };
-  const empty = { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] };
   const responses: Record<string, unknown> = {
     "/api/auth/status": { setup_needed: false, signed_in: true },
     "/api/base-currency": { code: "EUR" },
     "/api/net-worth": summary,
     "/api/net-worth/history": [],
-    "/api/allocation": empty,
+    "/api/allocation": { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] },
+    "/api/accounts": [{ id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR" }],
   };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((path: string, init?: RequestInit) => {
-      if (init?.method === "POST") return Promise.resolve(json({}, 201));
-      return Promise.resolve(json(responses[path.split("?")[0]] ?? []));
-    }),
-  );
+  vi.stubGlobal("fetch", vi.fn((path: string) => Promise.resolve(json(responses[path.split("?")[0]] ?? []))));
+  window.history.pushState({}, "", url);
   render(<App />);
-  await screen.findByRole("heading", { name: "Net worth: 0.00 EUR" });
-  fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "Savings" } });
-  fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "EUR" } });
-  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
-  await new Promise((resolve) => setTimeout(resolve, 50)); // let the reload after the change settle
-  expect(screen.getAllByRole("heading", { name: "Net worth: 0.00 EUR" })).toHaveLength(1);
-  expect(screen.getAllByRole("heading", { name: "Allocation" })).toHaveLength(1);
+}
+
+test.each([
+  ["/", "Net worth: 0.00 EUR", "Overview"],
+  ["/accounts", "Assets", "Accounts"],
+  ["/accounts/1", "Savings", "Accounts"],
+  ["/rates", "Exchange rates", "Exchange rates"],
+  ["/settings", "Export and import", "Settings"],
+])("%s shows its page and marks its link", async (url, heading, link) => {
+  signedInAt(url);
+  expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
+  const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
+  expect(current.map((a) => a.textContent)).toEqual([link]);
 });
+
+test("an unknown URL shows not found with a link to the overview", async () => {
+  signedInAt("/nope");
+  expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Go to the overview" }).getAttribute("href")).toBe("/");
+});
+
+test("the menu button opens the links and Escape closes them", async () => {
+  signedInAt("/");
+  const menu = await screen.findByRole("button", { name: "Menu" });
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(menu);
+  expect(menu.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.keyDown(screen.getByRole("link", { name: "Accounts" }), { key: "Escape" });
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(menu);
+});
+
+test("following a link closes the menu", async () => {
+  signedInAt("/");
+  const menu = await screen.findByRole("button", { name: "Menu" });
+  fireEvent.click(menu);
+  fireEvent.click(screen.getByRole("link", { name: "Accounts" }));
+  expect(await screen.findByRole("heading", { name: "Assets" })).toBeTruthy();
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+});
+

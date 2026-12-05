@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { post, send, useList } from "./api";
-import { Balances } from "./balances";
 import i18n from "./i18n";
 import type en from "./locales/en.json";
 
 // Accounts API (backend/fullscope/accounts/routes.py). The type decides the kind.
 type Kind = "asset" | "liability";
-type Account = { id: number; name: string; type: string; kind: Kind; currency: string };
+export type Account = { id: number; name: string; type: string; kind: Kind; currency: string };
 
 type AccountType = keyof typeof en.accountType;
 
@@ -50,10 +50,9 @@ function formData(event: FormEvent<HTMLFormElement>): Record<string, FormDataEnt
 type RowProps = {
   account: Account;
   onChange: (request: Promise<Response>) => Promise<boolean>;
-  onOpen: () => void;
 };
 
-function AccountRow({ account, onChange, onOpen }: RowProps) {
+function AccountRow({ account, onChange }: RowProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const path = `/api/accounts/${account.id}`;
@@ -82,9 +81,9 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
   }
   return (
     <li className="flex gap-2">
-      <button onClick={onOpen} className="grow text-left underline">
+      <Link to={`/accounts/${account.id}`} className="grow underline">
         {account.name} · {typeLabel(account.type)} · {account.currency}
-      </button>
+      </Link>
       <button onClick={() => setEditing(true)}>{t("common.edit")}</button>
       <button onClick={remove}>{t("common.delete")}</button>
     </li>
@@ -92,11 +91,9 @@ function AccountRow({ account, onChange, onOpen }: RowProps) {
 }
 
 // `base`: the base currency, once chosen; new accounts start with it (#32).
-export function Accounts({ base, onChange }: { base?: string; onChange?: () => void }) {
+export function Accounts({ base }: { base?: string }) {
   const { t } = useTranslation();
-  const { items: accounts, error, change } = useList<Account>("/api/accounts", onChange);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const open = accounts.find((account) => account.id === openId);
+  const { items: accounts, error, change } = useList<Account>("/api/accounts");
 
   async function add(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
@@ -112,12 +109,7 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
             {accounts
               .filter((account) => account.kind === kind)
               .map((account) => (
-                <AccountRow
-                  key={account.id}
-                  account={account}
-                  onChange={change}
-                  onOpen={() => setOpenId(account.id)}
-                />
+                <AccountRow key={account.id} account={account} onChange={change} />
               ))}
           </ul>
         </div>
@@ -143,7 +135,6 @@ export function Accounts({ base, onChange }: { base?: string; onChange?: () => v
           {t("accounts.add")}
         </button>
       </form>
-      {open && <Balances key={open.id} account={open} onChange={onChange} />}
     </section>
   );
 }

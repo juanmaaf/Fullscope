@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Accounts } from "./accounts";
+import { BrowserRouter, Route, Routes } from "react-router";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
-import { Allocation } from "./allocation";
+import { Layout } from "./layout";
 import { Wordmark } from "./logo";
-import { NetWorth } from "./networth";
-import { BaseCurrencyPrompt, Rates } from "./rates";
+import { AccountPage, AccountsPage, NotFound, Overview, RatesPage } from "./pages";
 import { Transfer } from "./transfer";
 
 export default function App() {
@@ -28,6 +27,24 @@ export default function App() {
     refresh();
   }
 
+  if (typeof status === "object" && status.signed_in) {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout onSignOut={signOut} />}>
+            <Route index element={<Overview />} />
+            <Route path="accounts" element={<AccountsPage />} />
+            <Route path="accounts/:id" element={<AccountPage />} />
+            <Route path="rates" element={<RatesPage />} />
+            <Route path="settings" element={<Transfer />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    );
+  }
+
+  // Sign-in and first setup stay outside the app shell (#38).
   return (
     <main className="mx-auto max-w-xl p-8">
       <h1>
@@ -38,50 +55,9 @@ export default function App() {
       {typeof status === "object" && status.setup_needed && (
         <AuthForm title={t("auth.setupTitle")} path="/api/auth/setup" fields={setupFields} onDone={refresh} />
       )}
-      {typeof status === "object" && !status.setup_needed && !status.signed_in && (
+      {typeof status === "object" && !status.setup_needed && (
         <AuthForm title={t("auth.signInTitle")} path="/api/auth/login" fields={signInFields} onDone={refresh} />
       )}
-      {typeof status === "object" && status.signed_in && (
-        <>
-          <button onClick={signOut} className="mt-4 rounded border border-border px-3 py-1">
-            {t("app.signOut")}
-          </button>
-          <SignedIn />
-        </>
-      )}
     </main>
-  );
-}
-
-// Until the base currency is chosen, ask for it above the accounts (ADR-0010).
-function SignedIn() {
-  const [base, setBase] = useState<string | null | undefined>(undefined);
-  // Bumped after any change to accounts, balances or rates: remounts the totals to reload them.
-  const [version, setVersion] = useState(0);
-  const changed = useCallback(() => setVersion((v) => v + 1), []);
-
-  const loadBase = useCallback(() => {
-    fetch("/api/base-currency")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
-      .then((body: { code: string | null }) => setBase(body.code))
-      .catch(() => setBase(undefined));
-  }, []);
-
-  useEffect(loadBase, [loadBase]);
-
-  return (
-    <>
-      {base === null && <BaseCurrencyPrompt onSet={loadBase} />}
-      {base && (
-        // One keyed wrapper: sibling elements must not share a key.
-        <div key={version}>
-          <NetWorth />
-          <Allocation />
-        </div>
-      )}
-      <Accounts base={base ?? undefined} onChange={changed} />
-      {base && <Rates base={base} onChange={changed} />}
-      <Transfer />
-    </>
   );
 }

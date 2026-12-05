@@ -35,9 +35,9 @@ export async function attempt(request: Promise<Response>): Promise<string> {
   return response.ok ? "" : errorMessage(response);
 }
 
-// A list from GET `path`, and `change` to send an edit: on success it reloads the list
-// and calls `onChange` (so totals elsewhere refresh); otherwise `error` says why.
-export function useList<T>(path: string, onChange?: () => void) {
+// A list from GET `path`, and `change` to send an edit: on success it reloads the list;
+// otherwise `error` says why.
+export function useList<T>(path: string) {
   const [items, setItems] = useState<T[]>([]);
   const [error, setError] = useState("");
 
@@ -55,7 +55,6 @@ export function useList<T>(path: string, onChange?: () => void) {
     setError(message);
     if (!message) {
       load();
-      onChange?.();
     }
     return !message;
   }

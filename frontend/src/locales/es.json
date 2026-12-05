@@ -14,6 +14,18 @@
     "loading": "Cargando…",
     "signOut": "Cerrar sesión"
   },
+  "nav": {
+    "label": "Principal",
+    "overview": "Resumen",
+    "accounts": "Cuentas",
+    "rates": "Tipos de cambio",
+    "settings": "Ajustes",
+    "menu": "Menú"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "back": "Ir al resumen"
+  },
   "auth": {
     "setupTitle": "Crea tu cuenta",
     "signInTitle": "Iniciar sesión",

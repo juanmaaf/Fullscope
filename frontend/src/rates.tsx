@@ -37,9 +37,9 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
   );
 }
 
-export function Rates({ base, onChange }: { base: string; onChange?: () => void }) {
+export function Rates({ base }: { base: string }) {
   const { t } = useTranslation();
-  const { items: rates, error, change } = useList<Rate>("/api/rates", onChange);
+  const { items: rates, error, change } = useList<Rate>("/api/rates");
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
