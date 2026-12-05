@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-V2 needs a better net worth chart (#49): steps on each date, axes with dates and amounts formatted per language, hover and keyboard focus showing a point's values, a text alternative, light and dark themes, readable on a phone. Allocation (#50) shows amounts and shares by type. Today both are hand-made (an SVG step path, CSS bars). Do we keep that or adopt a library? Constraints: no CDNs ([ADR-0008](0008-local-only-no-outbound-calls.md)); amounts are decimal strings ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md)), so a library may place pixels from numbers but never produces a displayed figure.
+v0.2.0 needs a better net worth chart (#49): steps on each date, axes with dates and amounts formatted per language, hover and keyboard focus showing a point's values, a text alternative, light and dark themes, readable on a phone. Allocation (#50) shows amounts and shares by type. Today both are hand-made (an SVG step path, CSS bars). Do we keep that or adopt a library? Constraints: no CDNs ([ADR-0008](0008-local-only-no-outbound-calls.md)); amounts are decimal strings ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md)), so a library may place pixels from numbers but never produces a displayed figure.
 
 ## Considered Options
 
@@ -37,5 +37,5 @@ Chosen option: "Recharts for the net worth chart, HTML bars for allocation", bec
 * Hand-made SVG lost because #49 asks for ticks, a keyboard-reachable tooltip and resizing, which is the code a library has already tested. Kept for allocation, where there is no axis.
 * visx lost: the same SVG result with more of our own code. uPlot and Chart.js lost: canvas makes theming and accessibility our job.
 * Comparable apps: [Actual Budget](https://github.com/actualbudget/actual/blob/master/packages/desktop-client/package.json) depends on `recharts`.
-* Not verified: Recharts' keyboard behaviour with each screen reader; checked by hand in the V2 manual test.
-* Revisit if the bundle size matters or V3+ needs charts Recharts can't draw.
+* Not verified: Recharts' keyboard behaviour with each screen reader; checked by hand in the v0.2.0 manual test.
+* Revisit if the bundle size matters or v0.3.0+ needs charts Recharts can't draw.

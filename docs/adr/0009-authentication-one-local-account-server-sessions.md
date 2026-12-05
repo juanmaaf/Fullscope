@@ -25,7 +25,7 @@ Chosen option: "One local account, server-side sessions", because it's the simpl
 ### Consequences
 
 * Good, because sessions are rows in SQLite and can be revoked at once.
-* Bad, because multi-user households need more later (several accounts). Out of V1.
+* Bad, because multi-user households need more later (several accounts). Out of v0.1.0.
 
 ## More Information
 

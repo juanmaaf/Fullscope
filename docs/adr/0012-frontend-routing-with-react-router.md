@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-V2 splits the single page into several, each with its own URL (#38), one of them with a parameter (`/accounts/:id`). Which library, if any, maps URLs to pages? Constraints: React + Vite SPA in TypeScript ([ADR-0005](0005-frontend-react-vite-spa.md)); no outbound calls ([ADR-0008](0008-local-only-no-outbound-calls.md)). The backend already returns `index.html` for any non-API path ([main.py](../../backend/fullscope/main.py)), so any client-side router works without server changes.
+v0.2.0 splits the single page into several, each with its own URL (#38), one of them with a parameter (`/accounts/:id`). Which library, if any, maps URLs to pages? Constraints: React + Vite SPA in TypeScript ([ADR-0005](0005-frontend-react-vite-spa.md)); no outbound calls ([ADR-0008](0008-local-only-no-outbound-calls.md)). The backend already returns `index.html` for any non-API path ([main.py](../../backend/fullscope/main.py)), so any client-side router works without server changes.
 
 ## Considered Options
 
@@ -38,4 +38,4 @@ Chosen option: "React Router, declarative mode", because it is the standard Reac
 * TanStack Router lost: its recommended setup adds a code generator and typed-route machinery that five pages don't need.
 * No library lost: back/forward, links, params and the active state are easy to get subtly wrong and we'd own the tests.
 * Comparable apps: [Actual Budget](https://github.com/actualbudget/actual/blob/master/packages/desktop-client/package.json) depends on `react-router`.
-* Revisit if V3+ needs data loading per route, or React Router's majors become a burden.
+* Revisit if v0.3.0+ needs data loading per route, or React Router's majors become a burden.

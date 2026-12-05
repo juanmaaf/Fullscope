@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-From V2 the UI is translatable, in English and Spanish to start. Which library, if any, holds the translated strings, picks the language and handles plurals? Constraints: React + Vite SPA in TypeScript ([ADR-0005](0005-frontend-react-vite-spa.md)); translations ship in the image, with no calls out ([ADR-0008](0008-local-only-no-outbound-calls.md)); amounts are decimal strings and are never turned into floats ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md)).
+From v0.2.0 the UI is translatable, in English and Spanish to start. Which library, if any, holds the translated strings, picks the language and handles plurals? Constraints: React + Vite SPA in TypeScript ([ADR-0005](0005-frontend-react-vite-spa.md)); translations ship in the image, with no calls out ([ADR-0008](0008-local-only-no-outbound-calls.md)); amounts are decimal strings and are never turned into floats ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md)).
 
 ## Considered Options
 
