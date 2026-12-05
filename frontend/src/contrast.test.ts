@@ -37,6 +37,16 @@ test.each([
   expect(ratio(theme.bg, theme.accent), "bg on accent").toBeGreaterThanOrEqual(4.5);
 });
 
+// Allocation bars against their track: WCAG's 3:1 for graphics (https://www.w3.org/TR/WCAG22/#non-text-contrast).
+test.each([
+  ["light", light],
+  ["dark", dark],
+])("%s allocation bars reach 3:1 on the track", (_, theme) => {
+  for (const bar of ["text", "liability"]) {
+    expect(ratio(theme[bar], theme.track), `${bar} on track`).toBeGreaterThanOrEqual(3);
+  }
+});
+
 test("both themes define the same tokens", () => {
   expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
 });

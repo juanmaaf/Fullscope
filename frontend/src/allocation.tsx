@@ -10,35 +10,37 @@ export type Allocation = { date: string; currency: string; incomplete: string[];
 export function Allocation({ allocation }: { allocation: Allocation }) {
   const { t } = useTranslation();
   return (
-    <section className="flex min-w-0 flex-col gap-2">
+    <section className="flex min-w-0 flex-col gap-6">
       <h2 className="text-lg font-semibold">{t("allocation.title")}</h2>
-      <Side title={t("common.assets")} groups={allocation.assets} currency={allocation.currency} />
-      <Side title={t("common.liabilities")} groups={allocation.liabilities} currency={allocation.currency} />
+      <Side title={t("common.assets")} groups={allocation.assets} currency={allocation.currency} kind="asset" />
+      <Side title={t("common.liabilities")} groups={allocation.liabilities} currency={allocation.currency} kind="liability" />
     </section>
   );
 }
 
-function Side({ title, groups, currency }: { title: string; groups: Group[]; currency: string }) {
+type SideProps = { title: string; groups: Group[]; currency: string; kind: "asset" | "liability" };
+
+function Side({ title, groups, currency, kind }: SideProps) {
   if (groups.length === 0) return null;
+  // Assets in ink, liabilities in their own colour; every row also has its label (docs/design.md).
+  const bar = kind === "liability" ? "bg-liability" : "bg-text";
   return (
-    <div>
+    <div className="flex flex-col gap-2">
       <h3 className="font-semibold">{title}</h3>
-      <ul aria-label={title}>
+      <ul aria-label={title} className="flex flex-col gap-4">
         {groups.map((group) => (
-          <li key={group.type} className="flex items-center gap-2">
-            {/* The label gives way first on narrow screens; the full account list is in `title`. */}
-            <span className="w-28 min-w-0 shrink" title={group.accounts.join(", ")}>
-              <span className="block truncate">{typeLabel(group.type)}</span>
-              <span className="block truncate text-xs">{group.accounts.join(", ")}</span>
-            </span>
-            <span className="h-3 min-w-12 grow bg-track">
-              {/* The share only sizes the bar; the text shows the API's figures. */}
-              <span className="block h-3 bg-accent" style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
-            </span>
-            <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
-              {formatAmount(group.value, currency)}
-              {group.share !== null && ` · ${formatPercent(group.share)}`}
-            </span>
+          <li key={group.type} className="flex flex-col gap-1">
+            <div className="flex items-baseline gap-3">
+              <span className="min-w-0 grow">{typeLabel(group.type)}</span>
+              <span className="whitespace-nowrap">{formatAmount(group.value, currency)}</span>
+              {/* Fixed width, so shares line up and never wrap. */}
+              <span className="w-16 shrink-0 text-right whitespace-nowrap text-muted">{group.share !== null && formatPercent(group.share)}</span>
+            </div>
+            {/* The share only sizes the bar; the text above shows the API's figures. */}
+            <div aria-hidden="true" className="h-2 rounded-full bg-track">
+              <div className={`h-2 rounded-full ${bar}`} style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
+            </div>
+            <p className="text-sm text-muted">{group.accounts.join(", ")}</p>
           </li>
         ))}
       </ul>
