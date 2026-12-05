@@ -7,14 +7,20 @@ import i18n from "./i18n";
 
 type Decimal = Intl.StringNumericLiteral;
 
-// The currency sets the minor digits (JPY 0, EUR 2, KWD 3). "-0.00" shows as 0.
+// Exactly the decimals the API sent: never rounded, never padded.
+function digits(value: string) {
+  const decimals = value.split(".")[1]?.length ?? 0;
+  return { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+}
+
+// The API already sends the currency's minor digits (JPY 0, EUR 2, KWD 3). "-0.00" shows as 0.
 export function formatAmount(value: string, currency: string, lang = i18n.language): string {
-  return new Intl.NumberFormat(lang, { style: "currency", currency, signDisplay: "negative" }).format(value as Decimal);
+  return new Intl.NumberFormat(lang, { style: "currency", currency, signDisplay: "negative", ...digits(value) }).format(value as Decimal);
 }
 
 // The API's shares are already percentages ("99.3"): the "percent" unit doesn't multiply by 100.
 export function formatPercent(value: string, lang = i18n.language): string {
-  return new Intl.NumberFormat(lang, { style: "unit", unit: "percent" }).format(value as Decimal);
+  return new Intl.NumberFormat(lang, { style: "unit", unit: "percent", ...digits(value) }).format(value as Decimal);
 }
 
 // A calendar date (YYYY-MM-DD) is built and shown in UTC, so no time zone can shift the day.

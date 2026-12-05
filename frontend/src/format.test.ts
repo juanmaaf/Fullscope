@@ -15,6 +15,10 @@ test.each([
   ["1500", "JPY", "¥1,500", "1500·JPY"], // 0 minor digits
   ["1.234", "KWD", "KWD·1.234", "1,234·KWD"], // 3 minor digits
   ["0.01", "EUR", "€0.01", "0,01·€"],
+  // The API sends ISO 4217 minor digits; some differ from the browser's, which must not round them.
+  ["1234.56", "HUF", "HUF·1,234.56", "1234,56·HUF"],
+  ["0.40", "PKR", "PKR·0.40", "0,40·PKR"],
+  ["123.456", "IQD", "IQD·123.456", "123,456·IQD"],
 ])("amount %s %s", (value, currency, en, es) => {
   expect(formatAmount(value, currency, "en")).toBe(nbsp(en));
   expect(formatAmount(value, currency, "es")).toBe(nbsp(es));
@@ -26,6 +30,7 @@ test("an amount beyond a float's precision stays exact", () => {
 
 test.each([
   ["99.3", "99.3%", "99,3·%"],
+  ["60.0", "60.0%", "60,0·%"], // the API's one decimal is kept
   ["0", "0%", "0·%"],
   ["100", "100%", "100·%"],
 ])("percent %s", (value, en, es) => {
