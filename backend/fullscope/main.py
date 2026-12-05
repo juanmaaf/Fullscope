@@ -58,7 +58,8 @@ if settings.STATIC_DIR:
         # Files Vite copies from public/ (favicons) are served as they are.
         if path.startswith("api/"):
             raise HTTPException(status_code=404)
-        file = (static / path).resolve()
-        if file.is_file() and file.is_relative_to(static.resolve()):
+        # is_file() first: resolve() raises on a NUL byte, is_file() returns False.
+        file = static / path
+        if file.is_file() and file.resolve().is_relative_to(static.resolve()):
             return FileResponse(file)
         return FileResponse(static / "index.html")

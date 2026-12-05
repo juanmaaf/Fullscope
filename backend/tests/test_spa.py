@@ -38,3 +38,7 @@ def test_top_level_files_are_served(client: TestClient) -> None:
 def test_files_outside_the_static_folder_are_not_served(client: TestClient, path: str) -> None:
     response = client.get(path)
     assert "secret" not in response.text
+
+
+def test_a_nul_byte_in_the_path_loads_the_spa(client: TestClient) -> None:
+    assert client.get("/%00").status_code == 200

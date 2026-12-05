@@ -1,7 +1,7 @@
 // The Fullscope mark: a lens with a rising line ending in an arrow.
 // The ring takes the text colour and the line the accent, so both follow the theme.
-// public/favicon.svg and docs/logo-*.svg draw the same paths with fixed colours.
-export function Logo({ size = 24 }: { size?: number }) {
+// public/favicon.svg draws the same paths with fixed colours.
+export function Logo({ size }: { size: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
       <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="3.5" />
