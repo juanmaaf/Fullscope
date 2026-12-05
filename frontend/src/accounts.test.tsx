@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { Accounts } from "./accounts";
 
 afterEach(() => {
@@ -9,8 +9,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const savings = { id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR" };
-const mortgage = { id: 2, name: "Home loan", type: "mortgage", kind: "liability", currency: "EUR" };
+const savings = { id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR", latest_balance: { date: "2026-03-31", amount: "1234.56" } };
+const mortgage = { id: 2, name: "Home loan", type: "mortgage", kind: "liability", currency: "EUR", latest_balance: { date: "2026-02-28", amount: "150000.00" } };
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
@@ -29,21 +29,68 @@ function section(title: string): HTMLElement {
   return screen.getByRole("heading", { name: title }).parentElement!;
 }
 
-test("groups accounts into assets and liabilities", async () => {
+test("groups accounts into assets and liabilities, with type and currency", async () => {
   stubApi([savings, mortgage]);
   render(<Accounts />, { wrapper: MemoryRouter });
-  await screen.findByText(/Savings/);
-  expect(within(section("Assets")).getByText("Savings · Cash · EUR")).toBeTruthy();
-  expect(within(section("Liabilities")).getByText("Home loan · Mortgage · EUR")).toBeTruthy();
+  await screen.findByText("Savings");
+  expect(within(section("Assets")).getByText("Cash in EUR")).toBeTruthy();
+  expect(within(section("Liabilities")).getByText("Mortgage in EUR")).toBeTruthy();
 });
 
-test("adds an account and reloads the list", async () => {
-  const fetchMock = stubApi([], json(savings, 201));
+test("asks for the latest balances as of the browser's today", async () => {
+  vi.useFakeTimers({ now: new Date(2026, 2, 31, 23, 30), toFake: ["Date"] });
+  const fetchMock = stubApi([]);
   render(<Accounts />, { wrapper: MemoryRouter });
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/accounts?on=2026-03-31"));
+});
+
+test("shows each latest balance with its date; a liability's says owed", async () => {
+  stubApi([savings, mortgage]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  await screen.findByText("Savings");
+  const assets = within(section("Assets"));
+  expect(assets.getByText("€1,234.56")).toBeTruthy();
+  expect(assets.getByText("on Mar 31, 2026")).toBeTruthy();
+  const liabilities = within(section("Liabilities"));
+  expect(liabilities.getByText("€150,000.00")).toBeTruthy();
+  expect(liabilities.getByText("owed on Feb 28, 2026")).toBeTruthy();
+});
+
+test("an account without balances says so", async () => {
+  stubApi([{ ...savings, latest_balance: null }]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  expect(await screen.findByText("No balance yet")).toBeTruthy();
+});
+
+test("empty lists say so", async () => {
+  stubApi([]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  expect(await screen.findByText("No assets yet.")).toBeTruthy();
+  expect(screen.getByText("No liabilities yet.")).toBeTruthy();
+});
+
+test("the add form has its own heading", () => {
+  stubApi([]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  const form = section("Add an account");
+  expect(within(form).getByRole("button", { name: "Add account" })).toBeTruthy();
+});
+
+test("adds an account and opens its page", async () => {
+  const fetchMock = stubApi([], json(savings, 201));
+  render(
+    <MemoryRouter initialEntries={["/accounts"]}>
+      <Routes>
+        <Route path="/accounts" element={<Accounts />} />
+        <Route path="/accounts/:id" element={<p>Account page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
   fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "Savings" } });
   fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "EUR" } });
   fireEvent.click(screen.getByRole("button", { name: "Add account" }));
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(await screen.findByText("Account page")).toBeTruthy();
   const [path, init] = fetchMock.mock.calls[1];
   expect(path).toBe("/api/accounts");
   expect(JSON.parse(init!.body as string)).toEqual({ name: "Savings", type: "cash", currency: "EUR" });
@@ -87,7 +134,7 @@ test("edits the name and type in place", async () => {
 test("each account links to its page", async () => {
   stubApi([savings]);
   render(<Accounts />, { wrapper: MemoryRouter });
-  const link = await screen.findByRole("link", { name: "Savings · Cash · EUR" });
+  const link = await screen.findByRole("link", { name: "Savings" });
   expect(link.getAttribute("href")).toBe("/accounts/1");
 });
 

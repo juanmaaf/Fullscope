@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { post, send, useList } from "./api";
+import { Link, useNavigate } from "react-router";
+import { post, send, today, useList } from "./api";
+import { formatAmount, formatDate } from "./format";
 import i18n from "./i18n";
 import type en from "./locales/en.json";
 
 // Accounts API (backend/fullscope/accounts/routes.py). The type decides the kind.
 type Kind = "asset" | "liability";
 export type Account = { id: number; name: string; type: string; kind: Kind; currency: string };
+// The list adds each account's latest balance on or before the date asked (#51).
+type ListedAccount = Account & { latest_balance: { date: string; amount: string } | null };
 
 type AccountType = keyof typeof en.accountType;
 
@@ -48,7 +51,7 @@ function formData(event: FormEvent<HTMLFormElement>): Record<string, FormDataEnt
 }
 
 type RowProps = {
-  account: Account;
+  account: ListedAccount;
   onChange: (request: Promise<Response>) => Promise<boolean>;
 };
 
@@ -67,8 +70,8 @@ function AccountRow({ account, onChange }: RowProps) {
 
   if (editing) {
     return (
-      <li>
-        <form onSubmit={save} className="flex gap-2">
+      <li className="border-b border-border py-3 last:border-0">
+        <form onSubmit={save} className="flex flex-wrap gap-2">
           <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border border-border bg-surface px-2 py-1" />
           <TypeSelect value={account.type} />
           <button type="submit">{t("common.save")}</button>
@@ -79,62 +82,102 @@ function AccountRow({ account, onChange }: RowProps) {
       </li>
     );
   }
+  const latest = account.latest_balance;
+  const liability = account.kind === "liability";
   return (
-    <li className="flex gap-2">
-      <Link to={`/accounts/${account.id}`} className="grow underline">
-        {account.name} · {typeLabel(account.type)} · {account.currency}
-      </Link>
-      <button onClick={() => setEditing(true)}>{t("common.edit")}</button>
-      <button onClick={remove}>{t("common.delete")}</button>
+    <li className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-3 last:border-0">
+      <div className="min-w-0 grow">
+        <Link to={`/accounts/${account.id}`} className="font-medium text-accent hover:underline">
+          {account.name}
+        </Link>
+        <p className="text-sm text-muted">{t("accounts.typeIn", { type: typeLabel(account.type), currency: account.currency })}</p>
+      </div>
+      <div className="text-right">
+        {latest ? (
+          <>
+            <p className={liability ? "text-liability" : ""}>{formatAmount(latest.amount, account.currency)}</p>
+            <p className="text-sm text-muted">{t(liability ? "accounts.owedOn" : "accounts.balanceOn", { date: formatDate(latest.date) })}</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">{t("accounts.noBalance")}</p>
+        )}
+      </div>
+      {/* Edit and Delete move to the account page with #52. */}
+      <div className="flex gap-3 text-sm text-muted">
+        <button onClick={() => setEditing(true)} className="hover:text-text">
+          {t("common.edit")}
+        </button>
+        <button onClick={remove} className="hover:text-text">
+          {t("common.delete")}
+        </button>
+      </div>
     </li>
   );
 }
 
+const empty: Record<Kind, "accounts.noAssets" | "accounts.noLiabilities"> = {
+  asset: "accounts.noAssets",
+  liability: "accounts.noLiabilities",
+};
+
 // `base`: the base currency, once chosen; new accounts start with it (#32).
 export function Accounts({ base }: { base?: string }) {
   const { t } = useTranslation();
-  const { items: accounts, error, change } = useList<Account>("/api/accounts");
+  const navigate = useNavigate();
+  // The browser's today, so a balance recorded today counts here as on the overview.
+  const { items: accounts, error, change } = useList<ListedAccount>(`/api/accounts?on=${today()}`);
 
   async function add(event: FormEvent<HTMLFormElement>) {
-    const form = event.currentTarget;
-    if (await change(post("/api/accounts", formData(event)))) form.reset();
+    const request = post("/api/accounts", formData(event));
+    if (await change(request)) {
+      const created = (await (await request).json()) as Account;
+      navigate(`/accounts/${created.id}`); // ready for its first balance (#34)
+    }
   }
 
   return (
-    <section className="mt-6 flex flex-col gap-4">
-      {sections.map(([kind, title]) => (
-        <div key={kind}>
-          <h2 className="text-xl font-semibold">{t(title)}</h2>
-          <ul>
-            {accounts
-              .filter((account) => account.kind === kind)
-              .map((account) => (
-                <AccountRow key={account.id} account={account} onChange={change} />
-              ))}
-          </ul>
-        </div>
-      ))}
+    <div className="flex flex-col gap-12">
+      {sections.map(([kind, title]) => {
+        const listed = accounts.filter((account) => account.kind === kind);
+        return (
+          <section key={kind} className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold">{t(title)}</h2>
+            {listed.length === 0 ? (
+              <p className="text-muted">{t(empty[kind])}</p>
+            ) : (
+              <ul>
+                {listed.map((account) => (
+                  <AccountRow key={account.id} account={account} onChange={change} />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
       {error && (
         <p role="alert" className="text-danger">
           {error}
         </p>
       )}
-      <form onSubmit={add} className="flex gap-2">
-        <input name="name" aria-label={t("accounts.newName")} placeholder={t("accounts.name")} required className="rounded border border-border bg-surface px-2 py-1" />
-        <TypeSelect />
-        <input
-          name="currency"
-          aria-label={t("accounts.currency")}
-          placeholder={t("accounts.currencyPlaceholder")}
-          defaultValue={base}
-          required
-          maxLength={3}
-          className="w-40 rounded border border-border bg-surface px-2 py-1"
-        />
-        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
-          {t("accounts.add")}
-        </button>
-      </form>
-    </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t("accounts.addTitle")}</h2>
+        <form onSubmit={add} className="flex flex-wrap gap-2">
+          <input name="name" aria-label={t("accounts.newName")} placeholder={t("accounts.name")} required className="rounded border border-border bg-surface px-2 py-1" />
+          <TypeSelect />
+          <input
+            name="currency"
+            aria-label={t("accounts.currency")}
+            placeholder={t("accounts.currencyPlaceholder")}
+            defaultValue={base}
+            required
+            maxLength={3}
+            className="w-40 rounded border border-border bg-surface px-2 py-1"
+          />
+          <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+            {t("accounts.add")}
+          </button>
+        </form>
+      </section>
+    </div>
   );
 }
