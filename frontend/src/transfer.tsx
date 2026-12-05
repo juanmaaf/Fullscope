@@ -40,24 +40,29 @@ export function Transfer() {
     else window.location.reload(); // everything on the page changed
   }
 
+  // Export and import sit apart: one is safe at any time, the other only on an empty install.
   return (
-    <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{t("transfer.title")}</h2>
-      <p>{t("transfer.hint")}</p>
-      <div className="flex gap-2">
+    <>
+      <section className="flex flex-col items-start gap-2">
+        <h2 className="text-lg font-semibold">{t("transfer.exportTitle")}</h2>
+        <p className="text-muted">{t("transfer.exportHint")}</p>
         <button onClick={download} className="rounded border border-border px-3 py-1">
           {t("transfer.export")}
         </button>
-        <label className="rounded border border-border px-3 py-1">
+      </section>
+      <section className="flex flex-col items-start gap-2">
+        <h2 className="text-lg font-semibold">{t("transfer.importTitle")}</h2>
+        <p className="text-muted">{t("transfer.importHint")}</p>
+        <label className="cursor-pointer rounded border border-border px-3 py-1 focus-within:outline-2 focus-within:outline-accent">
           {t("transfer.import")}
           <input type="file" accept=".json,application/json" onChange={upload} className="sr-only" />
         </label>
-      </div>
+      </section>
       {message && (
         <p role="alert" className="text-danger">
           {message}
         </p>
       )}
-    </section>
+    </>
   );
 }

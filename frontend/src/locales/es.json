@@ -122,13 +122,21 @@
     "addTitle": "Añadir un tipo",
     "meaning": "1 {{currency}} = 0,92 {{base}} significa que cada {{currency}} vale 0,92 {{base}} desde esa fecha hasta el siguiente tipo.",
     "missing": "Aún no hay tipo para {{currencies}}. Las cuentas en una moneda sin tipo no entran en el patrimonio neto.",
-    "none": "Aún no hay tipos de cambio."
+    "none": "Aún no hay tipos de cambio.",
+    "restore": "¿Vas a restaurar una copia?",
+    "restoreLink": "Impórtala en Ajustes."
   },
   "transfer": {
-    "title": "Exportar e importar",
-    "hint": "Exportar guarda todos tus datos en un archivo. Importar solo funciona en un Fullscope vacío.",
     "export": "Exportar",
     "import": "Importar…",
-    "notJson": "Este archivo no es una exportación de Fullscope (no es JSON)."
+    "notJson": "Este archivo no es una exportación de Fullscope (no es JSON).",
+    "exportTitle": "Exportar",
+    "exportHint": "Guarda todos tus datos en un archivo JSON.",
+    "importTitle": "Importar",
+    "importHint": "Solo funciona en un Fullscope vacío: sin cuentas, tipos de cambio ni moneda base."
+  },
+  "settings": {
+    "baseTitle": "Moneda base",
+    "baseFixed": "No se puede cambiar: todos los tipos de cambio se expresan respecto a ella."
   }
 }

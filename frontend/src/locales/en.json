@@ -122,13 +122,21 @@
     "addTitle": "Add a rate",
     "meaning": "1 {{currency}} = 0.92 {{base}} means each {{currency}} is worth 0.92 {{base}} from that date until the next rate.",
     "missing": "No rate yet for {{currencies}}. Accounts in a currency without a rate are left out of net worth.",
-    "none": "No exchange rates yet."
+    "none": "No exchange rates yet.",
+    "restore": "Restoring a backup?",
+    "restoreLink": "Import it in Settings instead."
   },
   "transfer": {
-    "title": "Export and import",
-    "hint": "Export saves all your data to one file. Import only works on an empty Fullscope.",
     "export": "Export",
     "import": "Import…",
-    "notJson": "This file isn't a Fullscope export (not JSON)."
+    "notJson": "This file isn't a Fullscope export (not JSON).",
+    "exportTitle": "Export",
+    "exportHint": "Saves all your data to one JSON file.",
+    "importTitle": "Import",
+    "importHint": "Only works on an empty Fullscope: no accounts, rates or base currency."
+  },
+  "settings": {
+    "baseTitle": "Base currency",
+    "baseFixed": "It can't be changed: every exchange rate is relative to it."
   }
 }

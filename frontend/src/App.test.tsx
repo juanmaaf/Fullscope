@@ -117,13 +117,19 @@ test.each([
   ["/accounts", "Accounts", "Assets", "Accounts"],
   ["/accounts/1", "Savings", "Balances", "Accounts"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
-  ["/settings", "Settings", "Export and import", "Settings"],
+  ["/settings", "Settings", "Export", "Settings"],
 ])("%s shows its title, its content and marks its link", async (url, title, section, link) => {
   signedInAt(url);
   expect(await screen.findByRole("heading", { level: 2, name: section })).toBeTruthy();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
   const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
   expect(current.map((a) => a.textContent)).toEqual([link]);
+});
+
+test("settings shows the base currency and that it can't change", async () => {
+  signedInAt("/settings");
+  const base = (await screen.findByRole("heading", { name: "Base currency" })).parentElement!;
+  expect(base.textContent).toBe("Base currencyEURIt can't be changed: every exchange rate is relative to it.");
 });
 
 test("a skip link leads past the header to the content", async () => {

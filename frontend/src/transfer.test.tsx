@@ -13,6 +13,15 @@ function pick(content: string) {
   fireEvent.change(screen.getByLabelText("Import…"), { target: { files: [file] } });
 }
 
+test("export and import each say what they do", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  render(<Transfer />);
+  expect(screen.getByRole("heading", { name: "Export" })).toBeTruthy();
+  expect(screen.getByText("Saves all your data to one JSON file.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Import" })).toBeTruthy();
+  expect(screen.getByText("Only works on an empty Fullscope: no accounts, rates or base currency.")).toBeTruthy();
+});
+
 test("shows why an import was refused", async () => {
   const fetchMock = vi.fn().mockResolvedValue(
     new Response(JSON.stringify({ detail: "Import only works on an empty Fullscope." }), { status: 409 }),

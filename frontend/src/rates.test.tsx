@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { BaseCurrencyPrompt, Rates } from "./rates";
 
 afterEach(() => {
@@ -25,11 +26,18 @@ function stubApi(list: unknown[], changeResponse: Response = json({}), accounts:
 test("sets the base currency, then reports back", async () => {
   const fetchMock = stubApi([], json({ code: "EUR" }));
   const onSet = vi.fn();
-  render(<BaseCurrencyPrompt onSet={onSet} />);
+  render(<BaseCurrencyPrompt onSet={onSet} />, { wrapper: MemoryRouter });
   fireEvent.change(screen.getByLabelText("Base currency"), { target: { value: "EUR" } });
   fireEvent.click(screen.getByRole("button", { name: "Set" }));
   await vi.waitFor(() => expect(onSet).toHaveBeenCalled());
   expect(fetchMock).toHaveBeenCalledWith("/api/base-currency", expect.objectContaining({ method: "PUT", body: '{"code":"EUR"}' }));
+});
+
+test("the base currency prompt points a restore to Settings", () => {
+  stubApi([]);
+  render(<BaseCurrencyPrompt onSet={vi.fn()} />, { wrapper: MemoryRouter });
+  expect(screen.getByText(/Restoring a backup\?/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Import it in Settings instead." }).getAttribute("href")).toBe("/settings");
 });
 
 test("groups rates by currency, newest first, against the base currency", async () => {
