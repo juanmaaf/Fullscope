@@ -22,7 +22,7 @@ Fullscope is initially designed for financially engaged individuals whose financ
 
 It is particularly suited to users who currently rely on spreadsheets or multiple specialised tools to maintain an overview of their finances.
 
-Fullscope is built for Spain first (its banks' export files, the PGC, Spanish tax details) with a design that stays open to other countries.
+Fullscope is built for Spain first (its banks' export files, Spain's Plan General de Contabilidad (PGC), Spanish tax details) with a design that stays open to other countries.
 
 ## Main Use Case
 
@@ -69,7 +69,7 @@ Financial position should be observable over time, and important figures should 
 
 ### Accounting without the accountant
 
-Fullscope keeps double-entry books modelled on Spain's Plan General de Contabilidad (PGC) behind the scenes. Users see plain names and statements. The underlying debit and credit of any figure are one click away, never in the way.
+Fullscope keeps double-entry books modelled on the PGC behind the scenes. Users see plain names and statements. The underlying debit and credit of any figure are one click away, never in the way.
 
 ### User-controlled and extensible
 
