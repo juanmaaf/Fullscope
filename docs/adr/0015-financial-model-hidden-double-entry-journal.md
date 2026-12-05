@@ -30,17 +30,17 @@ Recommended option: "B. Hidden double-entry journal", because it is the only opt
 * Good, because every statement line is a filter over postings, and every figure opens to the entries behind it (vision: explainable).
 * Good, because a stored balance stays the user's statement of what an account held, and a bank file's running balance checks the import.
 * Bad, because the model is more complex than balances alone, and the net worth code moves onto the journal.
-* An **entry** has one date (the operation date; a bank's value date is kept as metadata), a template (payroll, card purchase, transfer, fund switch, revaluation, cash count…) and two or more **postings** in integer minor units. Postings in each currency sum to zero. An entry across currencies (a EUR → USD transfer, a USD fund bought from EUR) also posts to an exchange account per currency, as GnuCash's trading accounts do ([GnuCash](https://www.gnucash.org/docs/v5/C/gnucash-guide/acct-types.html)), so each currency still sums to zero exactly; the currency-translation ADR settles the rate and how exchange gains show before such entries ship.
+* An **entry** has one date (the operation date; a bank's value date is kept as metadata), a template (payroll, card purchase, transfer, fund switch, revaluation, cash count…) and two or more **postings** in integer minor units. Postings in each currency sum to zero. An entry across currencies (a EUR → USD transfer, a USD fund bought from EUR) also posts to an exchange account per currency, as GnuCash's trading accounts do ([GnuCash](https://www.gnucash.org/docs/v5/C/gnucash-guide/currency_trading_accts.html)), so each currency still sums to zero exactly; the currency-translation ADR settles the rate and how exchange gains show before such entries ship.
 * A **balance** record means the account's balance at the end of its date: every posting dated that day counts before it. Today's rule, "the latest balance on or before a date", includes that day's balance, so it already means this.
 * Between two balances, the difference not explained by postings becomes an **adjustment computed on read, never stored**. The first matching row wins:
 
   | Case | Adjustment against |
   |---|---|
   | First balance of an account | Opening net worth |
-  | Wallet (cash) account | Cash spending |
+  | The account has no posting yet on or before the later balance (history before its first entry) | Unexplained changes, an equity line |
+  | Wallet: physical cash only, a role set by the chart ([#100](https://github.com/juanmaaf/Fullscope/issues/100)) | Cash spending |
   | Valuation account (fund, pension, property, vehicle) | Unrealised gains (equity) |
-  | Any other account with no postings in between (history before imports) | Unexplained changes, an equity line |
-  | Any other account with postings that don't add up | None: flagged for the user ([#102](https://github.com/juanmaaf/Fullscope/issues/102)) |
+  | Any other account (bank, broker cash, loan) whose postings don't add up | None: flagged for the user ([#102](https://github.com/juanmaaf/Fullscope/issues/102)) |
 
 * Unrealised gains go to equity and move to the income statement when realised; salary is booked net; withholdings are an expense. These were decided in [#89](https://github.com/juanmaaf/Fullscope/issues/89); the accounts that carry them are the chart decision ([#100](https://github.com/juanmaaf/Fullscope/issues/100)).
 * The upgrade test before any merge: for every account, every balance date, and the days between and after, the journal's net worth equals today's `networth` result to the integer.
