@@ -53,6 +53,13 @@ test("no balances says so", async () => {
   expect(await screen.findByText("No balances yet.")).toBeTruthy();
 });
 
+test("when the balances can't load, it doesn't claim there are none", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
+  render(<Balances account={savings} />);
+  expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+  expect(screen.queryByText("No balances yet.")).toBeNull();
+});
+
 test("a liability lists amounts owed", () => {
   stubApi([]);
   render(<Balances account={mortgage} />);

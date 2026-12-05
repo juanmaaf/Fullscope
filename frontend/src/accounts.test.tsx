@@ -116,7 +116,7 @@ test("list rows have no Edit or Delete: those are on the account page", async ()
 // The account page header (#52), on /accounts/1, with the accounts page behind it.
 function renderHeader(changeResponse: Response, error = "") {
   const fetchMock = stubApi([], changeResponse);
-  const onChange = async (request: Promise<Response>) => (await request).ok;
+  const onChange = vi.fn(async (request: Promise<Response>) => (await request).ok);
   render(
     <MemoryRouter initialEntries={["/accounts/1"]}>
       <Routes>
@@ -125,7 +125,7 @@ function renderHeader(changeResponse: Response, error = "") {
       </Routes>
     </MemoryRouter>,
   );
-  return fetchMock;
+  return { fetchMock, onChange };
 }
 
 test("the header names the account, its type and currency", () => {
@@ -135,7 +135,7 @@ test("the header names the account, its type and currency", () => {
 });
 
 test("a cancelled delete deletes nothing", () => {
-  const fetchMock = renderHeader(new Response(null, { status: 204 }));
+  const { fetchMock } = renderHeader(new Response(null, { status: 204 }));
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(confirm).toHaveBeenCalledWith('Delete "Savings" and all its balances?');
@@ -143,7 +143,7 @@ test("a cancelled delete deletes nothing", () => {
 });
 
 test("a confirmed delete returns to the accounts page", async () => {
-  const fetchMock = renderHeader(new Response(null, { status: 204 }));
+  const { fetchMock } = renderHeader(new Response(null, { status: 204 }));
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(await screen.findByText("Accounts page")).toBeTruthy();
@@ -151,15 +151,17 @@ test("a confirmed delete returns to the accounts page", async () => {
 });
 
 test("a failed delete stays on the account page", async () => {
-  renderHeader(json({ detail: "No such account." }, 404));
+  const { onChange } = renderHeader(json({ detail: "No such account." }, 404));
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(await onChange.mock.results[0].value).toBe(false); // the delete has finished, and failed
+  await new Promise((resolve) => setTimeout(resolve)); // let remove() act on that result
   expect(screen.queryByText("Accounts page")).toBeNull();
 });
 
 test("edits the name and type in place", async () => {
-  const fetchMock = renderHeader(json(savings));
+  const { fetchMock } = renderHeader(json(savings));
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Rainy day" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));

@@ -11,7 +11,7 @@ export type BalanceAccount = { id: number; name: string; kind: "asset" | "liabil
 export function Balances({ account }: { account: BalanceAccount }) {
   const { t } = useTranslation();
   const path = `/api/accounts/${account.id}/balances`;
-  const { items: balances, error, change } = useList<Balance>(path);
+  const { items: balances, error, loaded, change } = useList<Balance>(path);
   const [typo, setTypo] = useState("");
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -58,8 +58,9 @@ export function Balances({ account }: { account: BalanceAccount }) {
       </form>
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">{t(liability ? "balances.owedTitle" : "balances.title")}</h2>
+        {/* Only once loaded: before that, or when the load fails, "no balances" would be wrong. */}
         {balances.length === 0 ? (
-          <p className="text-muted">{t("common.noBalances")}</p>
+          loaded && <p className="text-muted">{t("common.noBalances")}</p>
         ) : (
           <ul>
             {balances.map((balance) => (
