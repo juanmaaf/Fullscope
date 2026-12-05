@@ -6,7 +6,7 @@ import { Allocation } from "./allocation";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { useBase } from "./layout";
-import { Breakdown, NetWorthHero, StepChart, type Point, type Summary } from "./networth";
+import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
 import { Transfer } from "./transfer";
 
@@ -71,7 +71,7 @@ export function Overview() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-14">
         <section className="flex min-w-0 flex-col gap-6">
           <NetWorthHero summary={data.summary} />
-          <StepChart points={data.points} />
+          <NetWorthChart points={data.points} currency={data.summary.currency} />
         </section>
         <Allocation allocation={data.allocation} />
       </div>

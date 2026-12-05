@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
+import { Line as ChartLine, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatAmount, formatDate, formatNumber } from "./format";
+import i18n from "./i18n";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
 type Line = {
@@ -94,33 +96,97 @@ export function Breakdown({ summary }: { summary: Summary }) {
   );
 }
 
-const WIDTH = 600;
-const HEIGHT = 160;
+const DAY = 24 * 60 * 60 * 1000;
 
-// Net worth only changes on the dates in `points`, so it is drawn as steps.
+// A calendar date as a UTC timestamp: the X axis is time, and UTC keeps every day in place.
+const time = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`);
+
+// From the first point to the last plus 5% of the span (at least 3 days), so the last step
+// isn't drawn on the chart's edge.
+export function chartDomain(points: Point[]): [number, number] {
+  const first = time(points[0].date);
+  const last = time(points[points.length - 1].date);
+  return [first, last + Math.max((last - first) * 0.05, 3 * DAY)];
+}
+
+// X ticks: day and month for spans under three months, else month and year.
+export function dateTick(value: number, span: number, lang = i18n.language): string {
+  const parts: Intl.DateTimeFormatOptions = span < 90 * DAY ? { day: "numeric", month: "short" } : { month: "short", year: "numeric" };
+  return new Intl.DateTimeFormat(lang, { ...parts, timeZone: "UTC" }).format(value);
+}
+
+// Y ticks label the scale with round numbers Recharts picks; they are not recorded figures (ADR-0013).
+export function amountTick(value: number, currency: string, lang = i18n.language): string {
+  return new Intl.NumberFormat(lang, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+// The text alternative. Highest and lowest compare numbers; the figures shown are the API's strings.
+export function chartSummary(points: Point[], currency: string): string {
+  const amount = (p: Point) => formatAmount(p.net_worth, currency);
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (points.length === 1) return i18n.t("netWorth.chartOne", { date: formatDate(first.date), value: amount(first) });
+  const byValue = [...points].sort((a, b) => Number(a.net_worth) - Number(b.net_worth));
+  const [low, high] = [byValue[0], byValue[byValue.length - 1]];
+  return i18n.t("netWorth.chartSummary", {
+    from: formatDate(first.date),
+    to: formatDate(last.date),
+    start: amount(first),
+    end: amount(last),
+    high: amount(high),
+    highDate: formatDate(high.date),
+    low: amount(low),
+    lowDate: formatDate(low.date),
+  });
+}
+
+type Row = { time: number; value: number; point: Point };
+
+// Shown on hover and on keyboard focus: the point's date and the API's figure.
+export function ChartTooltip({ active, payload, currency }: { active?: boolean; payload?: { payload: Row }[]; currency: string }) {
+  const { t } = useTranslation();
+  const point = payload?.[0]?.payload.point;
+  if (!active || !point) return null;
+  return (
+    <div className="rounded border border-border bg-surface px-3 py-2 text-sm">
+      <p className="text-muted">{formatDate(point.date)}</p>
+      <p className="font-semibold">{formatAmount(point.net_worth, currency)}</p>
+      {point.incomplete && <p className="text-warning">{t("netWorth.incompletePoint")}</p>}
+    </div>
+  );
+}
+
+// Net worth only changes on the dates in `points`, so it is drawn as steps (Recharts, ADR-0013).
 // Numbers here only place pixels; every figure shown as text comes from the API.
-export function StepChart({ points }: { points: Point[] }) {
+export function NetWorthChart({ points, currency }: { points: Point[]; currency: string }) {
   const { t } = useTranslation();
   if (points.length === 0) return null;
-  const times = points.map((p) => Date.parse(p.date));
-  const values = points.map((p) => Number(p.net_worth));
-  const [t0, t1] = [Math.min(...times), Math.max(...times)];
-  const [v0, v1] = [Math.min(0, ...values), Math.max(0, ...values)];
-  const x = (t: number) => (t1 === t0 ? WIDTH : ((t - t0) / (t1 - t0)) * WIDTH);
-  const y = (v: number) => (v1 === v0 ? HEIGHT / 2 : HEIGHT - ((v - v0) / (v1 - v0)) * HEIGHT);
-  // Ends with H WIDTH so a single point still draws a flat line.
-  const steps = points.map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`));
-  const path = [...steps, `H ${WIDTH}`].join(" ");
+  const rows: Row[] = points.map((point) => ({ time: time(point.date), value: Number(point.net_worth), point }));
+  const domain = chartDomain(points);
+  const span = domain[1] - domain[0];
+  const negative = rows.some((row) => row.value < 0);
+  const muted = { fill: "var(--color-muted)", fontSize: 12 };
   return (
-    <figure>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={t("netWorth.chartLabel")} className="w-full text-accent">
-        <line x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
-      </svg>
-      <figcaption className="flex justify-between text-sm text-muted">
-        <span>{formatDate(points[0].date)}</span>
-        <span>{formatDate(points[points.length - 1].date)}</span>
-      </figcaption>
+    <figure className="min-w-0">
+      <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 600, height: 240 }}>
+        <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} aria-label={t("netWorth.chartLabel")}>
+          <XAxis
+            dataKey="time"
+            type="number"
+            scale="time"
+            domain={domain}
+            tickFormatter={(value: number) => dateTick(value, span)}
+            tick={muted}
+            stroke="var(--color-border)"
+            minTickGap={24}
+          />
+          <YAxis tickFormatter={(value: number) => amountTick(value, currency)} tick={muted} stroke="var(--color-border)" width={64} />
+          {negative && <ReferenceLine y={0} stroke="var(--color-border)" />}
+          <Tooltip content={<ChartTooltip currency={currency} />} cursor={{ stroke: "var(--color-border)" }} />
+          <ChartLine type="stepAfter" dataKey="value" stroke="var(--color-accent)" strokeWidth={2} dot={rows.length === 1} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+      <figcaption className="sr-only">{chartSummary(points, currency)}</figcaption>
     </figure>
   );
 }
