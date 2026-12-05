@@ -23,6 +23,13 @@ function stubStatus(setup_needed: boolean, signed_in: boolean) {
   return fetchMock;
 }
 
+test("the header reads Fullscope, with the logo hidden from screen readers", async () => {
+  stubStatus(true, false);
+  render(<App />);
+  const heading = await screen.findByRole("heading", { level: 1, name: "Fullscope" });
+  expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+});
+
 test("asks for the setup code on a fresh install", async () => {
   stubStatus(true, false);
   render(<App />);
