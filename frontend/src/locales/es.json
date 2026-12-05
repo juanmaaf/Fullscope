@@ -104,7 +104,7 @@
     "title": "Distribución"
   },
   "rates": {
-    "baseTitle": "Moneda de los totales",
+    "baseTitle": "Moneda base",
     "baseHint": "El patrimonio neto se muestra en esta moneda. No se puede cambiar después.",
     "baseLabel": "Moneda base",
     "basePlaceholder": "p. ej. EUR",
@@ -123,7 +123,7 @@
     "meaning": "1 {{currency}} = 0,92 {{base}} significa que cada {{currency}} vale 0,92 {{base}} desde esa fecha hasta el siguiente tipo.",
     "missing": "Aún no hay tipo para {{currencies}}. Las cuentas en una moneda sin tipo no entran en el patrimonio neto.",
     "none": "Aún no hay tipos de cambio.",
-    "restore": "¿Vas a restaurar una copia?",
+    "restore": "¿Vas a restaurar una copia de seguridad?",
     "restoreLink": "Impórtala en Ajustes."
   },
   "transfer": {

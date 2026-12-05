@@ -104,7 +104,7 @@
     "title": "Allocation"
   },
   "rates": {
-    "baseTitle": "Currency for totals",
+    "baseTitle": "Base currency",
     "baseHint": "Net worth is shown in this currency. It can't be changed later.",
     "baseLabel": "Base currency",
     "basePlaceholder": "e.g. EUR",

@@ -5,12 +5,14 @@ import { attempt, post, unreachable } from "./api";
 // Export and import (backend/fullscope/transfer/, format in docs/export-format.md).
 export function Transfer() {
   const { t } = useTranslation();
-  const [message, setMessage] = useState("");
+  // Each section shows its own error, under its own button.
+  const [exportError, setExportError] = useState("");
+  const [importError, setImportError] = useState("");
 
   async function download() {
     const response = await fetch("/api/export").catch(() => null);
     if (!response?.ok) {
-      setMessage(unreachable());
+      setExportError(unreachable());
       return;
     }
     const disposition = response.headers.get("Content-Disposition") ?? "";
@@ -21,7 +23,7 @@ export function Transfer() {
     link.download = name;
     link.click();
     URL.revokeObjectURL(url);
-    setMessage("");
+    setExportError("");
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -32,11 +34,11 @@ export function Transfer() {
     try {
       data = JSON.parse(await file.text());
     } catch {
-      setMessage(t("transfer.notJson"));
+      setImportError(t("transfer.notJson"));
       return;
     }
     const error = await attempt(post("/api/import", data));
-    if (error) setMessage(error);
+    if (error) setImportError(error);
     else window.location.reload(); // everything on the page changed
   }
 
@@ -49,6 +51,11 @@ export function Transfer() {
         <button onClick={download} className="rounded border border-border px-3 py-1">
           {t("transfer.export")}
         </button>
+        {exportError && (
+          <p role="alert" className="text-danger">
+            {exportError}
+          </p>
+        )}
       </section>
       <section className="flex flex-col items-start gap-2">
         <h2 className="text-lg font-semibold">{t("transfer.importTitle")}</h2>
@@ -57,12 +64,12 @@ export function Transfer() {
           {t("transfer.import")}
           <input type="file" accept=".json,application/json" onChange={upload} className="sr-only" />
         </label>
+        {importError && (
+          <p role="alert" className="text-danger">
+            {importError}
+          </p>
+        )}
       </section>
-      {message && (
-        <p role="alert" className="text-danger">
-          {message}
-        </p>
-      )}
     </>
   );
 }
