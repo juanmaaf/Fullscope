@@ -34,7 +34,7 @@ def get_base(db: Session) -> str | None:
 
 
 def set_base(db: Session, code: str) -> str:
-    """Set once: every rate is relative to it, so it can't change in V1."""
+    """Set once: every rate is relative to it, so it can't change in v0.1.0."""
     code = _currency(code)
     if get_base(db) is not None:
         raise Conflict("The base currency is already set and can't be changed.")

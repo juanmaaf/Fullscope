@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-V1 gives each account its own ISO 4217 currency, and net worth adds accounts up. With accounts in more than one currency, Fullscope needs a currency to total in and exchange rates to convert with. [ADR-0008](0008-local-only-no-outbound-calls.md) forbids fetching rates by default, and every figure must be traceable to its records, rates included.
+v0.1.0 gives each account its own ISO 4217 currency, and net worth adds accounts up. With accounts in more than one currency, Fullscope needs a currency to total in and exchange rates to convert with. [ADR-0008](0008-local-only-no-outbound-calls.md) forbids fetching rates by default, and every figure must be traceable to its records, rates included.
 
 ## Considered Options
 
@@ -30,10 +30,10 @@ Chosen option: "Base currency, dated rates the user enters", because it gives on
 * Bad, because users type rates, and a converted figure is only as current as the latest rate entered.
 * Every total across accounts (net worth, allocation) on a date converts each foreign balance with the latest rate on or before that date. With no such rate, the account is left out and the figure is marked incomplete, naming the missing rate.
 * Rates are stored exactly (decimal text, never `REAL`) and applied with `Decimal`; the rounding rule is fixed with the first calculation (#10).
-* The base currency is chosen once, on first use. Changing it later is out of V1.
+* The base currency is chosen once, on first use. Changing it later is out of v0.1.0.
 
 ## More Information
 
-* One currency lost because a user with a single foreign account couldn't use Fullscope, and V1 already gives accounts a currency (#7). Fetched rates lost for V1 only: they need an outbound call (ADR-0008). Per-currency totals lost because net worth is the product's core figure.
+* One currency lost because a user with a single foreign account couldn't use Fullscope, and v0.1.0 already gives accounts a currency (#7). Fetched rates lost for v0.1.0 only: they need an outbound call (ADR-0008). Per-currency totals lost because net worth is the product's core figure.
 * Comparable apps: [Actual Budget](https://actualbudget.org/docs/budgeting/multi-currency) has no multi-currency support; [Wealthfolio](https://wealthfolio.app/docs/concepts/market-data-and-fx/) uses a base currency with fetched rates, where manual rates take precedence.
 * Revisit when users ask for fetched rates.
