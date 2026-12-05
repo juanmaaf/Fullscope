@@ -17,7 +17,7 @@ Tokens live in [`frontend/src/app.css`](../frontend/src/app.css), with light val
 | `bg`, `surface` | Page background; raised areas such as inputs and prompts |
 | `text`, `muted` | Main text; secondary text and inactive navigation |
 | `border`, `track` | Lines that separate; the empty part of a bar |
-| `accent` | Primary action, current navigation item, focus, links, the net worth line, the logo's rising line. Nothing else. |
+| `accent` | Primary action, current navigation item, focus, links, the net worth line, the logo's rising line, the allocation bars. Nothing else. |
 | `liability` | Liabilities only |
 | `warning` | Incomplete data, such as a missing exchange rate |
 | `danger` | Errors |
