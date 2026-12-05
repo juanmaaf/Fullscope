@@ -49,6 +49,16 @@ test("saves the rate as typed, as a string", async () => {
   expect(init?.body).toBe('{"rate":"0.9200"}');
 });
 
+test("a negative rate is refused before anything is sent", async () => {
+  const fetchMock = stubApi([]);
+  render(<Rates base="EUR" />);
+  fireEvent.change(screen.getByLabelText("Rate currency"), { target: { value: "USD" } });
+  fireEvent.change(screen.getByLabelText("Rate in EUR"), { target: { value: "-0.92" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save rate" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("A rate must be more than 0.");
+  expect(fetchMock).toHaveBeenCalledTimes(1); // only the initial list
+});
+
 test("shows why a rate was rejected", async () => {
   stubApi([], json({ detail: "A rate must be more than 0." }, 422));
   render(<Rates base="EUR" />);

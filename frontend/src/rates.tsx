@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { attempt, send, today, useList } from "./api";
-import { formatDate } from "./format";
+import { formatDate, formatNumber, parseAmount } from "./format";
 
 // Base currency and rates API (backend/fullscope/rates/routes.py). Rates are decimal strings.
 type Rate = { currency: string; date: string; rate: string };
@@ -41,13 +41,19 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
 export function Rates({ base }: { base: string }) {
   const { t } = useTranslation();
   const { items: rates, error, change } = useList<Rate>("/api/rates");
+  const [typo, setTypo] = useState("");
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     const path = `/api/rates/${data.get("currency")}/${data.get("date")}`;
-    if (await change(send("PUT", path, { rate: data.get("rate") }))) form.reset();
+    const rate = parseAmount(String(data.get("rate")));
+    // parseAmount allows "-" (an overdrawn balance); a rate never is negative.
+    const typo = "error" in rate ? t(rate.error) : rate.value.startsWith("-") ? t("rates.positive") : "";
+    setTypo(typo);
+    if (typo || "error" in rate) return;
+    if (await change(send("PUT", path, { rate: rate.value }))) form.reset();
   }
 
   function remove(rate: Rate) {
@@ -68,16 +74,16 @@ export function Rates({ base }: { base: string }) {
           {t("rates.save")}
         </button>
       </form>
-      {error && (
+      {(typo || error) && (
         <p role="alert" className="text-danger">
-          {error}
+          {typo || error}
         </p>
       )}
       <ul>
         {rates.map((rate) => (
           <li key={`${rate.currency}-${rate.date}`} className="flex gap-2">
             <span className="grow tabular-nums">
-              {t("rates.line", { date: formatDate(rate.date), currency: rate.currency, rate: rate.rate, base })}
+              {t("rates.line", { date: formatDate(rate.date), currency: rate.currency, rate: formatNumber(rate.rate), base })}
             </span>
             <button onClick={() => remove(rate)}>{t("common.delete")}</button>
           </li>

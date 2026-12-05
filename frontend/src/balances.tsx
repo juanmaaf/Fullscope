@@ -1,7 +1,7 @@
-import { type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { send, today, useList } from "./api";
-import { formatAmount, formatDate } from "./format";
+import { formatAmount, formatDate, parseAmount } from "./format";
 
 // Balances API (backend/fullscope/balances/routes.py). Amounts are decimal strings, never numbers.
 type Balance = { date: string; amount: string };
@@ -12,12 +12,16 @@ export function Balances({ account }: { account: BalanceAccount }) {
   const { t } = useTranslation();
   const path = `/api/accounts/${account.id}/balances`;
   const { items: balances, error, change } = useList<Balance>(path);
+  const [typo, setTypo] = useState("");
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    if (await change(send("PUT", `${path}/${data.get("date")}`, { amount: data.get("amount") }))) {
+    const amount = parseAmount(String(data.get("amount")));
+    setTypo("error" in amount ? t(amount.error) : "");
+    if ("error" in amount) return;
+    if (await change(send("PUT", `${path}/${data.get("date")}`, { amount: amount.value }))) {
       form.reset();
     }
   }
@@ -44,9 +48,9 @@ export function Balances({ account }: { account: BalanceAccount }) {
           {t("balances.save")}
         </button>
       </form>
-      {error && (
+      {(typo || error) && (
         <p role="alert" className="text-danger">
-          {error}
+          {typo || error}
         </p>
       )}
       <ul>

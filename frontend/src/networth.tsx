@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { today, unreachable } from "./api";
-import { formatAmount, formatDate } from "./format";
+import { formatAmount, formatDate, formatNumber } from "./format";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
 type Line = {
@@ -90,7 +90,7 @@ export function NetWorth() {
                   date: formatDate(line.balance_date),
                 })}
               </td>
-              <td>{line.rate && line.rate_date && t("netWorth.rate", { rate: line.rate, date: formatDate(line.rate_date) })}</td>
+              <td>{line.rate && line.rate_date && t("netWorth.rate", { rate: formatNumber(line.rate), date: formatDate(line.rate_date) })}</td>
               <td className="text-right">
                 {line.value === null
                   ? t("netWorth.noRate")

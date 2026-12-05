@@ -59,9 +59,14 @@
     "amountOwed": "Importe adeudado",
     "date": "Fecha",
     "amountLabel": "{{label}} ({{currency}})",
-    "amountPlaceholder": "{{label}}, p. ej. 1234.56",
+    "amountPlaceholder": "{{label}}, p. ej. 1234,56",
     "save": "Guardar saldo",
     "confirmDelete": "¿Eliminar el saldo del {{date}}?"
+  },
+  "amount": {
+    "wrongSeparator": "Usa una coma para los decimales, p. ej. 1234,56.",
+    "noThousands": "Sin separadores de miles: 12500, no 12.500.",
+    "invalid": "Escribe un número, p. ej. 1234,56."
   },
   "netWorth": {
     "title": "Patrimonio neto: {{value}}",
@@ -90,7 +95,8 @@
     "currencyPlaceholder": "Moneda, p. ej. USD",
     "date": "Fecha del tipo",
     "rateLabel": "Tipo en {{base}}",
-    "ratePlaceholder": "Tipo, p. ej. 0.92",
+    "ratePlaceholder": "Tipo, p. ej. 0,92",
+    "positive": "El tipo debe ser mayor que 0.",
     "save": "Guardar tipo",
     "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
     "confirmDelete": "¿Eliminar el tipo de {{currency}} del {{date}}?"
