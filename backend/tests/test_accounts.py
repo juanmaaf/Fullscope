@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +26,7 @@ def test_type_decides_the_kind(signed_in: TestClient, account_type: AccountType)
 def test_created_account_is_listed(signed_in: TestClient) -> None:
     created = create(signed_in)
     assert created.status_code == 201
-    assert signed_in.get("/api/accounts").json() == [created.json()]
+    assert signed_in.get("/api/accounts").json() == [created.json() | {"latest_balance": None}]
 
 
 def test_currency_is_stored_upper_case(signed_in: TestClient) -> None:
@@ -115,3 +117,75 @@ def test_unknown_account_is_404(signed_in: TestClient) -> None:
 
 def test_accounts_need_a_session() -> None:
     assert TestClient(app).get("/api/accounts").status_code == 401
+
+
+# Latest balance in the list (#51): the net worth rule, latest on or before `on`.
+
+
+def record(client: TestClient, account_id: int, on: str, amount: str) -> None:
+    path = f"/api/accounts/{account_id}/balances/{on}"
+    assert client.put(path, json={"amount": amount}).status_code == 200
+
+
+def latest(client: TestClient, on: str | None = "2026-03-31") -> dict[str, object] | None:
+    query = "" if on is None else f"?on={on}"
+    return client.get(f"/api/accounts{query}").json()[0]["latest_balance"]
+
+
+def test_no_balances_means_no_latest_balance(signed_in: TestClient) -> None:
+    create(signed_in)
+    assert latest(signed_in) is None
+
+
+def test_balance_on_the_date_counts(signed_in: TestClient) -> None:
+    record(signed_in, create(signed_in).json()["id"], "2026-03-31", "100")
+    assert latest(signed_in) == {"date": "2026-03-31", "amount": "100.00"}
+
+
+def test_balance_the_day_after_does_not_count(signed_in: TestClient) -> None:
+    record(signed_in, create(signed_in).json()["id"], "2026-04-01", "100")
+    assert latest(signed_in) is None
+
+
+def test_newest_of_several_earlier_balances(signed_in: TestClient) -> None:
+    account_id = create(signed_in).json()["id"]
+    record(signed_in, account_id, "2026-01-31", "900")
+    record(signed_in, account_id, "2026-02-28", "1234.56")
+    record(signed_in, account_id, "2025-12-31", "800")
+    assert latest(signed_in) == {"date": "2026-02-28", "amount": "1234.56"}
+
+
+def test_newest_on_or_before_ignores_later_balances(signed_in: TestClient) -> None:
+    account_id = create(signed_in).json()["id"]
+    record(signed_in, account_id, "2026-02-28", "500")
+    record(signed_in, account_id, "2026-04-30", "700")
+    assert latest(signed_in) == {"date": "2026-02-28", "amount": "500.00"}
+
+
+@pytest.mark.parametrize(("currency", "amount"), [("JPY", "1500"), ("KWD", "1.234")])
+def test_amount_keeps_the_currency_decimals(
+    signed_in: TestClient, currency: str, amount: str
+) -> None:
+    record(signed_in, create(signed_in, currency=currency).json()["id"], "2026-03-01", amount)
+    assert latest(signed_in) == {"date": "2026-03-01", "amount": amount}
+
+
+def test_without_a_date_today_in_utc_is_used(signed_in: TestClient) -> None:
+    account_id = create(signed_in).json()["id"]
+    today = datetime.now(UTC).date()
+    record(signed_in, account_id, today.isoformat(), "10")
+    record(signed_in, account_id, (today + timedelta(days=1)).isoformat(), "20")
+    assert latest(signed_in, on=None) == {"date": today.isoformat(), "amount": "10.00"}
+
+
+def test_each_account_gets_its_own_latest_balance(signed_in: TestClient) -> None:
+    savings = create(signed_in, name="Savings").json()["id"]
+    loan = create(signed_in, name="Loan", account_type="loan").json()["id"]
+    record(signed_in, savings, "2026-03-01", "100")
+    record(signed_in, loan, "2026-02-01", "50")
+    accounts = signed_in.get("/api/accounts?on=2026-03-31").json()
+    listed = {a["name"]: a["latest_balance"] for a in accounts}
+    assert listed == {
+        "Loan": {"date": "2026-02-01", "amount": "50.00"},
+        "Savings": {"date": "2026-03-01", "amount": "100.00"},
+    }
