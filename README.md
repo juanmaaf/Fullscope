@@ -1,4 +1,9 @@
-# Fullscope
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png" />
+    <img src="docs/logo-light.png" alt="Fullscope" width="276" height="72" />
+  </picture>
+</h1>
 
 The open-source net worth observatory: a full-picture view of your financial life, on your own machine.
 
