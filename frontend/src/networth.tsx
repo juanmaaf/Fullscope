@@ -169,7 +169,7 @@ export function NetWorthChart({ points, currency }: { points: Point[]; currency:
   const muted = { fill: "var(--color-muted)", fontSize: 12 };
   return (
     // The chart takes keyboard focus (Recharts' accessibility layer): the theme's focus ring.
-    <figure className="min-w-0 [&_svg:focus]:outline-none [&_svg:focus-visible]:outline-2 [&_svg:focus-visible]:outline-offset-2 [&_svg:focus-visible]:outline-accent">
+    <figure className="min-w-0 [&_svg:focus-visible]:outline-2 [&_svg:focus-visible]:outline-offset-2 [&_svg:focus-visible]:outline-accent">
       <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 600, height: 240 }}>
         <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} aria-label={t("netWorth.chartLabel")}>
           <XAxis
