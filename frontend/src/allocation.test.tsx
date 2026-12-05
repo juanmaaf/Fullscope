@@ -74,5 +74,6 @@ test("every account of a type is listed in full", () => {
     assets: [{ type: "cash", value: "100.00", share: "100.0", accounts: many }],
     liabilities: [],
   }} />);
-  expect(screen.getByText(many.join(", "))).toBeTruthy();
+  // Not cut short by CSS: jsdom finds truncated text too, so check the class.
+  expect(screen.getByText(many.join(", ")).className).not.toContain("truncate");
 });
