@@ -4,16 +4,25 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
-- Pages with navigation: Overview, Accounts, each account's balances, Exchange rates and Settings, each at its own URL.
+- Pages with navigation: Overview, Accounts, each account's page, Exchange rates and Settings, each at its own URL.
 - The interface in English and Spanish, following the browser's language.
 - Amounts, percentages and dates in the interface language's format. Amounts and rates are typed with its decimal separator (`1234,56` in Spanish).
 - A new look: the Observatory palette, the IBM Plex Sans font, a logo and favicon, and a dark theme when the system prefers it.
+- Overview: the net worth chart has date and amount axes; hovering over it or moving through it with the keyboard shows each date's figure.
+- Accounts: each account shows its latest balance and its date. Adding an account opens its page, ready for the first balance.
+- Account page: a balance dated in the future is marked "Not counted yet".
+- Exchange rates: rates grouped by currency, what a rate means, and the currencies your accounts use that still have no rate.
+- Settings: the base currency, and what export and import do. On a new install, the base currency prompt points to Settings for restoring a backup.
 
 ### Changed
 
 - Updates come from release tags, not `main`. **To switch:** follow [Move from `main` to releases](docs/self-hosting.md#move-from-main-to-releases).
+- Edit and Delete for an account are on its page, no longer in the accounts list.
+- Allocation lists every account under its type, and liabilities show in their own colour.
 
 ## [0.1.0] - 2026-12-05
 
@@ -28,5 +37,6 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/export-format.md)).
 
-[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.2.0
 [0.1.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.1.0
