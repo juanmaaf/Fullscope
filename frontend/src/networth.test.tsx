@@ -73,9 +73,9 @@ test("the X axis ends after the last date, by 5% of the span", () => {
   expect(to).toBe(Date.UTC(2026, 11, 31) + (Date.UTC(2026, 11, 31) - Date.UTC(2026, 0, 31)) * 0.05);
 });
 
-test("a single point still gets 3 days after it", () => {
+test("a single point gets 3 days on each side, so it sits off the axes", () => {
   const [from, to] = chartDomain([points[0]]);
-  expect(to - from).toBe(3 * DAY);
+  expect([from, to]).toEqual([Date.UTC(2026, 0, 28), Date.UTC(2026, 1, 3)]);
 });
 
 test("date ticks show month and year, or day and month for short spans, per language", () => {
@@ -87,6 +87,7 @@ test("date ticks show month and year, or day and month for short spans, per lang
 
 test("amount ticks are compact, in the base currency, per language", () => {
   expect(amountTick(125000, "EUR", "en")).toBe("€125K");
+  expect(amountTick(1050000, "EUR", "en")).toBe("€1.05M");
   expect(amountTick(125000, "EUR", "es")).toBe("125\u00a0mil\u00a0€");
 });
 

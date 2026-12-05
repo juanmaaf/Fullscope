@@ -102,10 +102,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const time = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`);
 
 // From the first point to the last plus 5% of the span (at least 3 days), so the last step
-// isn't drawn on the chart's edge.
+// isn't drawn on the chart's edge. A single point gets 3 days on each side, off the Y axis.
 export function chartDomain(points: Point[]): [number, number] {
   const first = time(points[0].date);
   const last = time(points[points.length - 1].date);
+  if (points.length === 1) return [first - 3 * DAY, last + 3 * DAY];
   return [first, last + Math.max((last - first) * 0.05, 3 * DAY)];
 }
 
@@ -117,7 +118,7 @@ export function dateTick(value: number, span: number, lang = i18n.language): str
 
 // Y ticks label the scale with round numbers Recharts picks; they are not recorded figures (ADR-0013).
 export function amountTick(value: number, currency: string, lang = i18n.language): string {
-  return new Intl.NumberFormat(lang, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat(lang, { style: "currency", currency, notation: "compact", maximumFractionDigits: 2 }).format(value);
 }
 
 // The text alternative. Highest and lowest compare numbers; the figures shown are the API's strings.
@@ -167,7 +168,8 @@ export function NetWorthChart({ points, currency }: { points: Point[]; currency:
   const negative = rows.some((row) => row.value < 0);
   const muted = { fill: "var(--color-muted)", fontSize: 12 };
   return (
-    <figure className="min-w-0">
+    // The chart takes keyboard focus (Recharts' accessibility layer): the theme's focus ring.
+    <figure className="min-w-0 [&_svg:focus]:outline-none [&_svg:focus-visible]:outline-2 [&_svg:focus-visible]:outline-offset-2 [&_svg:focus-visible]:outline-accent">
       <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 600, height: 240 }}>
         <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} aria-label={t("netWorth.chartLabel")}>
           <XAxis
