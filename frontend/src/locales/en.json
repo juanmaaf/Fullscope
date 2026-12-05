@@ -64,10 +64,10 @@
     "confirmDelete": "Delete the balance of {{date}}?"
   },
   "netWorth": {
-    "title": "Net worth: {{value}} {{currency}}",
+    "title": "Net worth: {{value}}",
     "totals": "Assets {{assets}} · Liabilities {{liabilities}} · on {{date}}",
     "incomplete": "Incomplete: no exchange rate for {{currencies}} on or before {{date}}. Those accounts are left out.",
-    "line": "{{balance}} {{currency}} on {{date}}",
+    "line": "{{balance}} on {{date}}",
     "rate": "× {{rate}} (rate of {{date}})",
     "noRate": "no rate",
     "chartLabel": "Net worth over time",

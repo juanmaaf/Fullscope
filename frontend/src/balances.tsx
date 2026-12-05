@@ -1,6 +1,7 @@
 import { type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { send, today, useList } from "./api";
+import { formatAmount, formatDate } from "./format";
 
 // Balances API (backend/fullscope/balances/routes.py). Amounts are decimal strings, never numbers.
 type Balance = { date: string; amount: string };
@@ -22,7 +23,7 @@ export function Balances({ account }: { account: BalanceAccount }) {
   }
 
   function remove(balance: Balance) {
-    if (window.confirm(t("balances.confirmDelete", { date: balance.date }))) change(send("DELETE", `${path}/${balance.date}`));
+    if (window.confirm(t("balances.confirmDelete", { date: formatDate(balance.date) }))) change(send("DELETE", `${path}/${balance.date}`));
   }
 
   const label = t(account.kind === "liability" ? "balances.amountOwed" : "balances.balance");
@@ -52,7 +53,7 @@ export function Balances({ account }: { account: BalanceAccount }) {
         {balances.map((balance) => (
           <li key={balance.date} className="flex gap-2">
             <span className="grow tabular-nums">
-              {balance.date} · {balance.amount} {account.currency}
+              {formatDate(balance.date)} · {formatAmount(balance.amount, account.currency)}
             </span>
             <button onClick={() => remove(balance)}>{t("common.delete")}</button>
           </li>

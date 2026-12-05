@@ -64,10 +64,10 @@
     "confirmDelete": "¿Eliminar el saldo del {{date}}?"
   },
   "netWorth": {
-    "title": "Patrimonio neto: {{value}} {{currency}}",
+    "title": "Patrimonio neto: {{value}}",
     "totals": "Activos {{assets}} · Pasivos {{liabilities}} · a {{date}}",
     "incomplete": "Incompleto: no hay tipo de cambio para {{currencies}} en o antes del {{date}}. Esas cuentas quedan fuera.",
-    "line": "{{balance}} {{currency}} a {{date}}",
+    "line": "{{balance}} a {{date}}",
     "rate": "× {{rate}} (tipo del {{date}})",
     "noRate": "sin tipo",
     "chartLabel": "Patrimonio neto a lo largo del tiempo",

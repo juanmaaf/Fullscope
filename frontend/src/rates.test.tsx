@@ -33,7 +33,7 @@ test("sets the base currency, then reports back", async () => {
 test("lists rates against the base currency", async () => {
   stubApi([{ currency: "USD", date: "2026-01-31", rate: "0.92" }]);
   render(<Rates base="EUR" />);
-  expect(await screen.findByText("2026-01-31 · 1 USD = 0.92 EUR")).toBeTruthy();
+  expect(await screen.findByText("Jan 31, 2026 · 1 USD = 0.92 EUR")).toBeTruthy();
 });
 
 test("saves the rate as typed, as a string", async () => {

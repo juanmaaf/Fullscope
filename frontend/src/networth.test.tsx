@@ -29,7 +29,7 @@ const summary = {
   ],
 };
 
-function stub(body: typeof summary) {
+function stub(body: unknown) {
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string) =>
@@ -41,10 +41,18 @@ function stub(body: typeof summary) {
 test("shows the figures from the API and how each line was produced", async () => {
   stub(summary);
   render(<NetWorth />);
-  expect((await screen.findByRole("heading")).textContent).toBe("Net worth: 1160.00 EUR");
-  expect(screen.getByText("500.00 USD on 2026-01-15")).toBeTruthy();
-  expect(screen.getByText("× 0.92 (rate of 2026-01-01)")).toBeTruthy();
-  expect(screen.getByText("460.00 EUR")).toBeTruthy();
+  expect((await screen.findByRole("heading")).textContent).toBe("Net worth: €1,160.00");
+  expect(screen.getByText("$500.00 on Jan 15, 2026")).toBeTruthy();
+  expect(screen.getByText("× 0.92 (rate of Jan 1, 2026)")).toBeTruthy();
+  expect(screen.getByText("€460.00")).toBeTruthy();
+});
+
+test("a liability line shows as a negative amount, and the totals are formatted", async () => {
+  const loan = { ...summary.lines[0], account_id: 3, name: "Loan", kind: "liability", currency: "EUR", balance: "300.00", rate: null, rate_date: null, value: "300.00" };
+  stub({ ...summary, lines: [loan] });
+  render(<NetWorth />);
+  expect(await screen.findByText("-€300.00")).toBeTruthy();
+  expect(screen.getByText("Assets €1,460.00 · Liabilities €300.00 · on Jan 31, 2026")).toBeTruthy();
 });
 
 test("warns which rates are missing", async () => {
@@ -89,7 +97,7 @@ test("names the dates where the chart is incomplete", () => {
       ]}
     />,
   );
-  expect(screen.getByText(/Incomplete from 2025-06-01 until 2026-06-01:/)).toBeTruthy();
+  expect(screen.getByText(/Incomplete from Jun 1, 2025 until Jun 1, 2026:/)).toBeTruthy();
 });
 
 test("each incomplete stretch ends at the next complete point", () => {
@@ -106,7 +114,7 @@ test("each incomplete stretch ends at the next complete point", () => {
 });
 
 test("a liability shows the opposite sign, once", () => {
-  expect(owed("300.00")).toBe("−300.00");
+  expect(owed("300.00")).toBe("-300.00");
   expect(owed("-50.00")).toBe("50.00");
   expect(owed("0.00")).toBe("0.00");
 });

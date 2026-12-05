@@ -30,7 +30,7 @@ test("lists the balances the server returns", async () => {
   ]);
   render(<Balances account={savings} />);
   const rows = await screen.findAllByRole("listitem");
-  expect(rows.map((row) => row.textContent)).toEqual(["2026-02-28 · 1234.50 EURDelete", "2026-01-31 · 1000.00 EURDelete"]);
+  expect(rows.map((row) => row.textContent)).toEqual(["Feb 28, 2026 · €1,234.50Delete", "Jan 31, 2026 · €1,000.00Delete"]);
 });
 
 test("saves the amount as typed, as a string, on the chosen date", async () => {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { attempt, send, today, useList } from "./api";
+import { formatDate } from "./format";
 
 // Base currency and rates API (backend/fullscope/rates/routes.py). Rates are decimal strings.
 type Rate = { currency: string; date: string; rate: string };
@@ -50,7 +51,7 @@ export function Rates({ base }: { base: string }) {
   }
 
   function remove(rate: Rate) {
-    if (window.confirm(t("rates.confirmDelete", { currency: rate.currency, date: rate.date }))) {
+    if (window.confirm(t("rates.confirmDelete", { currency: rate.currency, date: formatDate(rate.date) }))) {
       change(send("DELETE", `/api/rates/${rate.currency}/${rate.date}`));
     }
   }
@@ -76,7 +77,7 @@ export function Rates({ base }: { base: string }) {
         {rates.map((rate) => (
           <li key={`${rate.currency}-${rate.date}`} className="flex gap-2">
             <span className="grow tabular-nums">
-              {t("rates.line", { date: rate.date, currency: rate.currency, rate: rate.rate, base })}
+              {t("rates.line", { date: formatDate(rate.date), currency: rate.currency, rate: rate.rate, base })}
             </span>
             <button onClick={() => remove(rate)}>{t("common.delete")}</button>
           </li>

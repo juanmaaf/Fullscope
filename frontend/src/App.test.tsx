@@ -99,7 +99,7 @@ function signedInAt(url: string) {
 }
 
 test.each([
-  ["/", "Overview", "Net worth: 0.00 EUR", "Overview"],
+  ["/", "Overview", "Net worth: €0.00", "Overview"],
   ["/accounts", "Accounts", "Assets", "Accounts"],
   ["/accounts/1", "Savings", "Savings", "Accounts"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
