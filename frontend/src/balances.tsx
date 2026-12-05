@@ -7,12 +7,10 @@ type Balance = { date: string; amount: string };
 export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string };
 
 
-type Props = { account: BalanceAccount; onChange?: () => void };
-
-export function Balances({ account, onChange }: Props) {
+export function Balances({ account }: { account: BalanceAccount }) {
   const { t } = useTranslation();
   const path = `/api/accounts/${account.id}/balances`;
-  const { items: balances, error, change } = useList<Balance>(path, onChange);
+  const { items: balances, error, change } = useList<Balance>(path);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -14,6 +14,19 @@
     "loading": "Loading…",
     "signOut": "Sign out"
   },
+  "nav": {
+    "label": "Main",
+    "overview": "Overview",
+    "accounts": "Accounts",
+    "rates": "Exchange rates",
+    "settings": "Settings",
+    "menu": "Menu",
+    "skip": "Skip to content"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Go to the overview"
+  },
   "auth": {
     "setupTitle": "Create your account",
     "signInTitle": "Sign in",

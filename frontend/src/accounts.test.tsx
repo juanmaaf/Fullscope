@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { Accounts } from "./accounts";
 
 afterEach(() => {
@@ -30,7 +31,7 @@ function section(title: string): HTMLElement {
 
 test("groups accounts into assets and liabilities", async () => {
   stubApi([savings, mortgage]);
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   await screen.findByText(/Savings/);
   expect(within(section("Assets")).getByText("Savings · Cash · EUR")).toBeTruthy();
   expect(within(section("Liabilities")).getByText("Home loan · Mortgage · EUR")).toBeTruthy();
@@ -38,7 +39,7 @@ test("groups accounts into assets and liabilities", async () => {
 
 test("adds an account and reloads the list", async () => {
   const fetchMock = stubApi([], json(savings, 201));
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "Savings" } });
   fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "EUR" } });
   fireEvent.click(screen.getByRole("button", { name: "Add account" }));
@@ -50,7 +51,7 @@ test("adds an account and reloads the list", async () => {
 
 test("shows why a change failed", async () => {
   stubApi([], json({ detail: "An account named 'Savings' already exists." }, 409));
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "Savings" } });
   fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "EUR" } });
   fireEvent.click(screen.getByRole("button", { name: "Add account" }));
@@ -60,7 +61,7 @@ test("shows why a change failed", async () => {
 test("deletes only after confirmation", async () => {
   const fetchMock = stubApi([savings]);
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
   expect(confirm).toHaveBeenCalledWith('Delete "Savings" and all its balances?');
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -72,7 +73,7 @@ test("deletes only after confirmation", async () => {
 
 test("edits the name and type in place", async () => {
   const fetchMock = stubApi([savings], json(savings));
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Rainy day" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -83,23 +84,22 @@ test("edits the name and type in place", async () => {
   expect(JSON.parse(init!.body as string)).toEqual({ name: "Rainy day", type: "cash" });
 });
 
-test("opens an account's balances", async () => {
+test("each account links to its page", async () => {
   stubApi([savings]);
-  render(<Accounts />);
-  fireEvent.click(await screen.findByRole("button", { name: "Savings · Cash · EUR" }));
-  expect(await screen.findByRole("heading", { name: "Savings" })).toBeTruthy();
-  expect(screen.getByLabelText("Balance (EUR)")).toBeTruthy();
+  render(<Accounts />, { wrapper: MemoryRouter });
+  const link = await screen.findByRole("link", { name: "Savings · Cash · EUR" });
+  expect(link.getAttribute("href")).toBe("/accounts/1");
 });
 
 test("a new account starts with the base currency", () => {
   stubApi([]);
-  render(<Accounts base="EUR" />);
+  render(<Accounts base="EUR" />, { wrapper: MemoryRouter });
   expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
 });
 
 test("without a base currency the currency starts empty, with a hint", () => {
   stubApi([]);
-  render(<Accounts />);
+  render(<Accounts />, { wrapper: MemoryRouter });
   const currency = screen.getByLabelText("Currency") as HTMLInputElement;
   expect(currency.placeholder).toBe("Currency, e.g. EUR");
   expect(currency.value).toBe("");
@@ -107,7 +107,7 @@ test("without a base currency the currency starts empty, with a hint", () => {
 
 test("the currency follows a base currency that arrives later", () => {
   stubApi([]);
-  const { rerender } = render(<Accounts />);
+  const { rerender } = render(<Accounts />, { wrapper: MemoryRouter });
   rerender(<Accounts base="EUR" />);
   expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
 });
