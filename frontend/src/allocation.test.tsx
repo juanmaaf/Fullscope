@@ -17,10 +17,12 @@ test("shows each side's groups with the API's values and shares", () => {
   }} />);
   const assets = screen.getByRole("list", { name: "Assets" });
   expect(within(assets).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "CashCurrent, Savings€600.00 · 60.0%",
-    "InvestmentBrokerage€400.00 · 40.0%",
+    "Cash€600.0060.0%Current, Savings",
+    "Investment€400.0040.0%Brokerage",
   ]);
-  expect(within(screen.getByRole("list", { name: "Liabilities" })).getByText("€300.00 · 100.0%")).toBeTruthy();
+  const liabilities = within(screen.getByRole("list", { name: "Liabilities" }));
+  expect(liabilities.getByText("€300.00")).toBeTruthy();
+  expect(liabilities.getByText("100.0%")).toBeTruthy();
 });
 
 test("leaves out the share when there is none", () => {
@@ -46,8 +48,31 @@ test("a share over 100 % still fits", () => {
     ],
     liabilities: [],
   }} />);
-  const bars = (screen.getAllByRole("listitem")).map(
-    (li) => (li.querySelector("span.bg-accent") as HTMLElement).style.width,
-  );
+  const bars = screen.getAllByRole("listitem").map((li) => (li.querySelector("[aria-hidden] > div") as HTMLElement).style.width);
   expect(bars).toEqual(["100%", "0%"]);
+});
+
+test("bars are hidden from screen readers, assets in ink and liabilities in their colour", () => {
+  render(<Allocation allocation={{
+    date: "2026-01-31",
+    currency: "EUR",
+    incomplete: [],
+    assets: [{ type: "cash", value: "600.00", share: "100.0", accounts: ["Savings"] }],
+    liabilities: [{ type: "loan", value: "300.00", share: "100.0", accounts: ["Car loan"] }],
+  }} />);
+  const bar = (list: string) => within(screen.getByRole("list", { name: list })).getByRole("listitem").querySelector("[aria-hidden] > div")!;
+  expect(bar("Assets").className).toContain("bg-text");
+  expect(bar("Liabilities").className).toContain("bg-liability");
+});
+
+test("every account of a type is listed in full", () => {
+  const many = ["Everyday current account", "Emergency fund", "Holiday savings", "Joint account"];
+  render(<Allocation allocation={{
+    date: "2026-01-31",
+    currency: "EUR",
+    incomplete: [],
+    assets: [{ type: "cash", value: "100.00", share: "100.0", accounts: many }],
+    liabilities: [],
+  }} />);
+  expect(screen.getByText(many.join(", "))).toBeTruthy();
 });
