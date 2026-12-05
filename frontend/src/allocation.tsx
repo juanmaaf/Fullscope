@@ -26,9 +26,10 @@ function Side({ title, groups, currency }: { title: string; groups: Group[]; cur
       <ul aria-label={title}>
         {groups.map((group) => (
           <li key={group.type} className="flex items-center gap-2">
-            <span className="w-28 shrink-0" title={group.accounts.join(", ")}>
-              {typeLabel(group.type)}
-              <span className="block text-xs">{group.accounts.join(", ")}</span>
+            {/* The label gives way first on narrow screens; the full account list is in `title`. */}
+            <span className="w-28 min-w-0 shrink" title={group.accounts.join(", ")}>
+              <span className="block truncate">{typeLabel(group.type)}</span>
+              <span className="block truncate text-xs">{group.accounts.join(", ")}</span>
             </span>
             <span className="h-3 min-w-12 grow bg-track">
               {/* The share only sizes the bar; the text shows the API's figures. */}
