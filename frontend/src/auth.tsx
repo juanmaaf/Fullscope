@@ -5,13 +5,19 @@ import { attempt, post } from "./api";
 // Sign-in API (backend/fullscope/auth/routes.py).
 export type AuthStatus = { setup_needed: boolean; signed_in: boolean };
 
-// `label` is a translation key.
-type Field = { name: string; label: "auth.setupCode" | "auth.username" | "auth.newPasswordLabel" | "auth.passwordLabel"; type: string; autoComplete: string };
+// `label` is a translation key; `hint` adds a line under the input.
+type Field = {
+  name: string;
+  label: "auth.setupCode" | "auth.username" | "auth.newPasswordLabel" | "auth.passwordLabel";
+  type: string;
+  autoComplete: string;
+  hint?: boolean;
+};
 
 const username: Field = { name: "username", label: "auth.username", type: "text", autoComplete: "username" };
 
 export const setupFields: Field[] = [
-  { name: "setup_code", label: "auth.setupCode", type: "text", autoComplete: "off" },
+  { name: "setup_code", label: "auth.setupCode", type: "text", autoComplete: "off", hint: true },
   username,
   { name: "password", label: "auth.newPasswordLabel", type: "password", autoComplete: "new-password" },
 ];
@@ -35,20 +41,33 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      {fields.map(({ label, ...input }) => (
-        <label key={input.name} className="flex flex-col gap-1">
-          {t(label)}
-          <input {...input} required className="rounded border border-border bg-surface px-2 py-1" />
-        </label>
+    <form onSubmit={submit} className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6 md:p-8">
+      <h1 className="text-xl font-semibold">{title}</h1>
+      {fields.map(({ label, hint, ...input }) => (
+        <div key={input.name} className="flex flex-col gap-1.5">
+          <label htmlFor={input.name} className="text-sm font-medium">
+            {t(label)}
+          </label>
+          <input
+            {...input}
+            id={input.name}
+            required
+            aria-describedby={hint ? `${input.name}-hint` : undefined}
+            className="h-10 rounded-md border border-border bg-bg px-3 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          />
+          {hint && (
+            <p id={`${input.name}-hint`} className="text-sm text-muted">
+              {t("auth.setupHint")} <code className="break-all">{'docker compose logs fullscope | grep "setup code" | tail -n 1'}</code>
+            </p>
+          )}
+        </div>
       ))}
       {error && (
         <p role="alert" className="text-danger">
           {error}
         </p>
       )}
-      <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
+      <button type="submit" className="h-10 rounded-md bg-accent font-semibold text-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         {title}
       </button>
     </form>

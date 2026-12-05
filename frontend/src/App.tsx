@@ -45,18 +45,27 @@ export default function App() {
 
   // Sign-in and first setup stay outside the app shell (#38).
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1>
-        <Wordmark />
-      </h1>
-      {status === "loading" && <p className="mt-2">{t("app.loading")}</p>}
-      {status === "down" && <p className="mt-2">{unreachable()}</p>}
-      {typeof status === "object" && status.setup_needed && (
-        <AuthForm title={t("auth.setupTitle")} path="/api/auth/setup" fields={setupFields} onDone={refresh} />
-      )}
-      {typeof status === "object" && !status.setup_needed && (
-        <AuthForm title={t("auth.signInTitle")} path="/api/auth/login" fields={signInFields} onDone={refresh} />
-      )}
+    <main className="flex min-h-screen flex-col items-center px-4 py-10 md:justify-center">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        {/* The form title is the heading; while loading or down, the name is. */}
+        <div className="flex justify-center">
+          {typeof status === "object" ? (
+            <Wordmark />
+          ) : (
+            <h1>
+              <Wordmark />
+            </h1>
+          )}
+        </div>
+        {status === "loading" && <p className="text-center text-muted">{t("app.loading")}</p>}
+        {status === "down" && <p className="text-center">{unreachable()}</p>}
+        {typeof status === "object" && status.setup_needed && (
+          <AuthForm title={t("auth.setupTitle")} path="/api/auth/setup" fields={setupFields} onDone={refresh} />
+        )}
+        {typeof status === "object" && !status.setup_needed && (
+          <AuthForm title={t("auth.signInTitle")} path="/api/auth/login" fields={signInFields} onDone={refresh} />
+        )}
+      </div>
     </main>
   );
 }

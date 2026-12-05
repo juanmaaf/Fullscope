@@ -30,10 +30,11 @@
   "auth": {
     "setupTitle": "Create your account",
     "signInTitle": "Sign in",
-    "setupCode": "Setup code (in the container log)",
+    "setupCode": "Setup code",
     "username": "Username",
     "newPasswordLabel": "Password (12 characters or more)",
-    "passwordLabel": "Password"
+    "passwordLabel": "Password",
+    "setupHint": "Each start logs a new code; use the latest:"
   },
   "accountType": {
     "cash": "Cash",
