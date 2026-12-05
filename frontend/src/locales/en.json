@@ -70,16 +70,23 @@
     "invalid": "Enter a number, e.g. 1234.56."
   },
   "netWorth": {
-    "title": "Net worth: {{value}}",
-    "totals": "Assets {{assets}} · Liabilities {{liabilities}} · on {{date}}",
+    "heading": "Net worth on {{date}}",
+    "totals": "Assets {{assets}} minus liabilities {{liabilities}}",
     "incomplete": "Incomplete: no exchange rate for {{currencies}} on or before {{date}}. Those accounts are left out.",
     "line": "{{balance}} on {{date}}",
     "rate": "× {{rate}} (rate of {{date}})",
     "noRate": "no rate",
-    "chartLabel": "Net worth over time",
-    "incompleteRuns": "Incomplete {{runs}}: accounts without an exchange rate yet are left out.",
-    "runUntil": "from {{from}} until {{until}}",
-    "runOn": "from {{from}} on"
+    "chartLabel": "Net worth over time"
+  },
+  "breakdown": {
+    "title": "How it's calculated",
+    "account": "Account",
+    "balance": "Balance",
+    "rate": "Rate",
+    "value": "In {{currency}}"
+  },
+  "overview": {
+    "addAccount": "Add an account"
   },
   "allocation": {
     "title": "Allocation"

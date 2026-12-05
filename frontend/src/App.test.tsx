@@ -92,9 +92,11 @@ test("asks for the base currency until it is set", async () => {
   expect(await screen.findByLabelText("Base currency")).toBeTruthy();
 });
 
-// Signed in with base currency EUR and one account, at `url`.
-function signedInAt(url: string) {
-  const summary = { date: "2026-01-31", currency: "EUR", net_worth: "0.00", assets: "0.00", liabilities: "0.00", incomplete: [], lines: [] };
+const line = { account_id: 1, name: "Savings", kind: "asset", currency: "EUR", balance_date: "2026-01-15", balance: "100.00", rate: null, rate_date: null, value: "100.00" };
+
+// Signed in with base currency EUR and one account with a balance, at `url`; `lines: []` for none.
+function signedInAt(url: string, lines: unknown[] = [line]) {
+  const summary = { date: "2026-01-31", currency: "EUR", net_worth: "100.00", assets: "100.00", liabilities: "0.00", incomplete: [], lines };
   const responses: Record<string, unknown> = {
     "/api/auth/status": { setup_needed: false, signed_in: true },
     "/api/base-currency": { code: "EUR" },
@@ -103,13 +105,15 @@ function signedInAt(url: string) {
     "/api/allocation": { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] },
     "/api/accounts": [{ id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR" }],
   };
-  vi.stubGlobal("fetch", vi.fn((path: string) => Promise.resolve(json(responses[path.split("?")[0]] ?? []))));
+  const fetchMock = vi.fn((path: string) => Promise.resolve(json(responses[path.split("?")[0]] ?? [])));
+  vi.stubGlobal("fetch", fetchMock);
   window.history.pushState({}, "", url);
   render(<App />);
+  return fetchMock;
 }
 
 test.each([
-  ["/", "Overview", "Net worth: €0.00", "Overview"],
+  ["/", "Net worth on Jan 31, 2026", "How it's calculated", "Overview"],
   ["/accounts", "Accounts", "Assets", "Accounts"],
   ["/accounts/1", "Savings", "Savings", "Accounts"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
@@ -168,3 +172,17 @@ test("following a link closes the menu", async () => {
   expect(menu.getAttribute("aria-expanded")).toBe("false");
 });
 
+
+test("the overview loads its three figures once", async () => {
+  const fetchMock = signedInAt("/");
+  await screen.findByRole("heading", { level: 2, name: "How it's calculated" });
+  const overviewCalls = fetchMock.mock.calls.map(([path]) => path.split("?")[0]).filter((path) => path.startsWith("/api/net-worth") || path === "/api/allocation");
+  expect(overviewCalls.sort()).toEqual(["/api/allocation", "/api/net-worth", "/api/net-worth/history"]);
+});
+
+test("with no balances, the overview links to adding an account", async () => {
+  signedInAt("/", []);
+  expect(await screen.findByRole("heading", { level: 1, name: "No balances yet." })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Add an account" }).getAttribute("href")).toBe("/accounts");
+  expect(screen.queryByRole("table")).toBeNull();
+});

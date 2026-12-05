@@ -70,16 +70,23 @@
     "invalid": "Escribe un número, p. ej. 1234,56."
   },
   "netWorth": {
-    "title": "Patrimonio neto: {{value}}",
-    "totals": "Activos {{assets}} · Pasivos {{liabilities}} · a {{date}}",
+    "heading": "Patrimonio neto a {{date}}",
+    "totals": "Activos {{assets}} menos pasivos {{liabilities}}",
     "incomplete": "Incompleto: no hay tipo de cambio para {{currencies}} en o antes del {{date}}. Esas cuentas quedan fuera.",
     "line": "{{balance}} a {{date}}",
     "rate": "× {{rate}} (tipo del {{date}})",
     "noRate": "sin tipo",
-    "chartLabel": "Patrimonio neto a lo largo del tiempo",
-    "incompleteRuns": "Incompleto {{runs}}: las cuentas aún sin tipo de cambio quedan fuera.",
-    "runUntil": "desde {{from}} hasta {{until}}",
-    "runOn": "desde {{from}} en adelante"
+    "chartLabel": "Patrimonio neto a lo largo del tiempo"
+  },
+  "breakdown": {
+    "title": "Cómo se calcula",
+    "account": "Cuenta",
+    "balance": "Saldo",
+    "rate": "Tipo",
+    "value": "En {{currency}}"
+  },
+  "overview": {
+    "addAccount": "Añadir una cuenta"
   },
   "allocation": {
     "title": "Distribución"

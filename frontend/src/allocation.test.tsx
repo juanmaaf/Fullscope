@@ -1,18 +1,11 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { Allocation } from "./allocation";
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
-function stub(body: unknown) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body))));
-}
-
-test("shows each side's groups with the API's values and shares", async () => {
-  stub({
+test("shows each side's groups with the API's values and shares", () => {
+  render(<Allocation allocation={{
     date: "2026-01-31",
     currency: "EUR",
     incomplete: [],
@@ -21,9 +14,8 @@ test("shows each side's groups with the API's values and shares", async () => {
       { type: "investment", value: "400.00", share: "40.0", accounts: ["Brokerage"] },
     ],
     liabilities: [{ type: "mortgage", value: "300.00", share: "100.0", accounts: ["Home loan"] }],
-  });
-  render(<Allocation />);
-  const assets = await screen.findByRole("list", { name: "Assets" });
+  }} />);
+  const assets = screen.getByRole("list", { name: "Assets" });
   expect(within(assets).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
     "CashCurrent, Savings€600.00 · 60.0%",
     "InvestmentBrokerage€400.00 · 40.0%",
@@ -31,27 +23,20 @@ test("shows each side's groups with the API's values and shares", async () => {
   expect(within(screen.getByRole("list", { name: "Liabilities" })).getByText("€300.00 · 100.0%")).toBeTruthy();
 });
 
-test("leaves out the share when there is none", async () => {
-  stub({
+test("leaves out the share when there is none", () => {
+  render(<Allocation allocation={{
     date: "2026-01-31",
     currency: "EUR",
     incomplete: [],
     assets: [{ type: "cash", value: "0.00", share: null, accounts: ["Savings"] }],
     liabilities: [],
-  });
-  render(<Allocation />);
-  expect(await screen.findByText("€0.00")).toBeTruthy();
+  }} />);
+  expect(screen.getByText("€0.00")).toBeTruthy();
   expect(screen.queryByRole("list", { name: "Liabilities" })).toBeNull();
 });
 
-test("says so when there is nothing to show", async () => {
-  stub({ date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] });
-  render(<Allocation />);
-  expect(await screen.findByText("No balances yet.")).toBeTruthy();
-});
-
-test("a share over 100 % still fits", async () => {
-  stub({
+test("a share over 100 % still fits", () => {
+  render(<Allocation allocation={{
     date: "2026-01-31",
     currency: "EUR",
     incomplete: [],
@@ -60,9 +45,8 @@ test("a share over 100 % still fits", async () => {
       { type: "investment", value: "-100.00", share: "-100.0", accounts: ["Brokerage"] },
     ],
     liabilities: [],
-  });
-  render(<Allocation />);
-  const bars = (await screen.findAllByRole("listitem")).map(
+  }} />);
+  const bars = (screen.getAllByRole("listitem")).map(
     (li) => (li.querySelector("span.bg-accent") as HTMLElement).style.width,
   );
   expect(bars).toEqual(["100%", "0%"]);

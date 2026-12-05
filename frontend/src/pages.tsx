@@ -1,11 +1,12 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
-import { useList } from "./api";
+import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { useBase } from "./layout";
-import { NetWorth } from "./networth";
+import { Breakdown, NetWorthHero, StepChart, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
 import { Transfer } from "./transfer";
 
@@ -16,19 +17,57 @@ function Title({ children }: { children: string }) {
   return <h1 className="sr-only">{children}</h1>;
 }
 
+async function getJson<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(path);
+  return response.json() as Promise<T>;
+}
+
+type OverviewData = { summary: Summary; points: Point[]; allocation: Allocation };
+
+// Net worth today, how it changed, how it is distributed, and the records behind it (#48).
+// Waits for the base currency: until then the layout asks for it.
 export function Overview() {
   const { t } = useTranslation();
   const base = useBase();
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!base) return;
+    const day = today();
+    Promise.all([
+      getJson<Summary>(`/api/net-worth?on=${day}`),
+      getJson<Point[]>(`/api/net-worth/history?until=${day}`),
+      getJson<Allocation>(`/api/allocation?on=${day}`),
+    ])
+      .then(([summary, points, allocation]) => setData({ summary, points, allocation }))
+      .catch(() => setError(unreachable()));
+  }, [base]);
+
+  if (error) return <p role="alert">{error}</p>;
+  if (!data) return <Title>{t("nav.overview")}</Title>;
+  if (data.summary.lines.length === 0) {
+    return (
+      <section className="flex flex-col items-start gap-3">
+        <h1 className="text-lg font-semibold">{t("common.noBalances")}</h1>
+        <Link to="/accounts" className="rounded-md bg-accent px-4 py-2 font-semibold text-bg">
+          {t("overview.addAccount")}
+        </Link>
+      </section>
+    );
+  }
   return (
-    <>
-      <Title>{t("nav.overview")}</Title>
-      {base && (
-        <>
-          <NetWorth />
-          <Allocation />
-        </>
-      )}
-    </>
+    <div className="flex flex-col gap-12">
+      <div className="grid gap-10 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-14">
+        <section className="flex min-w-0 flex-col gap-6">
+          <NetWorthHero summary={data.summary} />
+          <StepChart points={data.points} />
+        </section>
+        <Allocation allocation={data.allocation} />
+      </div>
+      <Breakdown summary={data.summary} />
+    </div>
   );
 }
 
