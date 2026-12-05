@@ -96,6 +96,7 @@
     "date": "Fecha del tipo",
     "rateLabel": "Tipo en {{base}}",
     "ratePlaceholder": "Tipo, p. ej. 0,92",
+    "positive": "El tipo debe ser mayor que 0.",
     "save": "Guardar tipo",
     "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
     "confirmDelete": "¿Eliminar el tipo de {{currency}} del {{date}}?"

@@ -96,6 +96,7 @@
     "date": "Rate date",
     "rateLabel": "Rate in {{base}}",
     "ratePlaceholder": "Rate, e.g. 0.92",
+    "positive": "A rate must be more than 0.",
     "save": "Save rate",
     "line": "{{date}} · 1 {{currency}} = {{rate}} {{base}}",
     "confirmDelete": "Delete the {{currency}} rate of {{date}}?"

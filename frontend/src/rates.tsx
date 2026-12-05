@@ -49,8 +49,10 @@ export function Rates({ base }: { base: string }) {
     const data = new FormData(form);
     const path = `/api/rates/${data.get("currency")}/${data.get("date")}`;
     const rate = parseAmount(String(data.get("rate")));
-    setTypo("error" in rate ? t(rate.error) : "");
-    if ("error" in rate) return;
+    // parseAmount allows "-" (an overdrawn balance); a rate never is negative.
+    const typo = "error" in rate ? t(rate.error) : rate.value.startsWith("-") ? t("rates.positive") : "";
+    setTypo(typo);
+    if (typo || "error" in rate) return;
     if (await change(send("PUT", path, { rate: rate.value }))) form.reset();
   }
 
