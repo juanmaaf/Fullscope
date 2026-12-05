@@ -45,7 +45,7 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
       </a>
       <header className="border-b border-border bg-surface">
         <nav aria-label={t("nav.label")} onKeyDown={closeOnEscape} className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/" onClick={() => setMenuOpen(false)}>
+          <Link to="/" onClick={() => setMenuOpen(false)} className="flex">
             <Wordmark />
           </Link>
           <button
