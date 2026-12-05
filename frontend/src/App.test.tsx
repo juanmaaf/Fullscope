@@ -180,9 +180,23 @@ test("the overview loads its three figures once", async () => {
   expect(overviewCalls.sort()).toEqual(["/api/allocation", "/api/net-worth", "/api/net-worth/history"]);
 });
 
-test("with no balances, the overview links to adding an account", async () => {
+test("with no balances, the overview links to the accounts page", async () => {
   signedInAt("/", []);
   expect(await screen.findByRole("heading", { level: 1, name: "No balances yet." })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Add an account" }).getAttribute("href")).toBe("/accounts");
+  expect(screen.getByRole("link", { name: "Go to accounts" }).getAttribute("href")).toBe("/accounts");
   expect(screen.queryByRole("table")).toBeNull();
+});
+
+test("when the figures can't load, the overview says so under its title", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/auth/status") return Promise.resolve(json({ setup_needed: false, signed_in: true }));
+      if (path === "/api/base-currency") return Promise.resolve(json({ code: "EUR" }));
+      return Promise.reject(new TypeError("offline"));
+    }),
+  );
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Overview");
 });

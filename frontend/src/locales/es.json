@@ -86,7 +86,7 @@
     "value": "En {{currency}}"
   },
   "overview": {
-    "addAccount": "Añadir una cuenta"
+    "toAccounts": "Ir a las cuentas"
   },
   "allocation": {
     "title": "Distribución"

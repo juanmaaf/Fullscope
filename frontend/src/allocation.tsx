@@ -26,15 +26,15 @@ function Side({ title, groups, currency }: { title: string; groups: Group[]; cur
       <ul aria-label={title}>
         {groups.map((group) => (
           <li key={group.type} className="flex items-center gap-2">
-            <span className="w-32" title={group.accounts.join(", ")}>
+            <span className="w-28 shrink-0" title={group.accounts.join(", ")}>
               {typeLabel(group.type)}
               <span className="block text-xs">{group.accounts.join(", ")}</span>
             </span>
-            <span className="h-3 grow bg-track">
+            <span className="h-3 min-w-12 grow bg-track">
               {/* The share only sizes the bar; the text shows the API's figures. */}
               <span className="block h-3 bg-accent" style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
             </span>
-            <span className="w-40 text-right tabular-nums">
+            <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
               {formatAmount(group.value, currency)}
               {group.share !== null && ` · ${formatPercent(group.share)}`}
             </span>

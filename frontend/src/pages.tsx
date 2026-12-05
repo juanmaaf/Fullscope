@@ -45,21 +45,30 @@ export function Overview() {
       .catch(() => setError(unreachable()));
   }, [base]);
 
-  if (error) return <p role="alert">{error}</p>;
+  if (error) {
+    return (
+      <>
+        <Title>{t("nav.overview")}</Title>
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      </>
+    );
+  }
   if (!data) return <Title>{t("nav.overview")}</Title>;
   if (data.summary.lines.length === 0) {
     return (
       <section className="flex flex-col items-start gap-3">
         <h1 className="text-lg font-semibold">{t("common.noBalances")}</h1>
         <Link to="/accounts" className="rounded-md bg-accent px-4 py-2 font-semibold text-bg">
-          {t("overview.addAccount")}
+          {t("overview.toAccounts")}
         </Link>
       </section>
     );
   }
   return (
     <div className="flex flex-col gap-12">
-      <div className="grid gap-10 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-14">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-14">
         <section className="flex min-w-0 flex-col gap-6">
           <NetWorthHero summary={data.summary} />
           <StepChart points={data.points} />

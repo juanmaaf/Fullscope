@@ -86,7 +86,7 @@
     "value": "In {{currency}}"
   },
   "overview": {
-    "addAccount": "Add an account"
+    "toAccounts": "Go to accounts"
   },
   "allocation": {
     "title": "Allocation"
