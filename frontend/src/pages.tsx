@@ -136,10 +136,21 @@ export function RatesPage() {
 
 export function SettingsPage() {
   const { t } = useTranslation();
+  const base = useBase();
   return (
     <>
       <Title>{t("nav.settings")}</Title>
-      <Transfer />
+      <div className="flex flex-col gap-12">
+        {/* Before it's chosen, the shell's prompt asks for it instead (ADR-0010). */}
+        {base && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-lg font-semibold">{t("settings.baseTitle")}</h2>
+            <p className="text-2xl font-semibold">{base}</p>
+            <p className="text-muted">{t("settings.baseFixed")}</p>
+          </section>
+        )}
+        <Transfer />
+      </div>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { Account } from "./accounts";
 import { attempt, send, today, useList } from "./api";
 import { formatDate, formatNumber, parseAmount } from "./format";
@@ -21,9 +22,16 @@ export function BaseCurrencyPrompt({ onSet }: { onSet: () => void }) {
   }
 
   return (
-    <form onSubmit={save} className="mt-6 flex flex-col gap-2 rounded border border-border bg-surface p-4">
+    <form onSubmit={save} className="mb-12 flex flex-col gap-2 rounded border border-border bg-surface p-4">
       <h2 className="text-xl font-semibold">{t("rates.baseTitle")}</h2>
       <p>{t("rates.baseHint")}</p>
+      {/* Import needs an install with no base currency yet (transfer/service.py). */}
+      <p className="text-sm text-muted">
+        {t("rates.restore")}{" "}
+        <Link to="/settings" className="text-accent hover:underline">
+          {t("rates.restoreLink")}
+        </Link>
+      </p>
       <div className="flex gap-2">
         <input name="code" aria-label={t("rates.baseLabel")} placeholder={t("rates.basePlaceholder")} maxLength={3} required className="w-24 rounded border border-border bg-surface px-2 py-1" />
         <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
