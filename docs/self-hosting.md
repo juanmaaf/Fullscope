@@ -4,9 +4,12 @@ Fullscope runs on your machine and never calls out ([ADR-0008](adr/0008-local-on
 
 ## Install
 
+Install the latest release, a `v*` git tag ([releases](https://github.com/juanmaaf/Fullscope/releases), [ADR-0014](adr/0014-releases-as-semver-git-tags.md)):
+
 ```sh
 git clone https://github.com/juanmaaf/Fullscope.git
 cd Fullscope
+git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 docker compose up --build -d
 ```
 
@@ -30,14 +33,30 @@ docker compose exec fullscope python -m fullscope.auth.reset
 
 ## Update
 
-Back up first, then:
+1. Read the new version's section in [CHANGELOG.md](../CHANGELOG.md) for steps you must take.
+2. [Back up](#back-up-and-restore).
+3. Check out the latest release and rebuild:
 
-```sh
-git pull
-docker compose up --build -d
-```
+   ```sh
+   git fetch --tags
+   git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+   docker compose up --build -d
+   ```
 
-Database migrations run when the container starts.
+Database migrations run when the container starts. `git describe --tags` shows the version you run.
+
+## Move from `main` to releases
+
+Installs from before `v0.1.0` track the `main` branch. Move to a release only once one is at or after your commit: an older one may lack a database migration you already have, and the container then stops at startup.
+
+1. Fetch the tags and check that the latest release contains your commit:
+
+   ```sh
+   git fetch --tags
+   git merge-base --is-ancestor HEAD "$(git tag --list 'v*' --sort=-version:refname | head -n 1)" && echo "ready"
+   ```
+
+2. If it prints `ready`, follow [Update](#update). If not, keep updating with `git pull && docker compose up --build -d` until the next release.
 
 ## Back up and restore
 

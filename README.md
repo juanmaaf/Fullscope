@@ -16,6 +16,7 @@ Status: early development, nothing usable yet.
 ```sh
 git clone https://github.com/juanmaaf/Fullscope.git
 cd Fullscope
+git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 docker compose up --build -d
 ```
 
