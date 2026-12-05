@@ -74,7 +74,7 @@ def _http_error(e: Exception) -> HTTPException:
 def list_accounts(db: Db, on: date | None = None) -> list[ListedAccount]:
     # The browser passes its own date; the default is UTC, as for net worth.
     latest = service.latest_balances(db, on or datetime.now(UTC).date())
-    listed = []
+    listed: list[ListedAccount] = []
     for account in service.list_accounts(db):
         found = latest.get(account.id)
         balance = None
