@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
-import { Breakdown, NetWorthHero, StepChart, owed, type Summary } from "./networth";
+import { afterEach, expect, test, vi } from "vitest";
+import { Breakdown, ChartTooltip, NetWorthChart, NetWorthHero, amountTick, chartDomain, chartSummary, dateTick, owed, type Point, type Summary } from "./networth";
 
 afterEach(cleanup);
 
@@ -60,25 +60,69 @@ test("a liability line shows a negative amount; a line without a rate says so", 
   expect(screen.getByText("no rate")).toBeTruthy();
 });
 
-test("draws one step per point", () => {
-  render(
-    <StepChart
-      points={[
-        { date: "2026-01-31", net_worth: "1000.00", incomplete: false },
-        { date: "2026-02-28", net_worth: "1200.00", incomplete: false },
-      ]}
-    />,
-  );
-  const path = screen.getByRole("img").querySelector("path")!;
-  // Starts at 1000 (below the top), steps right to the last date, then up to 1200 (the top).
-  const [start, ...steps] = path.getAttribute("d")!.split(" H ");
-  expect(Number(start.split(" ")[2])).toBeCloseTo(160 - (1000 / 1200) * 160);
-  expect(steps).toEqual(["600 V 0", "600"]);
+const DAY = 24 * 60 * 60 * 1000;
+const points: Point[] = [
+  { date: "2026-01-31", net_worth: "1000.00", incomplete: false },
+  { date: "2026-02-28", net_worth: "-250.50", incomplete: true },
+  { date: "2026-12-31", net_worth: "1200.00", incomplete: false },
+];
+
+test("the X axis ends after the last date, by 5% of the span", () => {
+  const [from, to] = chartDomain(points);
+  expect(from).toBe(Date.UTC(2026, 0, 31));
+  expect(to).toBe(Date.UTC(2026, 11, 31) + (Date.UTC(2026, 11, 31) - Date.UTC(2026, 0, 31)) * 0.05);
 });
 
-test("a single point draws a flat line across", () => {
-  render(<StepChart points={[{ date: "2026-01-31", net_worth: "1000.00", incomplete: false }]} />);
-  expect(screen.getByRole("img").querySelector("path")!.getAttribute("d")).toBe("M 0 0 H 600");
+test("a single point gets 3 days on each side, so it sits off the axes", () => {
+  const [from, to] = chartDomain([points[0]]);
+  expect([from, to]).toEqual([Date.UTC(2026, 0, 28), Date.UTC(2026, 1, 3)]);
+});
+
+test("date ticks show month and year, or day and month for short spans, per language", () => {
+  const day = Date.UTC(2026, 2, 15);
+  expect(dateTick(day, 365 * DAY, "en")).toBe("Mar 2026");
+  expect(dateTick(day, 30 * DAY, "en")).toBe("Mar 15");
+  expect(dateTick(day, 30 * DAY, "es")).toBe("15 mar");
+});
+
+test("amount ticks are compact, in the base currency, per language", () => {
+  expect(amountTick(125000, "EUR", "en")).toBe("€125K");
+  expect(amountTick(1050000, "EUR", "en")).toBe("€1.05M");
+  expect(amountTick(125000, "EUR", "es")).toBe("125\u00a0mil\u00a0€");
+});
+
+test("the text alternative gives first, last, highest and lowest from the API's figures", () => {
+  expect(chartSummary(points, "EUR")).toBe(
+    "From Jan 31, 2026 to Dec 31, 2026, net worth went from €1,000.00 to €1,200.00. " +
+      "Highest €1,200.00 on Dec 31, 2026, lowest -€250.50 on Feb 28, 2026.",
+  );
+});
+
+test("the text alternative of a single point", () => {
+  expect(chartSummary([points[0]], "EUR")).toBe("Net worth on Jan 31, 2026: €1,000.00.");
+});
+
+test("the tooltip shows the point's date and figure, and says when it's incomplete", () => {
+  const row = (point: Point) => [{ payload: { time: 0, value: 0, point } }];
+  const { rerender } = render(<ChartTooltip active payload={row(points[0])} currency="EUR" />);
+  expect(screen.getByText("Jan 31, 2026")).toBeTruthy();
+  expect(screen.getByText("€1,000.00")).toBeTruthy();
+  expect(screen.queryByText(/Incomplete/)).toBeNull();
+  rerender(<ChartTooltip active payload={row(points[1])} currency="EUR" />);
+  expect(screen.getByText("-€250.50")).toBeTruthy();
+  expect(screen.getByText("Incomplete: an exchange rate is missing")).toBeTruthy();
+});
+
+test("the chart draws a step line with the text alternative beside it", async () => {
+  // jsdom has no ResizeObserver: the chart keeps its initial 600 by 240 size.
+  const { container } = render(<NetWorthChart points={points} currency="EUR" />);
+  await vi.waitFor(() => expect(container.querySelector(".recharts-line-curve")).toBeTruthy());
+  expect(container.querySelector("figcaption")!.textContent).toBe(chartSummary(points, "EUR"));
+});
+
+test("no points, no chart", () => {
+  const { container } = render(<NetWorthChart points={[]} currency="EUR" />);
+  expect(container.innerHTML).toBe("");
 });
 
 test("a liability shows the opposite sign, once", () => {

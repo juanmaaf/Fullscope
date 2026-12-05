@@ -88,7 +88,10 @@
     "line": "{{balance}} on {{date}}",
     "rate": "× {{rate}} (rate of {{date}})",
     "noRate": "no rate",
-    "chartLabel": "Net worth over time"
+    "chartLabel": "Net worth over time",
+    "chartSummary": "From {{from}} to {{to}}, net worth went from {{start}} to {{end}}. Highest {{high}} on {{highDate}}, lowest {{low}} on {{lowDate}}.",
+    "chartOne": "Net worth on {{date}}: {{value}}.",
+    "incompletePoint": "Incomplete: an exchange rate is missing"
   },
   "breakdown": {
     "title": "How it's calculated",

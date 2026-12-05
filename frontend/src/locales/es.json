@@ -88,7 +88,10 @@
     "line": "{{balance}} a {{date}}",
     "rate": "× {{rate}} (tipo del {{date}})",
     "noRate": "sin tipo",
-    "chartLabel": "Patrimonio neto a lo largo del tiempo"
+    "chartLabel": "Patrimonio neto a lo largo del tiempo",
+    "chartSummary": "Del {{from}} al {{to}}, el patrimonio neto pasó de {{start}} a {{end}}. Máximo de {{high}} el {{highDate}}, mínimo de {{low}} el {{lowDate}}.",
+    "chartOne": "Patrimonio neto a {{date}}: {{value}}.",
+    "incompletePoint": "Incompleto: falta un tipo de cambio"
   },
   "breakdown": {
     "title": "Cómo se calcula",
