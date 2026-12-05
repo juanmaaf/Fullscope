@@ -1,5 +1,6 @@
 """Accounts API. Every route needs a session."""
 
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +11,9 @@ from fullscope.accounts import service
 from fullscope.accounts.core import AccountType, Kind, kind_of
 from fullscope.accounts.models import Account
 from fullscope.auth.routes import require_session
+from fullscope.balances.core import format_amount
 from fullscope.db import get_db
+from fullscope.money.currencies import MINOR_UNITS
 
 router = APIRouter(
     prefix="/api/accounts", tags=["accounts"], dependencies=[Depends(require_session)]
@@ -39,6 +42,15 @@ class AccountOut(BaseModel):
     currency: str
 
 
+class LatestBalance(BaseModel):
+    date: date
+    amount: str  # in the account's currency
+
+
+class ListedAccount(AccountOut):
+    latest_balance: LatestBalance | None  # latest on or before `on`; None without one
+
+
 def _out(account: Account) -> AccountOut:
     account_type = AccountType(account.type)
     return AccountOut(
@@ -59,8 +71,19 @@ def _http_error(e: Exception) -> HTTPException:
 
 
 @router.get("")
-def list_accounts(db: Db) -> list[AccountOut]:
-    return [_out(a) for a in service.list_accounts(db)]
+def list_accounts(db: Db, on: date | None = None) -> list[ListedAccount]:
+    # The browser passes its own date; the default is UTC, as for net worth.
+    latest = service.latest_balances(db, on or datetime.now(UTC).date())
+    listed: list[ListedAccount] = []
+    for account in service.list_accounts(db):
+        found = latest.get(account.id)
+        balance = None
+        if found is not None:
+            on_date, minor = found
+            amount = format_amount(minor, MINOR_UNITS[account.currency])
+            balance = LatestBalance(date=on_date, amount=amount)
+        listed.append(ListedAccount(**_out(account).model_dump(), latest_balance=balance))
+    return listed
 
 
 @router.post("", status_code=201)

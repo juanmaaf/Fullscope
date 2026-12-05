@@ -1,6 +1,7 @@
 """Create, list, change and delete accounts."""
 
-from datetime import UTC, datetime
+from collections import defaultdict
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from fullscope.accounts.core import AccountType, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.money.currencies import MINOR_UNITS
+from fullscope.networth.core import latest_on_or_before
 
 NAME_MAX = 100
 
@@ -27,6 +29,15 @@ class NotFound(Exception):
 
 def list_accounts(db: Session) -> list[Account]:
     return list(db.scalars(select(Account).order_by(Account.name_key)))
+
+
+def latest_balances(db: Session, on: date) -> dict[int, tuple[date, int]]:
+    """Account id -> (date, minor units) of its latest balance on or before `on`, as net worth."""
+    by_account: dict[int, list[tuple[date, int]]] = defaultdict(list)
+    for balance in db.scalars(select(Balance)):
+        by_account[balance.account_id].append((balance.date, balance.amount_minor))
+    found = {id_: latest_on_or_before(items, on) for id_, items in by_account.items()}
+    return {id_: item for id_, item in found.items() if item is not None}
 
 
 def set_name(db: Session, account: Account, name: str) -> None:

@@ -53,7 +53,14 @@
     "currency": "Currency",
     "currencyPlaceholder": "Currency, e.g. EUR",
     "add": "Add account",
-    "confirmDelete": "Delete \"{{name}}\" and all its balances?"
+    "confirmDelete": "Delete \"{{name}}\" and all its balances?",
+    "typeIn": "{{type}} in {{currency}}",
+    "balanceOn": "on {{date}}",
+    "owedOn": "owed on {{date}}",
+    "noBalance": "No balance yet",
+    "noAssets": "No assets yet.",
+    "noLiabilities": "No liabilities yet.",
+    "addTitle": "Add an account"
   },
   "balances": {
     "balance": "Balance",

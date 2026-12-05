@@ -53,7 +53,14 @@
     "currency": "Moneda",
     "currencyPlaceholder": "Moneda, p. ej. EUR",
     "add": "Añadir cuenta",
-    "confirmDelete": "¿Eliminar «{{name}}» y todos sus saldos?"
+    "confirmDelete": "¿Eliminar «{{name}}» y todos sus saldos?",
+    "typeIn": "{{type}} en {{currency}}",
+    "balanceOn": "a {{date}}",
+    "owedOn": "adeudado a {{date}}",
+    "noBalance": "Aún sin saldo",
+    "noAssets": "Aún no hay activos.",
+    "noLiabilities": "Aún no hay pasivos.",
+    "addTitle": "Añadir una cuenta"
   },
   "balances": {
     "balance": "Saldo",
