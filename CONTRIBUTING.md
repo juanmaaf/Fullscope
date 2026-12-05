@@ -17,4 +17,5 @@ Run the backend and frontend in two terminals: [backend/README.md](backend/READM
 - Each architectural decision is an ADR in [docs/adr](docs/adr/).
 - Money is integer minor units or `Decimal`, never `float` ([ADR-0004](docs/adr/0004-sqlite-money-as-integer-minor-units.md)).
 - No outbound network calls without an ADR and an off-by-default setting ([ADR-0008](docs/adr/0008-local-only-no-outbound-calls.md)).
+- UI changes follow [docs/design.md](docs/design.md) and pass its checklist.
 - CI must pass ([ADR-0007](docs/adr/0007-checks-prek-ci-dependabot-tests.md)).
