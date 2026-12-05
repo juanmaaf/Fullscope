@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { typeLabel } from "./accounts";
 import { today, unreachable } from "./api";
+import { formatAmount, formatPercent } from "./format";
 
 // Allocation API (backend/fullscope/networth/routes.py): the same values as net worth, by type.
 type Group = { type: string; value: string; share: string | null; accounts: string[] };
@@ -50,8 +51,8 @@ function Side({ title, groups, currency }: { title: string; groups: Group[]; cur
               <span className="block h-3 bg-accent" style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
             </span>
             <span className="w-40 text-right tabular-nums">
-              {group.value} {currency}
-              {group.share !== null && ` · ${group.share} %`}
+              {formatAmount(group.value, currency)}
+              {group.share !== null && ` · ${formatPercent(group.share)}`}
             </span>
           </li>
         ))}

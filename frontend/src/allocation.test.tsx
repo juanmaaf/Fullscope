@@ -25,10 +25,10 @@ test("shows each side's groups with the API's values and shares", async () => {
   render(<Allocation />);
   const assets = await screen.findByRole("list", { name: "Assets" });
   expect(within(assets).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "CashCurrent, Savings600.00 EUR · 60.0 %",
-    "InvestmentBrokerage400.00 EUR · 40.0 %",
+    "CashCurrent, Savings€600.00 · 60.0%",
+    "InvestmentBrokerage€400.00 · 40.0%",
   ]);
-  expect(within(screen.getByRole("list", { name: "Liabilities" })).getByText("300.00 EUR · 100.0 %")).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Liabilities" })).getByText("€300.00 · 100.0%")).toBeTruthy();
 });
 
 test("leaves out the share when there is none", async () => {
@@ -40,7 +40,7 @@ test("leaves out the share when there is none", async () => {
     liabilities: [],
   });
   render(<Allocation />);
-  expect(await screen.findByText("0.00 EUR")).toBeTruthy();
+  expect(await screen.findByText("€0.00")).toBeTruthy();
   expect(screen.queryByRole("list", { name: "Liabilities" })).toBeNull();
 });
 

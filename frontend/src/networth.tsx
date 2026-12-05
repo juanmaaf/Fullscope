@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { today, unreachable } from "./api";
+import { formatAmount, formatDate } from "./format";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
 type Line = {
@@ -29,7 +30,7 @@ export type Point = { date: string; net_worth: string; incomplete: boolean };
 // A liability's value is an amount owed: shown with the opposite sign, as text.
 export function owed(value: string): string {
   if (/^0(\.0+)?$/.test(value)) return value;
-  return value.startsWith("-") ? value.slice(1) : `−${value}`;
+  return value.startsWith("-") ? value.slice(1) : `-${value}`;
 }
 
 async function getJson<T>(path: string): Promise<T> {
@@ -63,14 +64,18 @@ export function NetWorth() {
   return (
     <section className="mt-6 flex flex-col gap-2">
       <h2 className="text-xl font-semibold tabular-nums">
-        {t("netWorth.title", { value: summary.net_worth, currency })}
+        {t("netWorth.title", { value: formatAmount(summary.net_worth, currency) })}
       </h2>
       <p>
-        {t("netWorth.totals", { assets: summary.assets, liabilities: summary.liabilities, date: summary.date })}
+        {t("netWorth.totals", {
+          assets: formatAmount(summary.assets, currency),
+          liabilities: formatAmount(summary.liabilities, currency),
+          date: formatDate(summary.date),
+        })}
       </p>
       {summary.incomplete.length > 0 && (
         <p role="alert" className="text-warning">
-          {t("netWorth.incomplete", { currencies: summary.incomplete.join(", "), date: summary.date })}
+          {t("netWorth.incomplete", { currencies: summary.incomplete.join(", "), date: formatDate(summary.date) })}
         </p>
       )}
       <StepChart points={points} />
@@ -80,13 +85,16 @@ export function NetWorth() {
             <tr key={line.account_id}>
               <td>{line.name}</td>
               <td>
-                {t("netWorth.line", { balance: line.balance, currency: line.currency, date: line.balance_date })}
+                {t("netWorth.line", {
+                  balance: formatAmount(line.balance, line.currency),
+                  date: formatDate(line.balance_date),
+                })}
               </td>
-              <td>{line.rate && t("netWorth.rate", { rate: line.rate, date: line.rate_date })}</td>
+              <td>{line.rate && line.rate_date && t("netWorth.rate", { rate: line.rate, date: formatDate(line.rate_date) })}</td>
               <td className="text-right">
                 {line.value === null
                   ? t("netWorth.noRate")
-                  : `${line.kind === "liability" ? owed(line.value) : line.value} ${currency}`}
+                  : formatAmount(line.kind === "liability" ? owed(line.value) : line.value, currency)}
               </td>
             </tr>
           ))}
@@ -132,7 +140,9 @@ export function StepChart({ points }: { points: Point[] }) {
   const steps = points.map((_, i) => (i === 0 ? `M 0 ${y(values[0])}` : `H ${x(times[i])} V ${y(values[i])}`));
   const path = [...steps, `H ${WIDTH}`].join(" ");
   const incomplete = incompleteRuns(points).map((run) =>
-    run.until ? t("netWorth.runUntil", { from: run.from, until: run.until }) : t("netWorth.runOn", { from: run.from }),
+    run.until
+      ? t("netWorth.runUntil", { from: formatDate(run.from), until: formatDate(run.until) })
+      : t("netWorth.runOn", { from: formatDate(run.from) }),
   );
   return (
     <figure>
@@ -142,8 +152,8 @@ export function StepChart({ points }: { points: Point[] }) {
       </svg>
       <figcaption className="text-sm">
         <div className="flex justify-between">
-          <span>{points[0].date}</span>
-          <span>{points[points.length - 1].date}</span>
+          <span>{formatDate(points[0].date)}</span>
+          <span>{formatDate(points[points.length - 1].date)}</span>
         </div>
         {incomplete.length > 0 && (
           <p className="text-warning">
