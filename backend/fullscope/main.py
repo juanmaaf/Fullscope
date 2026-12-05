@@ -55,6 +55,11 @@ if settings.STATIC_DIR:
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:
         # Client-side routes load index.html; unknown API paths stay 404.
+        # Files Vite copies from public/ (favicons) are served as they are.
         if path.startswith("api/"):
             raise HTTPException(status_code=404)
+        # is_file() first: resolve() raises on a NUL byte, is_file() returns False.
+        file = static / path
+        if file.is_file() and file.resolve().is_relative_to(static.resolve()):
+            return FileResponse(file)
         return FileResponse(static / "index.html")

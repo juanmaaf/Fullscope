@@ -4,6 +4,7 @@ import { Accounts } from "./accounts";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { Allocation } from "./allocation";
+import { Wordmark } from "./logo";
 import { NetWorth } from "./networth";
 import { BaseCurrencyPrompt, Rates } from "./rates";
 import { Transfer } from "./transfer";
@@ -29,7 +30,9 @@ export default function App() {
 
   return (
     <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-2xl font-semibold">Fullscope</h1>
+      <h1>
+        <Wordmark />
+      </h1>
       {status === "loading" && <p className="mt-2">{t("app.loading")}</p>}
       {status === "down" && <p className="mt-2">{unreachable()}</p>}
       {typeof status === "object" && status.setup_needed && (
