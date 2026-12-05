@@ -60,7 +60,9 @@
     "noBalance": "No balance yet",
     "noAssets": "No assets yet.",
     "noLiabilities": "No liabilities yet.",
-    "addTitle": "Add an account"
+    "addTitle": "Add an account",
+    "notFound": "Account not found",
+    "toAccounts": "Go to Accounts"
   },
   "balances": {
     "balance": "Balance",
@@ -69,7 +71,10 @@
     "amountLabel": "{{label}} ({{currency}})",
     "amountPlaceholder": "{{label}}, e.g. 1234.56",
     "save": "Save balance",
-    "confirmDelete": "Delete the balance of {{date}}?"
+    "confirmDelete": "Delete the balance of {{date}}?",
+    "title": "Balances",
+    "owedTitle": "Amounts owed",
+    "notCounted": "Not counted yet"
   },
   "amount": {
     "wrongSeparator": "Use a point for decimals, e.g. 1234.56.",

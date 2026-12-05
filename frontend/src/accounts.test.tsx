@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { Accounts } from "./accounts";
+import { AccountHeader, Accounts } from "./accounts";
 
 afterEach(() => {
   cleanup();
@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const savings = { id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR", latest_balance: { date: "2026-03-31", amount: "1234.56" } };
+const savings = { id: 1, name: "Savings", type: "cash", kind: "asset" as const, currency: "EUR", latest_balance: { date: "2026-03-31", amount: "1234.56" } };
 const mortgage = { id: 2, name: "Home loan", type: "mortgage", kind: "liability", currency: "EUR", latest_balance: { date: "2026-02-28", amount: "150000.00" } };
 
 function json(body: unknown, status = 200): Response {
@@ -105,30 +105,74 @@ test("shows why a change failed", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("An account named 'Savings' already exists.");
 });
 
-test("deletes only after confirmation", async () => {
-  const fetchMock = stubApi([savings]);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+test("list rows have no Edit or Delete: those are on the account page", async () => {
+  stubApi([savings]);
   render(<Accounts />, { wrapper: MemoryRouter });
-  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-  expect(confirm).toHaveBeenCalledWith('Delete "Savings" and all its balances?');
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await screen.findByText("Savings");
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+});
 
-  confirm.mockReturnValue(true);
+// The account page header (#52), on /accounts/1, with the accounts page behind it.
+function renderHeader(changeResponse: Response, error = "") {
+  const fetchMock = stubApi([], changeResponse);
+  const onChange = async (request: Promise<Response>) => (await request).ok;
+  render(
+    <MemoryRouter initialEntries={["/accounts/1"]}>
+      <Routes>
+        <Route path="/accounts" element={<p>Accounts page</p>} />
+        <Route path="/accounts/:id" element={<AccountHeader account={savings} error={error} onChange={onChange} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return fetchMock;
+}
+
+test("the header names the account, its type and currency", () => {
+  renderHeader(json(savings));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Savings");
+  expect(screen.getByText("Cash in EUR")).toBeTruthy();
+});
+
+test("a cancelled delete deletes nothing", () => {
+  const fetchMock = renderHeader(new Response(null, { status: 204 }));
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/accounts/1", { method: "DELETE" }));
+  expect(confirm).toHaveBeenCalledWith('Delete "Savings" and all its balances?');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("a confirmed delete returns to the accounts page", async () => {
+  const fetchMock = renderHeader(new Response(null, { status: 204 }));
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(await screen.findByText("Accounts page")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith("/api/accounts/1", { method: "DELETE" });
+});
+
+test("a failed delete stays on the account page", async () => {
+  renderHeader(json({ detail: "No such account." }, 404));
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.queryByText("Accounts page")).toBeNull();
 });
 
 test("edits the name and type in place", async () => {
-  const fetchMock = stubApi([savings], json(savings));
-  render(<Accounts />, { wrapper: MemoryRouter });
-  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const fetchMock = renderHeader(json(savings));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Rainy day" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
-  const [path, init] = fetchMock.mock.calls[1];
+  const [path, init] = fetchMock.mock.calls[0];
   expect(path).toBe("/api/accounts/1");
   expect(init?.method).toBe("PATCH");
   expect(JSON.parse(init!.body as string)).toEqual({ name: "Rainy day", type: "cash" });
+});
+
+test("the header shows why a change failed", () => {
+  renderHeader(json(savings), "An account named 'Savings' already exists.");
+  expect(screen.getByRole("alert").textContent).toBe("An account named 'Savings' already exists.");
 });
 
 test("each account links to its page", async () => {

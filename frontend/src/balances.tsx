@@ -30,39 +30,54 @@ export function Balances({ account }: { account: BalanceAccount }) {
     if (window.confirm(t("balances.confirmDelete", { date: formatDate(balance.date) }))) change(send("DELETE", `${path}/${balance.date}`));
   }
 
-  const label = t(account.kind === "liability" ? "balances.amountOwed" : "balances.balance");
+  const liability = account.kind === "liability";
+  const label = t(liability ? "balances.amountOwed" : "balances.balance");
+  const day = today();
   return (
-    <section className="mt-6 flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{account.name}</h2>
-      <form onSubmit={save} className="flex gap-2">
-        <input name="date" type="date" aria-label={t("balances.date")} defaultValue={today()} required className="rounded border border-border bg-surface px-2 py-1" />
-        <input
-          name="amount"
-          aria-label={t("balances.amountLabel", { label, currency: account.currency })}
-          placeholder={t("balances.amountPlaceholder", { label })}
-          inputMode="decimal"
-          required
-          className="rounded border border-border bg-surface px-2 py-1"
-        />
-        <button type="submit" className="rounded bg-accent px-3 py-1 text-bg">
-          {t("balances.save")}
-        </button>
+    <div className="flex flex-col gap-10">
+      <form onSubmit={save} className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-2">
+          <input name="date" type="date" aria-label={t("balances.date")} defaultValue={day} required className="rounded border border-border bg-surface px-2 py-1" />
+          <input
+            name="amount"
+            aria-label={t("balances.amountLabel", { label, currency: account.currency })}
+            placeholder={t("balances.amountPlaceholder", { label })}
+            inputMode="decimal"
+            required
+            className="rounded border border-border bg-surface px-2 py-1"
+          />
+          <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+            {t("balances.save")}
+          </button>
+        </div>
+        {(typo || error) && (
+          <p role="alert" className="text-danger">
+            {typo || error}
+          </p>
+        )}
       </form>
-      {(typo || error) && (
-        <p role="alert" className="text-danger">
-          {typo || error}
-        </p>
-      )}
-      <ul>
-        {balances.map((balance) => (
-          <li key={balance.date} className="flex gap-2">
-            <span className="grow tabular-nums">
-              {formatDate(balance.date)} · {formatAmount(balance.amount, account.currency)}
-            </span>
-            <button onClick={() => remove(balance)}>{t("common.delete")}</button>
-          </li>
-        ))}
-      </ul>
-    </section>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">{t(liability ? "balances.owedTitle" : "balances.title")}</h2>
+        {balances.length === 0 ? (
+          <p className="text-muted">{t("common.noBalances")}</p>
+        ) : (
+          <ul>
+            {balances.map((balance) => (
+              <li key={balance.date} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-2 last:border-0">
+                <span className="grow">
+                  {formatDate(balance.date)}
+                  {/* Net worth counts a balance from its date on (ISO dates compare as text). */}
+                  {balance.date > day && <span className="ml-3 text-sm text-muted">{t("balances.notCounted")}</span>}
+                </span>
+                <span className={liability ? "text-liability" : ""}>{formatAmount(balance.amount, account.currency)}</span>
+                <button onClick={() => remove(balance)} className="text-sm text-muted hover:text-text">
+                  {t("common.delete")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }

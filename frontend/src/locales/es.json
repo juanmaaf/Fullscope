@@ -60,7 +60,9 @@
     "noBalance": "Aún sin saldo",
     "noAssets": "Aún no hay activos.",
     "noLiabilities": "Aún no hay pasivos.",
-    "addTitle": "Añadir una cuenta"
+    "addTitle": "Añadir una cuenta",
+    "notFound": "No se encuentra la cuenta",
+    "toAccounts": "Ir a Cuentas"
   },
   "balances": {
     "balance": "Saldo",
@@ -69,7 +71,10 @@
     "amountLabel": "{{label}} ({{currency}})",
     "amountPlaceholder": "{{label}}, p. ej. 1234,56",
     "save": "Guardar saldo",
-    "confirmDelete": "¿Eliminar el saldo del {{date}}?"
+    "confirmDelete": "¿Eliminar el saldo del {{date}}?",
+    "title": "Saldos",
+    "owedTitle": "Importes adeudados",
+    "notCounted": "Aún no se incluye"
   },
   "amount": {
     "wrongSeparator": "Usa una coma para los decimales, p. ej. 1234,56.",

@@ -24,14 +24,39 @@ function stubApi(list: unknown[], changeResponse: Response = json({})) {
   return fetchMock;
 }
 
-test("lists the balances the server returns", async () => {
+test("lists the balances in the server's order, newest first", async () => {
   stubApi([
     { date: "2026-02-28", amount: "1234.50" },
     { date: "2026-01-31", amount: "1000.00" },
   ]);
   render(<Balances account={savings} />);
   const rows = await screen.findAllByRole("listitem");
-  expect(rows.map((row) => row.textContent)).toEqual(["Feb 28, 2026 · €1,234.50Delete", "Jan 31, 2026 · €1,000.00Delete"]);
+  expect(rows.map((row) => row.textContent)).toEqual(["Feb 28, 2026€1,234.50Delete", "Jan 31, 2026€1,000.00Delete"]);
+});
+
+test("a balance dated after today is marked as not counted yet; today's isn't", async () => {
+  vi.useFakeTimers({ now: new Date(2026, 2, 31, 23, 30), toFake: ["Date"] });
+  stubApi([
+    { date: "2026-04-01", amount: "20.00" },
+    { date: "2026-03-31", amount: "10.00" },
+  ]);
+  render(<Balances account={savings} />);
+  const [future, todays] = await screen.findAllByRole("listitem");
+  vi.useRealTimers();
+  expect(future.textContent).toContain("Not counted yet");
+  expect(todays.textContent).not.toContain("Not counted yet");
+});
+
+test("no balances says so", async () => {
+  stubApi([]);
+  render(<Balances account={savings} />);
+  expect(await screen.findByText("No balances yet.")).toBeTruthy();
+});
+
+test("a liability lists amounts owed", () => {
+  stubApi([]);
+  render(<Balances account={mortgage} />);
+  expect(screen.getByRole("heading", { name: "Amounts owed" })).toBeTruthy();
 });
 
 test("saves the amount as typed, as a string, on the chosen date", async () => {

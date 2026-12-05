@@ -50,38 +50,8 @@ function formData(event: FormEvent<HTMLFormElement>): Record<string, FormDataEnt
   return Object.fromEntries(new FormData(event.currentTarget));
 }
 
-type RowProps = {
-  account: ListedAccount;
-  onChange: (request: Promise<Response>) => Promise<boolean>;
-};
-
-function AccountRow({ account, onChange }: RowProps) {
+function AccountRow({ account }: { account: ListedAccount }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
-  const path = `/api/accounts/${account.id}`;
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    if (await onChange(send("PATCH", path, formData(event)))) setEditing(false);
-  }
-
-  function remove() {
-    if (window.confirm(t("accounts.confirmDelete", { name: account.name }))) onChange(send("DELETE", path));
-  }
-
-  if (editing) {
-    return (
-      <li className="border-b border-border py-3 last:border-0">
-        <form onSubmit={save} className="flex flex-wrap gap-2">
-          <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border border-border bg-surface px-2 py-1" />
-          <TypeSelect value={account.type} />
-          <button type="submit">{t("common.save")}</button>
-          <button type="button" onClick={() => setEditing(false)}>
-            {t("common.cancel")}
-          </button>
-        </form>
-      </li>
-    );
-  }
   const latest = account.latest_balance;
   const liability = account.kind === "liability";
   return (
@@ -92,7 +62,7 @@ function AccountRow({ account, onChange }: RowProps) {
         </Link>
         <p className="text-sm text-muted">{t("accounts.typeIn", { type: typeLabel(account.type), currency: account.currency })}</p>
       </div>
-      <div className="text-right">
+      <div className="ml-auto text-right">
         {latest ? (
           <>
             <p className={liability ? "text-liability" : ""}>{formatAmount(latest.amount, account.currency)}</p>
@@ -102,16 +72,65 @@ function AccountRow({ account, onChange }: RowProps) {
           <p className="text-sm text-muted">{t("accounts.noBalance")}</p>
         )}
       </div>
-      {/* Edit and Delete move to the account page with #52. */}
-      <div className="flex gap-3 text-sm text-muted">
-        <button onClick={() => setEditing(true)} className="hover:text-text">
-          {t("common.edit")}
-        </button>
-        <button onClick={remove} className="hover:text-text">
-          {t("common.delete")}
-        </button>
-      </div>
     </li>
+  );
+}
+
+type HeaderProps = {
+  account: Account;
+  error: string;
+  onChange: (request: Promise<Response>) => Promise<boolean>;
+};
+
+// The account page's header: name, type and currency, with Edit and Delete (#52).
+export function AccountHeader({ account, error, onChange }: HeaderProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const path = `/api/accounts/${account.id}`;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    if (await onChange(send("PATCH", path, formData(event)))) setEditing(false);
+  }
+
+  async function remove() {
+    if (!window.confirm(t("accounts.confirmDelete", { name: account.name }))) return;
+    if (await onChange(send("DELETE", path))) navigate("/accounts");
+  }
+
+  return (
+    <header className="flex flex-col gap-2">
+      <h1 className="text-2xl font-semibold break-words">{account.name}</h1>
+      {editing ? (
+        <form onSubmit={save} className="flex flex-wrap gap-2">
+          <input name="name" aria-label={t("accounts.name")} defaultValue={account.name} required className="rounded border border-border bg-surface px-2 py-1" />
+          <TypeSelect value={account.type} />
+          <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+            {t("common.save")}
+          </button>
+          <button type="button" onClick={() => setEditing(false)} className="px-3 py-1">
+            {t("common.cancel")}
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          <p className="grow text-muted">{t("accounts.typeIn", { type: typeLabel(account.type), currency: account.currency })}</p>
+          <div className="flex gap-3 text-sm text-muted">
+            <button onClick={() => setEditing(true)} className="hover:text-text">
+              {t("common.edit")}
+            </button>
+            <button onClick={remove} className="hover:text-text">
+              {t("common.delete")}
+            </button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+    </header>
   );
 }
 
@@ -147,7 +166,7 @@ export function Accounts({ base }: { base?: string }) {
             ) : (
               <ul>
                 {listed.map((account) => (
-                  <AccountRow key={account.id} account={account} onChange={change} />
+                  <AccountRow key={account.id} account={account} />
                 ))}
               </ul>
             )}

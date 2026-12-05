@@ -115,7 +115,7 @@ function signedInAt(url: string, lines: unknown[] = [line]) {
 test.each([
   ["/", "Net worth on Jan 31, 2026", "How it's calculated", "Overview"],
   ["/accounts", "Accounts", "Assets", "Accounts"],
-  ["/accounts/1", "Savings", "Savings", "Accounts"],
+  ["/accounts/1", "Savings", "Balances", "Accounts"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
   ["/settings", "Settings", "Export and import", "Settings"],
 ])("%s shows its title, its content and marks its link", async (url, title, section, link) => {
@@ -144,6 +144,12 @@ test("the account page says so when the accounts can't load", async () => {
   window.history.pushState({}, "", "/accounts/1");
   render(<App />);
   expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+});
+
+test("an unknown account shows not found with a link to Accounts", async () => {
+  signedInAt("/accounts/999");
+  expect(await screen.findByRole("heading", { level: 1, name: "Account not found" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Go to Accounts" }).getAttribute("href")).toBe("/accounts");
 });
 
 test("an unknown URL shows not found with a link to the overview", async () => {
