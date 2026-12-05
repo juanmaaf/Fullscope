@@ -40,7 +40,12 @@ Account types are under `accountType` in both files.
 - Never write the user's amounts, rates or dates into a string. Pass them as placeholders, formatted by [`format.ts`](../frontend/src/format.ts): `formatAmount`, `formatPercent`, `formatNumber`, `formatDate`. These use the interface language's conventions (`Intl`).
 - Example numbers in a string use that language's decimal separator: "e.g. 1234.56" in English, "p. ej. 1234,56" in Spanish.
 - Amount inputs take only the language's decimal separator and no thousands separator (`parseAmount` in `format.ts`). Hints and errors about input say so.
-- Prepositions before a date follow the language. English uses "on {{date}}". Spanish uses "a {{date}}" for a value as of a date ("Patrimonio neto a {{date}}") and "del {{date}}" for a record dated that day ("el saldo del {{date}}").
+- Prepositions before a date depend on what the date is:
+
+  | Date of | English | Spanish |
+  |---|---|---|
+  | A value as of that day | "Net worth on {{date}}" | "Patrimonio neto a {{date}}" |
+  | A record dated that day | "the balance of {{date}}" | "el saldo del {{date}}" |
 
 ## Add or change a string
 
