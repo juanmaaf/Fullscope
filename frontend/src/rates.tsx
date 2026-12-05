@@ -92,7 +92,8 @@ export function Rates({ base }: { base: string }) {
       </section>
       <section className="flex flex-col gap-6">
         <h2 className="text-lg font-semibold">{t("rates.title")}</h2>
-        {missing.length > 0 && <p className="text-warning">{t("rates.missing", { currencies: missing.join(", ") })}</p>}
+        {/* Only once the rates have loaded: before that, every currency would look missing. */}
+        {loaded && missing.length > 0 && <p className="text-warning">{t("rates.missing", { currencies: missing.join(", ") })}</p>}
         {loaded && groups.size === 0 && <p className="text-muted">{t("rates.none")}</p>}
         {[...groups].map(([currency, list]) => (
           <div key={currency} className="flex flex-col gap-1">

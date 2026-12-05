@@ -64,6 +64,17 @@ test("lists currencies used by accounts with no rate as missing", async () => {
   expect(await screen.findByText("No rate yet for CHF, GBP. Accounts in a currency without a rate are left out of net worth.")).toBeTruthy();
 });
 
+test("when the rates can't load, no currency is called missing", async () => {
+  const usd = { id: 2, name: "Broker", type: "investment", kind: "asset", currency: "USD" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => Promise.resolve(path === "/api/accounts" ? json([usd]) : json({}, 500))),
+  );
+  render(<Rates base="EUR" />);
+  expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
+  expect(screen.queryByText(/No rate yet/)).toBeNull();
+});
+
 test("no rates says so", async () => {
   stubApi([]);
   render(<Rates base="EUR" />);
