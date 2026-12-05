@@ -33,7 +33,8 @@
     "setupCode": "Setup code (in the container log)",
     "username": "Username",
     "newPasswordLabel": "Password (12 characters or more)",
-    "passwordLabel": "Password"
+    "passwordLabel": "Password",
+    "setupHint": "Find it in the log:"
   },
   "accountType": {
     "cash": "Cash",

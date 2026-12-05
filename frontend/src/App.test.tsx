@@ -24,11 +24,19 @@ function stubStatus(setup_needed: boolean, signed_in: boolean) {
   return fetchMock;
 }
 
-test("the header reads Fullscope, with the logo hidden from screen readers", async () => {
+test("setup and sign-in screens: the form title is the heading, under the wordmark", async () => {
   stubStatus(true, false);
   render(<App />);
-  const heading = await screen.findByRole("heading", { level: 1, name: "Fullscope" });
-  expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Create your account");
+  expect(screen.getByText("Fullscope").querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("the setup code field says where to find the code", async () => {
+  stubStatus(true, false);
+  render(<App />);
+  const code = await screen.findByLabelText("Setup code (in the container log)");
+  const hint = document.getElementById(code.getAttribute("aria-describedby")!);
+  expect(hint?.textContent).toBe("Find it in the log: docker compose logs fullscope");
 });
 
 test("asks for the setup code on a fresh install", async () => {

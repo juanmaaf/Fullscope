@@ -33,7 +33,8 @@
     "setupCode": "Código de configuración (en el registro del contenedor)",
     "username": "Usuario",
     "newPasswordLabel": "Contraseña (12 caracteres o más)",
-    "passwordLabel": "Contraseña"
+    "passwordLabel": "Contraseña",
+    "setupHint": "Está en el registro:"
   },
   "accountType": {
     "cash": "Efectivo",
