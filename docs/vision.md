@@ -4,7 +4,7 @@
 
 Fullscope is an open-source, self-hosted financial observatory for individuals. It brings together information about a person's assets, liabilities, cash flow, and investments into a unified financial model and turns that information into a clear view of their financial position.
 
-Fullscope keeps the user's accounts the way an accountant would, without making them one. Every movement is stored as a double-entry record modelled on Spain's Plan General de Contabilidad (PGC) and kept out of sight. From those records Fullscope derives a balance sheet, an income statement, the changes in net worth and the cash flow, with net worth at the centre.
+Fullscope keeps the user's accounts the way an accountant would, without making the user an accountant.
 
 Fullscope does not execute financial operations. It does not buy or sell assets, move money, or act as a bank or broker.
 
@@ -26,7 +26,7 @@ Fullscope is built for Spain first (its banks' export files, the PGC, Spanish ta
 
 ## Main Use Case
 
-Once a month, the user imports their bank and broker files, confirms the suggested category for each movement, and counts their cash. The user records or imports financial information into Fullscope. Fullscope organises that information into a unified financial model and derives the views and calculations needed to understand the user's financial position.
+The user records or imports financial information into Fullscope, typically once a month: importing bank and broker files, confirming the suggested category for each movement, and counting cash. Fullscope organises that information into a unified financial model and derives the views and calculations needed to understand the user's financial position.
 
 Fullscope should help users answer questions such as:
 
@@ -35,7 +35,7 @@ Fullscope should help users answer questions such as:
 - How has my net worth changed over time?
 - How are my assets and liabilities distributed?
 - How much am I earning, spending, and saving?
-- Where did my money go, and did I stay within my limits?
+- Where did my money go, and did I stay within my budget?
 - What is driving changes in my financial position?
 
 The user provides the financial facts while Fullscope minimises the work required to turn them into a coherent picture.
@@ -69,7 +69,7 @@ Financial position should be observable over time, and important figures should 
 
 ### Accounting without the accountant
 
-Fullscope applies double-entry rigour behind the scenes. Users see plain names and statements. The underlying debit and credit of any figure are one click away, never in the way.
+Fullscope keeps double-entry books modelled on Spain's Plan General de Contabilidad (PGC) behind the scenes. Users see plain names and statements. The underlying debit and credit of any figure are one click away, never in the way.
 
 ### User-controlled and extensible
 
