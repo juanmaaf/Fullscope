@@ -21,5 +21,5 @@
 | [0010](0010-currencies-base-currency-with-user-entered-rates.md) | Currencies: one base currency, rates entered by the user | accepted |
 | [0011](0011-frontend-i18n-with-react-i18next.md) | Frontend i18n: react-i18next with bundled translations | accepted |
 | [0012](0012-frontend-routing-with-react-router.md) | Frontend routing: React Router in declarative mode | accepted |
-| [0013](0013-charts-with-recharts.md) | Charts: Recharts for the net worth chart, HTML bars for allocation | proposed |
+| [0013](0013-charts-with-recharts.md) | Charts: Recharts for the net worth chart, HTML bars for allocation | accepted |
 | [0014](0014-releases-as-semver-git-tags.md) | Releases: SemVer git tags that self-hosters build from | proposed |
