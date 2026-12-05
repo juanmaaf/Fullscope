@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 decision-makers: Juanma
 ---
@@ -22,7 +22,7 @@ V2 needs a better net worth chart (#49): steps on each date, axes with dates and
 
 ## Decision Outcome
 
-Recommended option: "Recharts for the net worth chart, HTML bars for allocation", because Recharts gives steps, axes, tooltip, keyboard focus and resizing as declarative React components in SVG (themeable with CSS variables), and it is what comparable apps use. Allocation stays a list with CSS bars: it reads best as text with amounts and shares, needs no chart library, and is accessible as a plain list. Pending Juanma's decision.
+Chosen option: "Recharts for the net worth chart, HTML bars for allocation", because Recharts gives steps, axes, tooltip, keyboard focus and resizing as declarative React components in SVG (themeable with CSS variables), and it is what comparable apps use. Allocation stays a list with CSS bars: it reads best as text with amounts and shares, needs no chart library, and is accessible as a plain list.
 
 ### Consequences
 
