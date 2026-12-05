@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 decision-makers: Juanma
 ---
@@ -22,7 +22,7 @@ Self-hosters update with `git pull && docker compose up --build -d` ([ADR-0006](
 
 ## Decision Outcome
 
-Recommended option: "SemVer git tags + GitHub Releases, built from source", because it stops `main` from reaching users with the least new machinery: no workflow, no registry, no new permissions. Pending Juanma's decision.
+Chosen option: "SemVer git tags + GitHub Releases, built from source", because it stops `main` from reaching users with the least new machinery: no workflow, no registry, no new permissions.
 
 ### Consequences
 
