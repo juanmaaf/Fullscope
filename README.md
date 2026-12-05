@@ -9,13 +9,14 @@ The open-source net worth observatory: a full-picture view of your financial lif
 
 You provide the financial facts; Fullscope builds the picture: what you own and owe, your net worth, and how it changes over time. It never moves money, and it never sends your data anywhere ([vision](docs/vision.md)).
 
-Status: early development, nothing usable yet.
+Status: early development. The latest release tracks accounts, balances, net worth and export.
 
 ## Run it
 
 ```sh
 git clone https://github.com/juanmaaf/Fullscope.git
 cd Fullscope
+git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 docker compose up --build -d
 ```
 
