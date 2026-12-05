@@ -63,6 +63,11 @@
     "save": "Save balance",
     "confirmDelete": "Delete the balance of {{date}}?"
   },
+  "amount": {
+    "wrongSeparator": "Use a point for decimals, e.g. 1234.56.",
+    "noThousands": "Leave out thousands separators: 12500, not 12,500.",
+    "invalid": "Enter a number, e.g. 1234.56."
+  },
   "netWorth": {
     "title": "Net worth: {{value}}",
     "totals": "Assets {{assets}} · Liabilities {{liabilities}} · on {{date}}",
