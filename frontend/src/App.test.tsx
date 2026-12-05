@@ -27,22 +27,23 @@ function stubStatus(setup_needed: boolean, signed_in: boolean) {
 test("setup and sign-in screens: the form title is the heading, under the wordmark", async () => {
   stubStatus(true, false);
   render(<App />);
-  expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Create your account");
+  expect(await screen.findByRole("heading", { level: 1, name: "Create your account" })).toBeTruthy();
+  expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   expect(screen.getByText("Fullscope").querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 });
 
 test("the setup code field says where to find the code", async () => {
   stubStatus(true, false);
   render(<App />);
-  const code = await screen.findByLabelText("Setup code (in the container log)");
+  const code = await screen.findByLabelText("Setup code");
   const hint = document.getElementById(code.getAttribute("aria-describedby")!);
-  expect(hint?.textContent).toBe("Find it in the log: docker compose logs fullscope");
+  expect(hint?.textContent).toBe('Each start logs a new code; use the latest: docker compose logs fullscope | grep "setup code" | tail -n 1');
 });
 
 test("asks for the setup code on a fresh install", async () => {
   stubStatus(true, false);
   render(<App />);
-  expect(await screen.findByLabelText("Setup code (in the container log)")).toBeTruthy();
+  expect(await screen.findByLabelText("Setup code")).toBeTruthy();
 });
 
 test("asks to sign in when signed out", async () => {
@@ -68,10 +69,11 @@ test("shows the server's message when sign-in fails", async () => {
   expect(fetchMock).toHaveBeenLastCalledWith("/api/auth/login", expect.objectContaining({ method: "POST" }));
 });
 
-test("says so when the server is down", async () => {
+test("says so when the server is down, under a Fullscope heading", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
   render(<App />);
   expect(await screen.findByText("Can't reach the Fullscope server.")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fullscope");
 });
 
 test("says so when sign-in can't reach the server", async () => {

@@ -47,8 +47,15 @@ export default function App() {
   return (
     <main className="flex min-h-screen flex-col items-center px-4 py-10 md:justify-center">
       <div className="flex w-full max-w-sm flex-col gap-6">
+        {/* The form title is the heading; while loading or down, the name is. */}
         <div className="flex justify-center">
-          <Wordmark />
+          {typeof status === "object" ? (
+            <Wordmark />
+          ) : (
+            <h1>
+              <Wordmark />
+            </h1>
+          )}
         </div>
         {status === "loading" && <p className="text-center text-muted">{t("app.loading")}</p>}
         {status === "down" && <p className="text-center">{unreachable()}</p>}

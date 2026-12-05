@@ -57,7 +57,7 @@ export function AuthForm({ title, path, fields, onDone }: Props) {
           />
           {hint && (
             <p id={`${input.name}-hint`} className="text-sm text-muted">
-              {t("auth.setupHint")} <code className="whitespace-nowrap">docker compose logs fullscope</code>
+              {t("auth.setupHint")} <code className="break-all">{'docker compose logs fullscope | grep "setup code" | tail -n 1'}</code>
             </p>
           )}
         </div>

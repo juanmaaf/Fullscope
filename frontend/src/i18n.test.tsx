@@ -28,3 +28,15 @@ test("a Spanish browser gets the sign-in screen in Spanish", async () => {
   expect(screen.getByLabelText("Contraseña")).toBeTruthy();
   expect(document.documentElement.lang).toBe("es");
 });
+
+test("a Spanish browser gets the setup screen in Spanish", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ setup_needed: true, signed_in: false })))),
+  );
+  await i18n.changeLanguage("es");
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Crea tu cuenta" })).toBeTruthy();
+  expect(screen.getByLabelText("Código de configuración")).toBeTruthy();
+  expect(screen.getByText(/Cada arranque registra un código nuevo/)).toBeTruthy();
+});
