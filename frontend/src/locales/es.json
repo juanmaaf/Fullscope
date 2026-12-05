@@ -20,7 +20,8 @@
     "accounts": "Cuentas",
     "rates": "Tipos de cambio",
     "settings": "Ajustes",
-    "menu": "Menú"
+    "menu": "Menú",
+    "skip": "Saltar al contenido"
   },
   "notFound": {
     "title": "Página no encontrada",

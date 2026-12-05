@@ -40,6 +40,9 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <>
+      <a href="#content" className="sr-only rounded bg-surface px-3 py-1 focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
+        {t("nav.skip")}
+      </a>
       <header className="border-b border-border bg-surface">
         <nav aria-label={t("nav.label")} onKeyDown={closeOnEscape} className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link to="/" onClick={() => setMenuOpen(false)}>
@@ -76,7 +79,7 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
           </ul>
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl p-4 md:p-8">
+      <main id="content" tabIndex={-1} className="mx-auto max-w-5xl p-4 outline-none md:p-8">
         {base === null && <BaseCurrencyPrompt onSet={loadBase} />}
         <Outlet context={base ?? undefined} />
       </main>

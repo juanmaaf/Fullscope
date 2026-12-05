@@ -5,8 +5,7 @@ import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { Layout } from "./layout";
 import { Wordmark } from "./logo";
-import { AccountPage, AccountsPage, NotFound, Overview, RatesPage } from "./pages";
-import { Transfer } from "./transfer";
+import { AccountPage, AccountsPage, NotFound, Overview, RatesPage, SettingsPage } from "./pages";
 
 export default function App() {
   const { t } = useTranslation();
@@ -36,7 +35,7 @@ export default function App() {
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="accounts/:id" element={<AccountPage />} />
             <Route path="rates" element={<RatesPage />} />
-            <Route path="settings" element={<Transfer />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

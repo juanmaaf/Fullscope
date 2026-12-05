@@ -99,16 +99,37 @@ function signedInAt(url: string) {
 }
 
 test.each([
-  ["/", "Net worth: 0.00 EUR", "Overview"],
-  ["/accounts", "Assets", "Accounts"],
-  ["/accounts/1", "Savings", "Accounts"],
-  ["/rates", "Exchange rates", "Exchange rates"],
-  ["/settings", "Export and import", "Settings"],
-])("%s shows its page and marks its link", async (url, heading, link) => {
+  ["/", "Overview", "Net worth: 0.00 EUR", "Overview"],
+  ["/accounts", "Accounts", "Assets", "Accounts"],
+  ["/accounts/1", "Savings", "Savings", "Accounts"],
+  ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
+  ["/settings", "Settings", "Export and import", "Settings"],
+])("%s shows its title, its content and marks its link", async (url, title, section, link) => {
   signedInAt(url);
-  expect(await screen.findByRole("heading", { name: heading })).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 2, name: section })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
   const current = screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page");
   expect(current.map((a) => a.textContent)).toEqual([link]);
+});
+
+test("a skip link leads past the header to the content", async () => {
+  signedInAt("/");
+  const skip = await screen.findByRole("link", { name: "Skip to content" });
+  expect(skip.getAttribute("href")).toBe("#content");
+  expect(document.getElementById("content")?.tagName).toBe("MAIN");
+});
+
+test("the account page says so when the accounts can't load", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/accounts") return Promise.reject(new TypeError("offline"));
+      return Promise.resolve(json(path === "/api/auth/status" ? { setup_needed: false, signed_in: true } : { code: "EUR" }));
+    }),
+  );
+  window.history.pushState({}, "", "/accounts/1");
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toBe("Can't reach the Fullscope server.");
 });
 
 test("an unknown URL shows not found with a link to the overview", async () => {

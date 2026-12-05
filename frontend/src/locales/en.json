@@ -20,7 +20,8 @@
     "accounts": "Accounts",
     "rates": "Exchange rates",
     "settings": "Settings",
-    "menu": "Menu"
+    "menu": "Menu",
+    "skip": "Skip to content"
   },
   "notFound": {
     "title": "Page not found",
