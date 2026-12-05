@@ -4,6 +4,8 @@
 
 Fullscope is an open-source, self-hosted financial observatory for individuals. It brings together information about a person's assets, liabilities, cash flow, and investments into a unified financial model and turns that information into a clear view of their financial position.
 
+Fullscope keeps the user's accounts the way an accountant would, without making the user an accountant.
+
 Fullscope does not execute financial operations. It does not buy or sell assets, move money, or act as a bank or broker.
 
 > **You provide the financial facts. Fullscope builds the picture.**
@@ -20,9 +22,11 @@ Fullscope is initially designed for financially engaged individuals whose financ
 
 It is particularly suited to users who currently rely on spreadsheets or multiple specialised tools to maintain an overview of their finances.
 
+Fullscope is built for Spain first (its banks' export files, Spain's Plan General de Contabilidad (PGC), Spanish tax details) with a design that stays open to other countries.
+
 ## Main Use Case
 
-The user records or imports financial information into Fullscope. Fullscope organises that information into a unified financial model and derives the views and calculations needed to understand the user's financial position.
+The user records or imports financial information into Fullscope, typically once a month: importing bank and broker files, confirming the suggested category for each movement, and counting cash. Fullscope organises that information into a unified financial model and derives the views and calculations needed to understand the user's financial position.
 
 Fullscope should help users answer questions such as:
 
@@ -31,6 +35,7 @@ Fullscope should help users answer questions such as:
 - How has my net worth changed over time?
 - How are my assets and liabilities distributed?
 - How much am I earning, spending, and saving?
+- Where did my money go, and did I stay within my budget?
 - What is driving changes in my financial position?
 
 The user provides the financial facts while Fullscope minimises the work required to turn them into a coherent picture.
@@ -62,13 +67,17 @@ Assets, liabilities, cash flow, and investments are interconnected parts of the 
 
 Financial position should be observable over time, and important figures should be traceable to the underlying information and calculations that produced them.
 
+### Accounting without the accountant
+
+Fullscope keeps double-entry books modelled on the PGC behind the scenes. Users see plain names and statements. The underlying debit and credit of any figure are one click away, never in the way.
+
 ### User-controlled and extensible
 
 Fullscope is self-hosted and designed to give users control over their financial data. The financial model should be designed to evolve as Fullscope expands into new asset types, liabilities, data sources, calculations, and analysis.
 
 ## Differentiation
 
-Fullscope is not primarily a budgeting application, expense manager, accounting system, investment platform, or banking application.
+Fullscope is not primarily a budgeting application, investment platform, or banking application, and it is not accounting software for businesses.
 
 Its focus is the **complete financial picture of an individual**.
 
@@ -77,6 +86,7 @@ It differentiates itself through:
 - **Net-worth first:** overall financial position is central rather than a secondary report.
 - **Historical:** users can understand how their financial position evolves over time.
 - **Explainable:** important figures can be traced back to their underlying information.
+- **Household statements:** the balance sheet, income statement, changes in net worth and cash flow of a company's accounts, adapted to a person.
 - **Source-independent:** manual data, imports, and future integrations can feed the same financial model.
 - **Self-hosted and open source:** users can run, inspect, and control the software and their data.
 
@@ -90,7 +100,9 @@ Fullscope is not intended to:
 - Provide regulated financial advice.
 - Depend on automatic integrations to be useful.
 
-Budgeting, detailed expense management, forecasting, and planning may be included where they contribute to understanding the user's financial position, but none of them defines the core identity of Fullscope.
+Budgets (a monthly limit per category), forecasting, and planning may be included where they contribute to understanding the user's financial position, but none of them defines the core identity of Fullscope.
+
+The research behind this direction is in [What Fullscope should be](research/2026-12-what-fullscope-should-be.md).
 
 ## Long-Term Vision
 
