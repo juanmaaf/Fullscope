@@ -8,7 +8,7 @@ How to write and translate the text people read in Fullscope. The strings live i
 - Buttons say what happens: "Save balance", "Add account", not "Submit".
 - An action keeps its name everywhere: the "Delete" button's confirmation asks "Delete the balance of Jan 31, 2026?".
 - Errors say what's wrong and how to fix it, without apologising: "Use a point for decimals, e.g. 1234.56."
-- Empty states are under 14 words and point to the next step.
+- Empty states are under 14 words, and their title and button answer each other.
 - Full sentences end with a full stop; headings, labels and buttons don't.
 - Use "…" (one character) for an action that opens a choice ("Import…") and for "Loading…".
 - Spanish addresses the user as *tú* ("Crea tu cuenta", "Revisa el formulario"), quotes names with «», and writes "p. ej." where English writes "e.g.".
@@ -37,10 +37,10 @@ Account types are under `accountType` in both files.
 
 ## Amounts, dates and numbers
 
-- Never write a figure into a string. Pass it as a placeholder, formatted by [`format.ts`](../frontend/src/format.ts): `formatAmount`, `formatPercent`, `formatNumber`, `formatDate`. These use the interface language's conventions (`Intl`).
+- Never write the user's amounts, rates or dates into a string. Pass them as placeholders, formatted by [`format.ts`](../frontend/src/format.ts): `formatAmount`, `formatPercent`, `formatNumber`, `formatDate`. These use the interface language's conventions (`Intl`).
 - Example numbers in a string use that language's decimal separator: "e.g. 1234.56" in English, "p. ej. 1234,56" in Spanish.
 - Amount inputs take only the language's decimal separator and no thousands separator (`parseAmount` in `format.ts`). Hints and errors about input say so.
-- Prepositions before a date follow the language: "on {{date}}" in English; "a {{date}}" or "del {{date}}" in Spanish.
+- Prepositions before a date follow the language. English uses "on {{date}}". Spanish uses "a {{date}}" for a value as of a date ("Patrimonio neto a {{date}}") and "del {{date}}" for a record dated that day ("el saldo del {{date}}").
 
 ## Add or change a string
 

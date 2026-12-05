@@ -54,8 +54,7 @@ Money:
 
 Text:
 
-- Every string goes through `frontend/src/locales/en.json` and `es.json` ([ADR-0011](adr/0011-frontend-i18n-with-react-i18next.md)), written as a native speaker would, not translated word by word.
-- Empty states are under 14 words, and their title and button answer each other.
+- Every string goes through `frontend/src/locales/en.json` and `es.json` and follows [writing.md](writing.md).
 
 Assets and motion:
 
