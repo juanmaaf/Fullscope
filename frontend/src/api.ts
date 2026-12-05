@@ -36,15 +36,19 @@ export async function attempt(request: Promise<Response>): Promise<string> {
 }
 
 // A list from GET `path`, and `change` to send an edit: on success it reloads the list;
-// otherwise `error` says why.
+// otherwise `error` says why. `loaded` turns true once the first list has arrived.
 export function useList<T>(path: string) {
   const [items, setItems] = useState<T[]>([]);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(() => {
     fetch(path)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
-      .then(setItems)
+      .then((list: T[]) => {
+        setItems(list);
+        setLoaded(true);
+      })
       .catch(() => setError(unreachable()));
   }, [path]);
 
@@ -59,5 +63,5 @@ export function useList<T>(path: string) {
     return !message;
   }
 
-  return { items, error, change };
+  return { items, error, loaded, change };
 }

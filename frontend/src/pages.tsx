@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
-import { Accounts, type Account } from "./accounts";
+import { AccountHeader, Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
@@ -91,23 +91,35 @@ export function AccountsPage() {
 }
 
 export function AccountPage() {
+  const { t } = useTranslation();
   const { id } = useParams();
-  const { items: accounts, error } = useList<Account>("/api/accounts");
+  const { items: accounts, error, loaded, change } = useList<Account>("/api/accounts");
   const account = accounts.find((a) => String(a.id) === id);
-  return (
-    <>
-      {error && (
+  if (account) {
+    return (
+      <div className="flex flex-col gap-10">
+        <AccountHeader account={account} error={error} onChange={change} />
+        <Balances account={account} />
+      </div>
+    );
+  }
+  if (!loaded) {
+    // Nothing until the list arrives, so "not found" doesn't flash.
+    return (
+      error && (
         <p role="alert" className="text-danger">
           {error}
         </p>
-      )}
-      {account && (
-        <>
-          <Title>{account.name}</Title>
-          <Balances account={account} />
-        </>
-      )}
-    </>
+      )
+    );
+  }
+  return (
+    <section className="flex flex-col gap-2">
+      <h1 className="text-xl font-semibold">{t("accounts.notFound")}</h1>
+      <Link to="/accounts" className="text-accent hover:underline">
+        {t("accounts.toAccounts")}
+      </Link>
+    </section>
   );
 }
 
