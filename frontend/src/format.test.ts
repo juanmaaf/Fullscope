@@ -1,5 +1,48 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { formatAmount, formatDate, formatPercent } from "./format";
+import { formatAmount, formatDate, formatNumber, formatPercent, parseAmount } from "./format";
+
+// Exchange rates (#43 addendum): plain decimals, exactly the API's digits.
+test.each([
+  ["0.92", "0.92", "0,92"],
+  ["0.9200", "0.9200", "0,9200"],
+  ["1.083456", "1.083456", "1,083456"],
+  ["160", "160", "160"],
+  ["1234.5", "1,234.5", "1234,5"],
+  ["12345.678901", "12,345.678901", "12.345,678901"],
+])("number %s", (value, en, es) => {
+  expect(formatNumber(value, "en")).toBe(en);
+  expect(formatNumber(value, "es")).toBe(es);
+});
+
+// Typed amounts and rates (#43 plan): only the language's decimal separator, no thousands separators.
+const ok = (value: string) => ({ value });
+const wrongSeparator = { error: "amount.wrongSeparator" };
+const noThousands = { error: "amount.noThousands" };
+const invalid = { error: "amount.invalid" };
+
+test.each([
+  ["1234.56", ok("1234.56"), wrongSeparator],
+  ["1234,56", wrongSeparator, ok("1234.56")],
+  ["1234", ok("1234"), ok("1234")],
+  ["12,500", noThousands, ok("12.500")],
+  ["12.500", ok("12.500"), noThousands],
+  ["1,234.56", noThousands, invalid],
+  ["1.234,56", invalid, noThousands],
+  ["-50.25", ok("-50.25"), wrongSeparator],
+  ["-50,25", wrongSeparator, ok("-50.25")],
+  [" 12.5 ", ok("12.5"), wrongSeparator],
+  ["0.92", ok("0.92"), wrongSeparator],
+  ["1,083456", wrongSeparator, ok("1.083456")],
+  [".5", invalid, invalid],
+  ["5.", invalid, invalid],
+  ["+5", invalid, invalid],
+  ["1.2.3", invalid, invalid],
+  ["abc", invalid, invalid],
+  ["1e3", invalid, invalid],
+])("typed %j", (input, en, es) => {
+  expect(parseAmount(input, "en")).toEqual(en);
+  expect(parseAmount(input, "es")).toEqual(es);
+});
 
 // Cases approved in #42's plan. Values come from Node's ICU; "·" stands for a non-breaking space.
 const nbsp = (s: string) => s.replaceAll("·", "\u00a0");

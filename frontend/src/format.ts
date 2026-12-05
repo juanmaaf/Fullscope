@@ -23,6 +23,27 @@ export function formatPercent(value: string, lang = i18n.language): string {
   return new Intl.NumberFormat(lang, { style: "unit", unit: "percent", ...digits(value) }).format(value as Decimal);
 }
 
+// A plain decimal, such as an exchange rate.
+export function formatNumber(value: string, lang = i18n.language): string {
+  return new Intl.NumberFormat(lang, digits(value)).format(value as Decimal);
+}
+
+export type Parsed = { value: string } | { error: "amount.wrongSeparator" | "amount.noThousands" | "amount.invalid" };
+
+// A typed amount or rate: optional "-", digits, then optionally the language's decimal separator
+// and digits (ADR-0011). Returns the decimal string the API takes ("1234.56"), or why it isn't one.
+// The other separator before exactly 3 digits reads as thousands ("12,500" in English); elsewhere
+// it is the wrong decimal separator ("1234,56" in English).
+export function parseAmount(input: string, lang = i18n.language): Parsed {
+  const text = input.trim();
+  const [decimal, other] = lang === "es" ? [",", "."] : [".", ","];
+  const match = new RegExp(`^(-?\\d+)(?:\\${decimal}(\\d+))?$`).exec(text);
+  if (match) return { value: match[2] === undefined ? match[1] : `${match[1]}.${match[2]}` };
+  if (new RegExp(`\\d\\${other}\\d{3}(?!\\d)`).test(text)) return { error: "amount.noThousands" };
+  if (new RegExp(`^-?\\d+\\${other}\\d+$`).test(text)) return { error: "amount.wrongSeparator" };
+  return { error: "amount.invalid" };
+}
+
 // A calendar date (YYYY-MM-DD) is built and shown in UTC, so no time zone can shift the day.
 export function formatDate(isoDate: string, lang = i18n.language): string {
   const [year, month, day] = isoDate.split("-").map(Number);
