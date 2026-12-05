@@ -10,7 +10,7 @@ export type Allocation = { date: string; currency: string; incomplete: string[];
 export function Allocation({ allocation }: { allocation: Allocation }) {
   const { t } = useTranslation();
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex min-w-0 flex-col gap-2">
       <h2 className="text-lg font-semibold">{t("allocation.title")}</h2>
       <Side title={t("common.assets")} groups={allocation.assets} currency={allocation.currency} />
       <Side title={t("common.liabilities")} groups={allocation.liabilities} currency={allocation.currency} />
