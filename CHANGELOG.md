@@ -7,6 +7,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Added
 
 - Entries: record an expense, income, refund or transfer from the overview or an account's page. Net worth adds the entries dated after each account's latest balance; a transfer between currencies asks for both amounts.
+- Journal: every entry, newest first, filtered by account and dates. Opening one shows each line with its PGC code, debit and credit. An account's page links to its entries.
 - Settings → Categories: 24 default income and expense categories, each on a line of the income statement. Rename, add, hide, move to another line, merge or delete them. Upgrading adds the defaults; nothing to do.
 
 ## [0.2.0] - 2026-12-05

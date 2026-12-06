@@ -21,7 +21,8 @@
     "rates": "Tipos de cambio",
     "settings": "Ajustes",
     "menu": "Menú",
-    "skip": "Saltar al contenido"
+    "skip": "Saltar al contenido",
+    "journal": "Diario"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -245,5 +246,54 @@
     "dividends": "Dividendos",
     "interest": "Intereses cobrados",
     "other_income": "Otros ingresos"
+  },
+  "journal": {
+    "title": "Diario",
+    "account": "Cuenta",
+    "allAccounts": "Todas las cuentas",
+    "from": "Desde",
+    "to": "Hasta",
+    "date": "Fecha",
+    "what": "Concepto",
+    "amount": "Importe",
+    "note": "Nota",
+    "none": "Aún no hay movimientos.",
+    "noneHere": "Ningún movimiento cumple estos filtros.",
+    "older": "Ver movimientos anteriores",
+    "ofAccount": "Movimientos",
+    "back": "Volver al diario",
+    "edit": "Editar movimiento",
+    "accountOrCategory": "Cuenta o categoría",
+    "code": "Código PGC",
+    "debit": "Debe",
+    "credit": "Haber",
+    "summary": {
+      "expense": "{{category}}, desde {{account}}",
+      "income": "{{category}}, en {{account}}",
+      "refund": "Devolución de {{category}}, en {{account}}",
+      "transfer": "De {{account}} a {{to}}"
+    }
+  },
+  "systemNames": {
+    "570": "Cartera",
+    "572": "Bancos y efectivo en bróker",
+    "250": "Fondos, acciones y ETF",
+    "257": "Planes de pensiones",
+    "211": "Vivienda",
+    "218": "Vehículos",
+    "219": "Otros bienes",
+    "170": "Hipotecas y préstamos",
+    "520_TC": "Tarjetas de crédito",
+    "521": "Otras deudas",
+    "552": "Saldos con personas",
+    "102": "Patrimonio inicial",
+    "117": "Cambios sin explicar",
+    "120": "Ahorro acumulado",
+    "129": "Ahorro del año",
+    "133": "Plusvalías latentes",
+    "135": "Diferencias de cambio, {{currency}}",
+    "7632": "Plusvalías realizadas",
+    "6300": "Retenciones de IRPF",
+    "629_EF": "Gastos en efectivo"
   }
 }
