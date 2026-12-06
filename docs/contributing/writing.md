@@ -1,6 +1,6 @@
 # Writing the interface text
 
-How to write and translate the text people read in Fullscope. The strings live in [`en.json`](../frontend/src/locales/en.json) and [`es.json`](../frontend/src/locales/es.json); how they're loaded is in [ADR-0011](adr/0011-frontend-i18n-with-react-i18next.md).
+How to write and translate the text people read in Fullscope. The strings live in [`en.json`](../../frontend/src/locales/en.json) and [`es.json`](../../frontend/src/locales/es.json); how they're loaded is in [ADR-0011](../adr/0011-frontend-i18n-with-react-i18next.md).
 
 ## Tone
 
@@ -37,7 +37,7 @@ Account types are under `accountType` in both files.
 
 ## Amounts, dates and numbers
 
-- Never write the user's amounts, rates or dates into a string. Pass them as placeholders, formatted by [`format.ts`](../frontend/src/format.ts): `formatAmount`, `formatPercent`, `formatNumber`, `formatDate`. These use the interface language's conventions (`Intl`).
+- Never write the user's amounts, rates or dates into a string. Pass them as placeholders, formatted by [`format.ts`](../../frontend/src/format.ts): `formatAmount`, `formatPercent`, `formatNumber`, `formatDate`. These use the interface language's conventions (`Intl`).
 - Example numbers in a string use that language's decimal separator: "e.g. 1234.56" in English, "p. ej. 1234,56" in Spanish.
 - Amount inputs take only the language's decimal separator and no thousands separator (`parseAmount` in `format.ts`). Hints and errors about input say so.
 - Prepositions before a date depend on what the date is:

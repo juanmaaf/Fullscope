@@ -124,7 +124,7 @@ Spanish retail banks mostly export PDF or Excel, not Norma 43 (business only) or
 | Filter | None | None | `State = COMPLETED` only |
 
 Design rules that follow:
-- **One parser profile per source:** header row, row order, number format, date format and state filter. The three files differ in exactly these places. Amounts become `Decimal`, never float ([ADR-0004](../adr/0004-sqlite-money-as-integer-minor-units.md)).
+- **One parser profile per source:** header row, row order, number format, date format and state filter. The three files differ in exactly these places. Amounts become `Decimal`, never float ([ADR-0004](../../adr/0004-sqlite-money-as-integer-minor-units.md)).
 - **No movement IDs exist.** A row's identity is a hash of account, dates, text, amount and running balance, plus a counter for identical rows. Re-importing an overlapping month adds nothing.
 - **The running balance checks each import.** The previous day's balance plus the day's movements must equal that day's balance. The file's last balance becomes an end-of-day assertion, so a clean import reconciles itself.
 - **Own transfers are matched across sources:** bank → broker, card → Revolut top-up, cash machine → wallet. The match is the same amount within a few days, an inference; no source gives the lag. An unmatched leg waits for the next import instead of becoming income or expense.

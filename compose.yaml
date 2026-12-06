@@ -1,4 +1,4 @@
-# Fullscope on one host (docs/self-hosting.md).
+# Fullscope on one host (docs/using/self-hosting.md).
 services:
   fullscope:
     build: .

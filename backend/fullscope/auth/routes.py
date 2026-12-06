@@ -44,7 +44,7 @@ def _set_cookie(request: Request, response: Response, token: str) -> None:
         max_age=service.SESSION_DAYS * 24 * 3600,
         httponly=True,
         samesite="strict",
-        # HTTPS as seen by uvicorn: behind a proxy, see docs/self-hosting.md.
+        # HTTPS as seen by uvicorn: behind a proxy, see docs/using/self-hosting.md.
         secure=request.url.scheme == "https",
     )
 

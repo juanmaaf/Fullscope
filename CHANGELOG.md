@@ -20,7 +20,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ### Changed
 
-- Updates come from release tags, not `main`. **To switch:** follow [Move from `main` to releases](docs/self-hosting.md#move-from-main-to-releases).
+- Updates come from release tags, not `main`. **To switch:** follow [Move from `main` to releases](docs/using/self-hosting.md#move-from-main-to-releases).
 - Edit and Delete for an account are on its page, no longer in the accounts list.
 - Allocation lists every account under its type, and liabilities show in their own colour.
 
@@ -29,13 +29,13 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Added
 
 - Project skeleton: one container with the API and the web app, SQLite storage.
-- Sign-in with one local account. **After upgrading:** open Fullscope and create the account with the setup code from `docker compose logs fullscope` ([self-hosting](docs/self-hosting.md#first-run)).
+- Sign-in with one local account. **After upgrading:** open Fullscope and create the account with the setup code from `docker compose logs fullscope` ([self-hosting](docs/using/self-hosting.md#first-run)).
 - Accounts: assets and liabilities, each with a type and a currency.
 - Balances: record an account's balance on any date.
 - Base currency, chosen once, and dated exchange rates you enter.
 - Net worth: today's figure with the records behind each line, and a chart over time.
 - Allocation: assets and liabilities by account type, with shares.
-- Export all data to one JSON file, and import it into an empty install ([format](docs/export-format.md)).
+- Export all data to one JSON file, and import it into an empty install ([format](docs/using/export-format.md)).
 
 [Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.2.0

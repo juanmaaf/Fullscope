@@ -1,6 +1,6 @@
 // The Fullscope mark: a lens with a rising line ending in an arrow.
 // The ring takes the text colour and the line the accent, so both follow the theme.
-// public/favicon.svg draws the same paths with fixed colours. public/*.png and docs/logo-*.png
+// public/favicon.svg draws the same paths with fixed colours. public/*.png and docs/design/logo-*.png
 // are renders of it: regenerate them when the mark changes.
 export function Logo({ size }: { size: number }) {
   return (

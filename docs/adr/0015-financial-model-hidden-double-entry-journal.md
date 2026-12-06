@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-Fullscope now records every income and expense and derives four statements: balance sheet, income statement, changes in net worth and cash flow ([vision](../vision.md), [research](../research/2026-12-what-fullscope-should-be.md)). Today it stores only dated balances, and net worth on a date is each account's latest balance on or before it ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md), [ADR-0010](0010-currencies-base-currency-with-user-entered-rates.md)). How should Fullscope store movements so that it can derive the statements, and so that upgrading leaves every past net worth figure unchanged?
+Fullscope now records every income and expense and derives four statements: balance sheet, income statement, changes in net worth and cash flow ([vision](../product/vision.md), [research](../product/research/2026-12-what-fullscope-should-be.md)). Today it stores only dated balances, and net worth on a date is each account's latest balance on or before it ([ADR-0004](0004-sqlite-money-as-integer-minor-units.md), [ADR-0010](0010-currencies-base-currency-with-user-entered-rates.md)). How should Fullscope store movements so that it can derive the statements, and so that upgrading leaves every past net worth figure unchanged?
 
 ## Considered Options
 

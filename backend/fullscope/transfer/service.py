@@ -1,6 +1,7 @@
-"""Export everything to the documented format (docs/export-format.md); import into an empty install.
+"""Export everything to the documented format (docs/using/export-format.md).
 
-Import applies the same rules as the API, in one transaction: any error writes nothing.
+Import loads it into an empty install with the same rules as the API, in one transaction:
+any error writes nothing.
 No account credentials or sessions are exported.
 """
 

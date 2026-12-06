@@ -1,10 +1,10 @@
 # Self-hosting
 
-Fullscope runs on your machine and never calls out ([ADR-0008](adr/0008-local-only-no-outbound-calls.md)). You need [Docker](https://docs.docker.com/get-docker/) with Compose.
+Fullscope runs on your machine and never calls out ([ADR-0008](../adr/0008-local-only-no-outbound-calls.md)). You need [Docker](https://docs.docker.com/get-docker/) with Compose.
 
 ## Install
 
-Install the latest release, a `v*` git tag ([releases](https://github.com/juanmaaf/Fullscope/releases), [ADR-0014](adr/0014-releases-as-semver-git-tags.md)):
+Install the latest release, a `v*` git tag ([releases](https://github.com/juanmaaf/Fullscope/releases), [ADR-0014](../adr/0014-releases-as-semver-git-tags.md)):
 
 ```sh
 git clone https://github.com/juanmaaf/Fullscope.git
@@ -33,7 +33,7 @@ docker compose exec fullscope python -m fullscope.auth.reset
 
 ## Update
 
-1. Read the new version's section in [CHANGELOG.md](../CHANGELOG.md) for steps you must take.
+1. Read the new version's section in [CHANGELOG.md](../../CHANGELOG.md) for steps you must take.
 2. [Back up](#back-up-and-restore).
 3. Check out the latest release and rebuild:
 

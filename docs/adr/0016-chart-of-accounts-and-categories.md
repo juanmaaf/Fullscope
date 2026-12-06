@@ -17,7 +17,7 @@ The journal ([ADR-0015](0015-financial-model-hidden-double-entry-journal.md)) po
 | a. Free category tree, no codes (Actual: categories in groups, [docs](https://actualbudget.org/docs/budgeting/categories/)) | Easy to edit; no PGC, so no income statement lines to derive | None | Low | None | A category can't say which statement line it feeds |
 | b. Fixed PGC-coded chart, no user categories | Statements always correct | None | Low | None | Users must pick PGC accounts ("629") instead of "Groceries"; fails "plain labels first" |
 | c. Fixed system accounts (groups 1–5) with PGC codes, plus editable categories, each under a PGC 6/7 parent | Plain names for the user; the parent decides the statement line | None | Medium: a seed list, translations, merge | None | The default list needs care; a wrong parent puts a category on the wrong line |
-| d. Fully editable account tree with types (GnuCash, [reports](https://code.gnucash.org/docs/C/gnucash-guide/rpt_standardrpts.html)) | Maximum freedom | None | High: every statement must handle any tree | None | Editing the tree can break statements and the roles ADR-0015 relies on; GnuCash's Spanish templates carry no PGC codes ([research](../research/2026-12-what-fullscope-should-be.md)) |
+| d. Fully editable account tree with types (GnuCash, [reports](https://code.gnucash.org/docs/C/gnucash-guide/rpt_standardrpts.html)) | Maximum freedom | None | High: every statement must handle any tree | None | Editing the tree can break statements and the roles ADR-0015 relies on; GnuCash's Spanish templates carry no PGC codes ([research](../product/research/2026-12-what-fullscope-should-be.md)) |
 
 No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.md)).
 
