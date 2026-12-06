@@ -49,12 +49,33 @@ SYSTEM_ACCOUNTS = (
     SystemAccount("129", Kind.EQUITY),  # Savings this year
     SystemAccount("133", Kind.EQUITY),  # Unrealised gains
     SystemAccount("135", Kind.EQUITY),  # Exchange differences
-    SystemAccount("705", Kind.INCOME),  # Net salary
     SystemAccount("7632", Kind.INCOME),  # Realised gains
     SystemAccount("6300", Kind.EXPENSE),  # Income tax withheld
     SystemAccount("629.EF", Kind.EXPENSE),  # Cash spending
 )
 _BY_CODE = {account.code: account for account in SYSTEM_ACCOUNTS}
+
+# The PGC 6/7 parents a category can sit under; the parent sets its statement line (ADR-0016).
+CATEGORY_PARENTS = {
+    "602": Kind.EXPENSE,  # Supplies
+    "621": Kind.EXPENSE,  # Rent
+    "622": Kind.EXPENSE,  # Repairs and maintenance
+    "623": Kind.EXPENSE,  # Professional services
+    "624": Kind.EXPENSE,  # Transport
+    "625": Kind.EXPENSE,  # Insurance
+    "626": Kind.EXPENSE,  # Bank fees
+    "628": Kind.EXPENSE,  # Utilities
+    "629": Kind.EXPENSE,  # Other services
+    "631": Kind.EXPENSE,  # Other taxes
+    "662": Kind.EXPENSE,  # Interest on debts
+    "678": Kind.EXPENSE,  # Exceptional expenses
+    "705": Kind.INCOME,  # Net salary (#118: a category, so it can be renamed or split)
+    "740": Kind.INCOME,  # Public benefits
+    "752": Kind.INCOME,  # Rental income
+    "760": Kind.INCOME,  # Dividends
+    "762": Kind.INCOME,  # Interest
+    "778": Kind.INCOME,  # Exceptional income
+}
 
 # One exchange account per currency: 135.<ISO 4217 code> (ADR-0021).
 EXCHANGE_PREFIX = "135."

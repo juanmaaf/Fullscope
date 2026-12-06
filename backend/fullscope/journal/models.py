@@ -19,16 +19,16 @@ class Entry(Base):
     postings: Mapped[list[Posting]] = relationship(cascade="all, delete-orphan")
 
 
+# SQLite counts a true comparison as 1.
+ONE_TARGET = "(account_id IS NOT NULL) + (system_code IS NOT NULL) + (category_id IS NOT NULL) = 1"
+
+
 class Posting(Base):
-    """Posts to a user's account or to a system account, never both."""
+    """Posts to exactly one of: a user's account, a system account, a category."""
 
     __tablename__ = "posting"
     # Named: Alembic's batch mode on SQLite drops unnamed CHECK constraints.
-    __table_args__ = (
-        CheckConstraint(
-            "(account_id IS NULL) != (system_code IS NULL)", name="ck_posting_one_target"
-        ),
-    )
+    __table_args__ = (CheckConstraint(ONE_TARGET, name="ck_posting_one_target"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # The database deletes an entry's postings with it.
@@ -38,6 +38,10 @@ class Posting(Base):
         ForeignKey("account.id", ondelete="RESTRICT"), index=True
     )
     system_code: Mapped[str | None] = mapped_column(String(10))
+    # A category with postings can't be deleted: merging is the way out (ADR-0016).
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("category.id", ondelete="RESTRICT"), index=True
+    )
     currency: Mapped[str] = mapped_column(String(3))
     # Integer minor units (ADR-0004): positive = debit, negative = credit.
     amount_minor: Mapped[int]
