@@ -105,3 +105,21 @@ def test_pairs_by_hand_list_at_most_10() -> None:
     out = row(A, 0, -5000)
     candidates = [row(B, day, 5000) for day in range(12)]
     assert pairs_for(out, [out, *candidates]) == candidates[:10]
+
+
+# Review of #146: a transfer already in the journal wins over pairing its two rows
+def test_rows_link_to_an_entry_before_pairing_with_each_other() -> None:
+    for day in (0, 1):  # the rows on the entry's day, or a day after it
+        # A transfer A -> B entered by hand on day 0; both sides are free.
+        a_side = entry_leg(A, 0, -5000, pair_account=B)
+        b_side = entry_leg(B, 0, 5000, pair_account=A)
+        out, into = row(A, day, -5000), row(B, day, 5000)
+        matches = match([out, into, a_side, b_side])
+        assert paired(matches, out, b_side)
+        assert paired(matches, into, a_side)
+        assert matches.ties == frozenset()
+
+
+def test_pairs_by_hand_list_an_entry_before_a_row_at_the_same_gap() -> None:
+    out, leg, into = row(A, 0, -5000), entry_leg(A, 0, -5000, pair_account=B), row(B, 0, 5000)
+    assert pairs_for(into, [out, leg]) == [leg, out]

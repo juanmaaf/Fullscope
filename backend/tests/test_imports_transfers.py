@@ -254,3 +254,14 @@ def test_pairs_of_a_confirmed_row_are_refused(s: Setup) -> None:
     bank = Import(s.client, s.bank, out("04/03/2026", 50))
     bank.confirm(transfer(bank.row(), s.savings))
     assert bank.pairs().status_code == 422
+
+
+def test_both_rows_of_a_hand_made_transfer_link_to_it_without_a_second_entry(s: Setup) -> None:
+    made = hand_made(s, on="2026-03-03")
+    bank = Import(s.client, s.bank, out("04/03/2026", 50))
+    savings = Import(s.client, s.savings, into("04/03/2026", 50))
+    for batch, other in ((bank, s.savings), (savings, s.bank)):
+        assert batch.row()["suggestion"]["pair"]["entry_id"] == made
+        assert batch.confirm(transfer(batch.row(), other, pair_entry_id=made)).status_code == 200
+    assert [e["id"] for e in entries(s.client)] == [made]
+    assert bank.row()["entry_id"] == savings.row()["entry_id"] == made
