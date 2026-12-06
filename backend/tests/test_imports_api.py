@@ -130,6 +130,17 @@ def test_a_near_match_is_staged_as_a_conflict(signed_in: TestClient) -> None:
     assert row["extra"] == "NEW"
 
 
+def test_a_second_identical_purchase_in_a_later_file_is_no_conflict(
+    signed_in: TestClient,
+) -> None:
+    bank = account(signed_in)
+    one = movement("05/03/2026", expense=2, balance=98, label="BAR")
+    upload(signed_in, bank, [one])
+    two = movement("05/03/2026", expense=2, balance=96, label="BAR")
+    body = upload(signed_in, bank, [two, one]).json()
+    assert (body["new"], body["already_imported"], body["conflicts"]) == (1, 1, 0)
+
+
 def test_a_near_match_in_another_account_is_no_conflict(signed_in: TestClient) -> None:
     upload(signed_in, account(signed_in, name="One"), MARCH)
     changed = movement("03/03/2026", expense=20, balance=70, label="SHOP C", extra=("NEW",))

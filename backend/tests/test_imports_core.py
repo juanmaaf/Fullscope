@@ -45,17 +45,22 @@ def test_a_file_that_adds_up_has_no_misses() -> None:
     assert days_that_miss(rows) == []
 
 
-def test_same_day_closing_on_a_row_other_than_the_last_is_no_miss() -> None:
-    # Day 2 nets to 10000 + 300 - 100 = 10200; the bank lists that balance first.
-    rows = [row(1, -500, 10000), row(2, 300, 10200), row(2, -100, 9700)]
+def test_same_day_rows_listed_out_of_order_are_no_miss() -> None:
+    # Day 2 really ran +300 -> 10300, then -100 -> 10200; the bank lists them reversed.
+    rows = [row(1, -500, 10000), row(2, -100, 10200), row(2, 300, 10300)]
     assert days_that_miss(rows) == []
 
 
-def test_one_wrong_day_is_listed_and_the_next_starts_from_its_last_balance() -> None:
+def test_first_day_rows_listed_out_of_order_are_no_miss() -> None:
+    # Opening 10000; really -100 -> 9900, then +300 -> 10200; listed reversed.
+    assert days_that_miss([row(1, 300, 10200), row(1, -100, 9900)]) == []
+
+
+def test_one_wrong_day_is_listed_and_the_next_day_is_checked_on_its_own() -> None:
     rows = [
         row(1, -500, 9500),
         row(2, -100, 9000),  # 9500 - 100 = 9400, not 9000
-        row(3, -200, 8800),  # 9000 - 200: fine from day 2's last balance
+        row(3, -200, 8800),  # adds up from its own row: 9000 - 200
     ]
     assert days_that_miss(rows) == [date(2026, 3, 2)]
 

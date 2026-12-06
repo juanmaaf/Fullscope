@@ -74,13 +74,15 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
     if not new:
         return Upload(None, 0, len(rows), 0)
 
-    # Near matches: earlier rows of this account with the same date, amount and label.
+    # Near matches: earlier rows of this account with the same date, amount and label, that
+    # this file doesn't already match exactly (a second identical purchase is no conflict).
     earlier = db.scalars(
         select(ImportRow)
         .join(ImportBatch)
         .where(
             ImportBatch.account_id == account_id,
             ImportRow.date.between(rows[0].date, rows[-1].date),
+            ImportRow.hash.not_in(known),
         )
         .order_by(ImportRow.id)
     )

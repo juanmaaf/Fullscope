@@ -63,19 +63,21 @@ def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
 def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
     """Days whose movements don't add up to one of their balances; rows oldest first.
 
-    The opening is the first row's balance minus its amount. The bank's order within a day
-    isn't trusted. After a miss, the next day starts from the missed day's last balance.
+    The bank's order within a day isn't trusted. A day opens at the previous day's closing.
+    When that is unknown (the first day, or the day after a miss), any row can be the day's
+    first: its balance minus its amount is a possible opening.
     """
-    if not rows:
-        return []
-    closing = rows[0].balance_minor - rows[0].amount_minor
+    closing: int | None = None
     misses: list[date] = []
     for day, group in groupby(rows, key=lambda row: row.date):
         day_rows = list(group)
-        expected = closing + sum(row.amount_minor for row in day_rows)
-        if expected in {row.balance_minor for row in day_rows}:
-            closing = expected
+        total = sum(row.amount_minor for row in day_rows)
+        balances = {row.balance_minor for row in day_rows}
+        if closing is None:
+            openings = [row.balance_minor - row.amount_minor for row in day_rows]
         else:
+            openings = [closing]
+        closing = next((o + total for o in openings if o + total in balances), None)
+        if closing is None:
             misses.append(day)
-            closing = day_rows[-1].balance_minor
     return misses
