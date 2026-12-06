@@ -30,7 +30,7 @@ Recommended option: "c. Fixed system accounts plus editable categories under PGC
 * Good, because statements, roles and the upgrade test depend only on the fixed system accounts.
 * Good, because users rename, add, hide and merge categories freely.
 * Bad, because the default categories and their parents must be chosen carefully once.
-* **System accounts** are fixed: PGC code, kind (asset, liability, equity, income, expense), statement line and role. Their names are translated in the frontend ([ADR-0011](0011-frontend-i18n-with-react-i18next.md)); users can't rename or delete them. Names follow the PGC 2025 edition with a household meaning, which the PGC allows because its chart is not binding ([RD 1514/2007](https://www.boe.es/buscar/act.php?id=BOE-A-2007-19884)).
+* **System accounts** are fixed: code (PGC where one fits; codes marked "plan" below are chosen in the implementation plan), kind (asset, liability, equity, income, expense), statement line and role. Their names are translated in the frontend ([ADR-0011](0011-frontend-i18n-with-react-i18next.md)); users can't rename or delete them. Names follow the PGC 2025 edition with a household meaning, which the PGC allows because its chart is not binding ([RD 1514/2007](https://www.boe.es/buscar/act.php?id=BOE-A-2007-19884)).
 * **The user's own accounts** (each bank, fund, home, loan, person) sit under one system account, which sets their role for ADR-0015's adjustments. Upgrading maps today's types without changing any figure:
 
   | Today's type | System account | Role |
@@ -38,20 +38,23 @@ Recommended option: "c. Fixed system accounts plus editable categories under PGC
   | `cash` | 572 Bank and broker cash | Flagged when gaps don't add up |
   | (new) | 570 Wallet | Wallet (cash spending) |
   | `investment` | 250 Funds, shares and ETFs | Valuation |
-  | `pension` | Pension plans, its own long-term line under 25x | Valuation |
+  | `pension` | Pension plans (25x, plan), its own long-term line | Valuation |
   | `property` | 211 Home | Valuation |
-  | `other_asset` | 218 Vehicles and other assets | Valuation |
+  | (new) | 218 Vehicles | Valuation |
+  | `other_asset` | 219 Other assets | Valuation |
   | `loan`, `mortgage` | 170 Mortgage and loans | Flagged |
-  | `credit_card` | 520 Credit cards | Flagged |
-  | `other_liability` | 552 Balances with people | Flagged |
+  | `credit_card` | 520.TC Credit cards, a sub-account of 520 | Flagged |
+  | `other_liability` | 521 Other debts | Flagged |
+  | (new) | 552 Balances with people, two-way | Flagged |
 
   The user can move an account to another system account of the same kind.
-* **Equity accounts** are system only: 102 Opening net worth, 120 Accumulated savings, 129 Savings this year, 133 Unrealised gains, and a new Unexplained changes account.
+* **Equity accounts** are system only: 102 Opening net worth, 120 Accumulated savings, 129 Savings this year, 133 Unrealised gains, and a new Unexplained changes account (1xx, plan).
+* **Accounts that ADR-0015 posts to on its own** are system accounts, never editable categories, so no edit can break an adjustment: Cash spending (629.EF), Realised gains (7632), and one exchange account per currency (code in the currency-translation ADR).
 * **Categories** are one level deep: each sits under one PGC 6 or 7 parent, which decides its income statement line. About 20 defaults ship (groceries, housing, utilities, transport, salary, interest…); the list and parents are agreed in the implementation plan. A default keeps its translated name until the user renames it; then the user's text is stored.
 * **Editing:** rename, add, hide (hidden from pickers, still in statements), change parent (its postings move line with it), merge (re-points every posting to the target, then deletes; the confirmation shows how many postings move). Deleting a category with postings is refused; merging is the way out, as in Actual.
-* **Balances with people (552):** one account per person, created by the user, no defaults. Positive means they owe you; negative means you owe them.
+* **Balances with people (552):** one account per person, created by the user, no defaults. It is the only two-way account: positive means they owe you (an asset), negative means you owe them (a liability), and the balance sheet places it by sign. Moving accounts in or out of 552 is not allowed.
 * **PGC codes** show in "view entry" and, with a setting, next to names elsewhere.
-* Withholdings (6300) and net salary (705) follow [#89](https://github.com/juanmaaf/Fullscope/issues/89); refunds credit the original category, not a separate one.
+* Codes decided here: net salary posts to 705 and income tax withheld to 6300; the treatment is [ADR-0015](0015-financial-model-hidden-double-entry-journal.md)'s. Refunds credit the original category, not a separate one.
 
 ## More Information
 
