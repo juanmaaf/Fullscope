@@ -6,6 +6,7 @@ dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "fastapi>=0.165.0",
+    "python-calamine>=0.10.0",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.54.0",
 ]
@@ -17,6 +18,7 @@ audit = [
 dev = [
     "httpx2>=2.16.2",
     "import-linter>=2.17",
+    "openpyxl>=3.1.5",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.5",
@@ -64,6 +66,13 @@ exhaustive = false
 [[tool.importlinter.contracts]]
 name = "Core is pure"
 type = "forbidden"
-source_modules = ["fullscope.*.core"]
+source_modules = [
+    "fullscope.*.core",
+    # The importer core (#133): no layer names, same rule.
+    "fullscope.imports.read",
+    "fullscope.imports.profile",
+    "fullscope.imports.mask",
+    "fullscope.imports.caixabank",
+]
 forbidden_modules = ["sqlalchemy", "fastapi", "fullscope.*.service", "fullscope.*.routes"]
 allow_indirect_imports = true
