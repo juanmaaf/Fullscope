@@ -31,7 +31,8 @@ def _get(db: Session, rule_id: int) -> CategoryRule:
     return rule
 
 
-def _clean(db: Session, text: str, category_id: int) -> str:
+def _clean(db: Session, text: str, category_id: int, kept_category_id: int | None) -> str:
+    """A hidden category is refused only when it's newly chosen, as for entries."""
     text = text.strip()
     if not text:
         raise InvalidRule("Enter the text to look for.")
@@ -40,7 +41,7 @@ def _clean(db: Session, text: str, category_id: int) -> str:
     category = db.get(Category, category_id)
     if category is None:
         raise InvalidRule("No such category.")
-    if category.hidden:
+    if category.hidden and category.id != kept_category_id:
         raise InvalidRule("This category is hidden.")
     return text
 
@@ -50,7 +51,7 @@ def add_rule(db: Session, text: str, category_id: int) -> CategoryRule:
     last = db.scalar(select(func.max(CategoryRule.position)))
     rule = CategoryRule(
         position=(last + 1) if last is not None else 0,
-        text=_clean(db, text, category_id),
+        text=_clean(db, text, category_id, None),
         category_id=category_id,
         created_at=datetime.now(UTC),
     )
@@ -61,7 +62,8 @@ def add_rule(db: Session, text: str, category_id: int) -> CategoryRule:
 
 def change_rule(db: Session, rule_id: int, text: str, category_id: int) -> CategoryRule:
     rule = _get(db, rule_id)
-    rule.text, rule.category_id = _clean(db, text, category_id), category_id
+    rule.text = _clean(db, text, category_id, rule.category_id)
+    rule.category_id = category_id
     db.commit()
     return rule
 

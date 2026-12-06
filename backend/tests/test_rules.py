@@ -81,6 +81,17 @@ def test_empty_text_or_a_missing_or_hidden_category_is_refused(api: TestClient) 
     assert rules(api) == []
 
 
+def test_a_rule_keeps_a_category_hidden_after_it_was_made(api: TestClient) -> None:
+    food, fun = category(api, "Food"), category(api, "Fun")
+    rule_id = add_rule(api, "SHOP", food).json()["id"]
+    api.patch(f"/api/categories/{food}", json={"hidden": True})
+    kept = api.put(f"/api/rules/{rule_id}", json={"text": "STORE", "category_id": food})
+    assert (kept.status_code, kept.json()["text"]) == (200, "STORE")
+    api.put(f"/api/rules/{rule_id}", json={"text": "STORE", "category_id": fun})
+    back = api.put(f"/api/rules/{rule_id}", json={"text": "STORE", "category_id": food})
+    assert back.status_code == 422
+
+
 def test_reordering_needs_every_rule_once(api: TestClient) -> None:
     food = category(api, "Food")
     a, b, c = (add_rule(api, text, food).json()["id"] for text in ("A", "B", "C"))
