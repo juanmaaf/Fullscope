@@ -18,6 +18,7 @@ from fullscope.db import get_db
 from fullscope.entries.core import Template
 from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
+from fullscope.imports.match import Leg
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.profile import InvalidFile
 from fullscope.imports.suggest import Source, Suggestion, is_bizum
@@ -56,6 +57,16 @@ class BatchOut(BaseModel):
     created_at: datetime
 
 
+class PairOut(BaseModel):
+    """A transfer's other leg (#137): an open row of another import, or a transfer entry."""
+
+    row_id: int | None
+    entry_id: int | None
+    account_id: int
+    date: date
+    label: str | None  # the bank's text, if known
+
+
 class SuggestionOut(BaseModel):
     template: Template
     category_id: int | None
@@ -63,6 +74,7 @@ class SuggestionOut(BaseModel):
     source: Source
     rule_id: int | None  # source "rule"
     rule_text: str | None  # source "rule" or "built_in"
+    pair: PairOut | None  # source "transfer_match"
 
 
 class RowOut(BaseModel):
@@ -78,6 +90,7 @@ class RowOut(BaseModel):
     skipped: bool
     suggestion: SuggestionOut | None  # open rows only (#136)
     bizum: bool  # never suggested: always needs review
+    several_pairs: bool  # matches more than one transfer leg: the user chooses (#137)
 
 
 class BatchDetail(BatchOut):
@@ -114,7 +127,23 @@ def _batch(db: Session, batch: ImportBatch) -> BatchOut:
     )
 
 
-def _row(row: ImportRow, units: int, suggestion: Suggestion | None) -> RowOut:
+def _pair(leg: Leg) -> PairOut:
+    return PairOut(
+        row_id=leg.row_id,
+        entry_id=leg.entry_id,
+        account_id=leg.account_id,
+        date=leg.date,
+        label=leg.label,
+    )
+
+
+def _suggestion(suggestion: Suggestion) -> SuggestionOut:
+    pair = suggestion.pair
+    fields = {k: v for k, v in asdict(suggestion).items() if k != "pair"}
+    return SuggestionOut(**fields, pair=None if pair is None else _pair(pair))
+
+
+def _row(row: ImportRow, units: int, suggestion: Suggestion | None, tie: bool) -> RowOut:
     return RowOut(
         id=row.id,
         date=row.date,
@@ -126,8 +155,9 @@ def _row(row: ImportRow, units: int, suggestion: Suggestion | None) -> RowOut:
         conflict_with_id=row.conflict_with_id,
         entry_id=row.entry_id,
         skipped=row.skipped,
-        suggestion=None if suggestion is None else SuggestionOut(**asdict(suggestion)),
+        suggestion=None if suggestion is None else _suggestion(suggestion),
         bizum=is_bizum(row.label),
+        several_pairs=tie,
     )
 
 
@@ -168,7 +198,10 @@ def get_batch(batch_id: int, db: Db) -> BatchDetail:
 def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
     units = _units(db, batch)
     suggested = service.suggestions(db, batch)
-    rows = [_row(row, units, suggested.get(row.id)) for row in batch.rows]
+    rows = [
+        _row(row, units, suggested.by_row.get(row.id), row.id in suggested.ties)
+        for row in batch.rows
+    ]
     return BatchDetail(**_batch(db, batch).model_dump(), rows=rows)
 
 
@@ -180,6 +213,8 @@ class ChoiceIn(BaseModel):
     template: Template
     category_id: int | None = None
     to_account_id: int | None = None  # a transfer's other account
+    pair_row_id: int | None = None  # a transfer's other leg (#137): a row of another import
+    pair_entry_id: int | None = None  # or a transfer entry already there
 
 
 class ConfirmIn(BaseModel):
@@ -224,6 +259,17 @@ def unskip(batch_id: int, form: RowIds, db: Db) -> BatchDetail:
     return _changed(db, lambda: service.skip(db, batch_id, form.row_ids, skipped=False))
 
 
+@router.get("/api/imports/{batch_id}/rows/{row_id}/pairs")
+def pairs(batch_id: int, row_id: int, db: Db) -> list[PairOut]:
+    """What an open row can be paired with as a transfer: any date, nearest first, 10 at most."""
+    try:
+        return [_pair(leg) for leg in service.pairs(db, batch_id, row_id)]
+    except service.NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except InvalidImport as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
 @router.put("/api/imports/{batch_id}/closing-balance")
 def closing_balance(batch_id: int, form: ClosingBalanceIn, db: Db) -> ClosingBalanceOut:
     try:
@@ -246,7 +292,7 @@ def closing_balance(batch_id: int, form: ClosingBalanceIn, db: Db) -> ClosingBal
 
 @router.delete("/api/imports/{batch_id}", status_code=204)
 def undo(batch_id: int, db: Db) -> None:
-    """Delete the import with its entries and the balance record it created."""
+    """Delete the import with the entries it created and the balance record it created."""
     try:
         service.undo(db, batch_id)
     except service.NotFound as e:

@@ -149,6 +149,7 @@ def test_rows_come_with_suggestions_and_their_source(api: TestClient) -> None:
         "source": "rule",
         "rule_id": rule_id,
         "rule_text": "mercadona",
+        "pair": None,
     }
     built_in = by_label(batch, "COMISION MANTENIMIENTO")["suggestion"]
     assert (built_in["source"], built_in["category_id"]) == ("built_in", fees)
