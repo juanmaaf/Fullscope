@@ -12,6 +12,7 @@ from fullscope.balances.core import format_amount
 from fullscope.db import get_db
 from fullscope.entries import service
 from fullscope.entries.core import Template
+from fullscope.imports import service as imports
 from fullscope.journal.core import InvalidEntry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
@@ -55,8 +56,14 @@ class EntryRow(BaseModel):
     to_amount: str | None
 
 
+class BankText(BaseModel):
+    label: str
+    extra: str
+
+
 class EntryOut(EntryRow):
     postings: list[PostingOut]
+    bank_text: BankText | None  # the bank's text, for an entry confirmed from an import
 
 
 class EntryPage(BaseModel):
@@ -101,7 +108,9 @@ def _posting(db: Session, posting: Posting) -> PostingOut:
 
 def _out(db: Session, entry: Entry) -> EntryOut:
     postings = [_posting(db, p) for p in entry.postings]
-    return EntryOut(**_row(entry).model_dump(), postings=postings)
+    text = imports.bank_text(db, entry.id)
+    bank_text = None if text is None else BankText(label=text[0], extra=text[1])
+    return EntryOut(**_row(entry).model_dump(), postings=postings, bank_text=bank_text)
 
 
 def _draft(form: EntryIn) -> service.Draft:

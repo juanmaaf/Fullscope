@@ -1,7 +1,7 @@
 """Staging an import: exact minor units, row identity, the per-day balance check (ADR-0019)."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -9,6 +9,7 @@ from hashlib import sha256
 from itertools import groupby
 
 from fullscope.balances.core import MAX_MINOR
+from fullscope.entries.core import AccountRef, Form, Template
 
 
 class InvalidImport(ValueError):
@@ -37,6 +38,36 @@ def to_minor(amount: Decimal, minor_units: int) -> int:
     return int(scaled)
 
 
+_MONEY_IN = {Template.INCOME, Template.REFUND}
+_MONEY_OUT = {Template.EXPENSE}
+
+
+def form_for(
+    amount_minor: int,
+    account: AccountRef,
+    template: Template,
+    category_id: int | None = None,
+    to: AccountRef | None = None,
+) -> Form:
+    """The entry form for a staged row of `account`; check_form still applies (#135).
+
+    The row's sign must fit the template. A transfer goes out to `to` when the row is
+    negative, and comes in from it when positive.
+    """
+    if amount_minor == 0:
+        raise InvalidImport("A row of 0 can't become an entry.")
+    money_in = amount_minor > 0
+    if (template in _MONEY_IN and not money_in) or (template in _MONEY_OUT and money_in):
+        side = "money in" if money_in else "money out"
+        raise InvalidImport(f"This row is {side}: choose another kind of entry.")
+    if template == Template.TRANSFER:
+        if to is None or to.currency != account.currency:
+            raise InvalidImport("Choose an account in the same currency to transfer with.")
+        source, target = (to, account) if money_in else (account, to)
+        return Form(template, source, abs(amount_minor), None, target)
+    return Form(template, account, abs(amount_minor), category_id)
+
+
 def _normal(text: str) -> str:
     return " ".join(text.split())
 
@@ -60,8 +91,8 @@ def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
     return hashes
 
 
-def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
-    """Days whose movements don't add up to one of their balances; rows oldest first.
+def _day_closings(rows: Sequence[StagedRow]) -> Iterator[tuple[date, set[int]]]:
+    """Each day with its possible closing balances; rows oldest first. Empty: a miss.
 
     The bank's order within a day isn't trusted. A day opens at one of the previous day's
     possible closings. When none is known (the first day, or the day after a miss), any row
@@ -69,13 +100,23 @@ def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
     possible closings are its openings plus its amounts that equal one of its balances.
     """
     closings: set[int] = set()
-    misses: list[date] = []
     for day, group in groupby(rows, key=lambda row: row.date):
         day_rows = list(group)
         total = sum(row.amount_minor for row in day_rows)
         balances = {row.balance_minor for row in day_rows}
         openings = closings or {row.balance_minor - row.amount_minor for row in day_rows}
         closings = {opening + total for opening in openings} & balances
-        if not closings:
-            misses.append(day)
-    return misses
+        yield day, closings
+
+
+def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
+    """Days whose movements don't add up to one of their balances; rows oldest first."""
+    return [day for day, closings in _day_closings(rows) if not closings]
+
+
+def closing_balance(rows: Sequence[StagedRow]) -> int | None:
+    """The file's closing balance; None when its last day doesn't tell a single one (#135)."""
+    last = None
+    for _day, closings in _day_closings(rows):
+        last = closings
+    return next(iter(last)) if last is not None and len(last) == 1 else None
