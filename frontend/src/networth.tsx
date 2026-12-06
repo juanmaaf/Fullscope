@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Line as ChartLine, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatAmount, formatDate, formatNumber } from "./format";
+import { formatAmount, formatChange, formatDate, formatNumber } from "./format";
 import i18n from "./i18n";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
@@ -80,12 +80,14 @@ export function Breakdown({ summary }: { summary: Summary }) {
                 <td className="py-2 pr-6">{line.name}</td>
                 <td className="py-2 pr-6 whitespace-nowrap">
                   {line.balance === null || line.balance_date === null ? (
-                    t("netWorth.noBalance", { count: line.postings_count })
+                    t("netWorth.noBalance", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })
                   ) : (
                     <>
                       {t("netWorth.line", { balance: formatAmount(line.balance, line.currency), date: formatDate(line.balance_date) })}
                       {line.postings_count > 0 && (
-                        <span className="block text-muted">{t("netWorth.entriesSince", { count: line.postings_count })}</span>
+                        <span className="block text-muted">
+                          {t("netWorth.entriesSince", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })}
+                        </span>
                       )}
                     </>
                   )}

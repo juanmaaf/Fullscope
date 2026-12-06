@@ -18,6 +18,11 @@ export function formatAmount(value: string, currency: string, lang = i18n.langua
   return new Intl.NumberFormat(lang, { style: "currency", currency, signDisplay: "negative", ...digits(value) }).format(value as Decimal);
 }
 
+// A change to an amount: always signed ("+$20.00", "-$45.00"), so it can't be read as a balance.
+export function formatChange(value: string, currency: string, lang = i18n.language): string {
+  return new Intl.NumberFormat(lang, { style: "currency", currency, signDisplay: "exceptZero", ...digits(value) }).format(value as Decimal);
+}
+
 // The API's shares are already percentages ("99.3"): the "percent" unit doesn't multiply by 100.
 export function formatPercent(value: string, lang = i18n.language): string {
   return new Intl.NumberFormat(lang, { style: "unit", unit: "percent", ...digits(value) }).format(value as Decimal);

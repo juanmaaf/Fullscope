@@ -67,8 +67,8 @@ test("a line counts the entries after its balance, or says there is no balance y
   const entriesOnly = { ...brokerage, account_id: 5, name: "Wallet", balance: null, balance_date: null, postings: "20.00", postings_count: 1 };
   render(<Breakdown summary={{ ...summary, lines: [withEntries, entriesOnly] }} />);
   const [, first, second] = screen.getAllByRole("row");
-  expect(within(first).getAllByRole("cell")[1].textContent).toBe("$500.00 on Jan 15, 2026" + "2 entries since then");
-  expect(within(second).getAllByRole("cell")[1].textContent).toBe("No balance yet, 1 entry");
+  expect(within(first).getAllByRole("cell")[1].textContent).toBe("$500.00 on Jan 15, 2026" + "-$45.00 from 2 entries since then");
+  expect(within(second).getAllByRole("cell")[1].textContent).toBe("No balance yet: +$20.00 from 1 entry");
 });
 
 const DAY = 24 * 60 * 60 * 1000;
