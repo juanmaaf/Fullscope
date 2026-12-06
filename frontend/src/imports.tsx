@@ -61,6 +61,7 @@ const fromSuggestion = (s: Suggestion): Choice =>
     ? { template: s.template, to_account_id: s.to_account_id ?? undefined, pair: s.pair ?? undefined }
     : { template: s.template, category_id: s.category_id ?? undefined };
 const samePair = (a?: Pair, b?: Pair) => a?.row_id === b?.row_id && a?.entry_id === b?.entry_id;
+const pairKey = (pair: Pair) => (pair.row_id !== null ? `row-${pair.row_id}` : `entry-${pair.entry_id}`);
 const sameChoice = (a: Choice | undefined, b: Choice) =>
   a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id && samePair(a.pair, b.pair);
 // What confirm sends for a row: the pair as its id.
@@ -278,6 +279,10 @@ export function ImportView({ id }: { id: string }) {
     }
   }
 
+  // The pairs chosen on the other rows: one leg pairs once.
+  const takenPairs = (rowId: number) =>
+    new Set(Object.entries(choices).flatMap(([other, choice]) => (Number(other) !== rowId && choice.pair ? [pairKey(choice.pair)] : [])));
+
   // Confirm waits until every ticked row has its category or other account.
   const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
   const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
@@ -365,6 +370,7 @@ export function ImportView({ id }: { id: string }) {
                   <RowChoice
                     row={row}
                     pairsUrl={`/api/imports/${id}/rows/${row.id}/pairs`}
+                    taken={takenPairs(row.id)}
                     choice={choices[row.id]}
                     accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)}
                     categories={categories}
@@ -395,9 +401,9 @@ export function ImportView({ id }: { id: string }) {
   );
 }
 
-type RowChoiceProps = { row: Row; pairsUrl: string; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void };
+type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void };
 
-function RowChoice({ row, pairsUrl, choice, accounts, categories, onChoose }: RowChoiceProps) {
+function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoose }: RowChoiceProps) {
   const { t } = useTranslation();
   const templates = templatesFor(row.amount);
   const template = choice?.template ?? templates[0];
@@ -453,7 +459,7 @@ function RowChoice({ row, pairsUrl, choice, accounts, categories, onChoose }: Ro
       {row.several_pairs && !choice && <span className="text-sm text-muted">{t("imports.severalPairs")}</span>}
       {row.bizum && !choice && <span className="text-sm text-muted">{t("imports.bizum")}</span>}
       {(template === "transfer" || row.several_pairs) && (
-        <PairPicker url={pairsUrl} accounts={accounts} chosen={choice?.pair} onPick={(pair) => onChoose({ template: "transfer", to_account_id: pair.account_id, pair })} />
+        <PairPicker url={pairsUrl} taken={taken} accounts={accounts} chosen={choice?.pair} onPick={(pair) => onChoose({ template: "transfer", to_account_id: pair.account_id, pair })} />
       )}
     </span>
   );
@@ -470,7 +476,10 @@ function usePairText() {
 }
 
 // The rows and transfers this row can pair with, any date, nearest first; loaded when asked.
-function PairPicker({ url, accounts, chosen, onPick }: { url: string; accounts: Account[]; chosen?: Pair; onPick: (pair: Pair) => void }) {
+// Those chosen on other rows (`taken`) are left out.
+type PairPickerProps = { url: string; taken: Set<string>; accounts: Account[]; chosen?: Pair; onPick: (pair: Pair) => void };
+
+function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
   const { t } = useTranslation();
   const pairText = usePairText();
   const [pairs, setPairs] = useState<Pair[] | null>(null);
@@ -493,16 +502,22 @@ function PairPicker({ url, accounts, chosen, onPick }: { url: string; accounts: 
         )}
       </span>
     );
-  if (pairs.length === 0) return <span className="text-sm text-muted">{t("imports.noPairs")}</span>;
-  const key = (pair: Pair) => (pair.row_id !== null ? `row-${pair.row_id}` : `entry-${pair.entry_id}`);
-  const chosenKey = chosen ? key(chosen) : "";
+  const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
+  // The "Pair with" button is gone: the list takes the focus, an empty result is announced.
+  if (free.length === 0)
+    return (
+      <span role="status" className="text-sm text-muted">
+        {t("imports.noPairs")}
+      </span>
+    );
+  const chosenKey = chosen ? pairKey(chosen) : "";
   return (
-    <select aria-label={t("imports.pairWith")} value={pairs.some((p) => key(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(pairs.find((p) => key(p) === e.target.value)!)} className={input}>
+    <select autoFocus aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={input}>
       <option value="" disabled>
         {t("imports.choosePair")}
       </option>
-      {pairs.map((pair) => (
-        <option key={key(pair)} value={key(pair)}>
+      {free.map((pair) => (
+        <option key={pairKey(pair)} value={pairKey(pair)}>
           {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
         </option>
       ))}

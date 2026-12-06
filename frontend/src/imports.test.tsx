@@ -399,5 +399,21 @@ test("with nothing to pair with, the row says it waits", async () => {
   const shop = await shopRow();
   fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "transfer" } });
   fireEvent.click(within(shop).getByRole("button", { name: "Pair with" }));
-  expect(await within(shop).findByText("Nothing to pair with yet: it waits for the other import")).toBeTruthy();
+  expect((await within(shop).findByRole("status")).textContent).toBe("Nothing to pair with yet: it waits for the other import");
+});
+
+test("the list takes the focus, and a leg picked on one row isn't offered on another", async () => {
+  stubApi({
+    "GET /api/imports/5": withRows({ 52: { several_pairs: true }, 53: { several_pairs: true, conflict_with_id: null } }),
+    "GET /api/imports/5/rows/52/pairs": () => json([pairRow]),
+    "GET /api/imports/5/rows/53/pairs": () => json([pairRow]),
+  });
+  renderAt("/imports/5");
+  const [first, second] = (await screen.findAllByText("Matches more than one row: choose")).map((text) => text.closest("tr")!);
+  fireEvent.click(within(first).getByRole("button", { name: "Pair with" }));
+  const picker = await within(first).findByRole("combobox", { name: "Pair with" });
+  expect(document.activeElement).toBe(picker);
+  fireEvent.change(picker, { target: { value: "row-77" } });
+  fireEvent.click(within(second).getByRole("button", { name: "Pair with" }));
+  expect((await within(second).findByRole("status")).textContent).toBe("Nothing to pair with yet: it waits for the other import");
 });
