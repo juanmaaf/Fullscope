@@ -34,7 +34,7 @@ const batch = {
   row_count: 3,
   to_review: 2,
 };
-const row = { extra: "", conflict_with_id: null, entry_id: null, skipped: false, suggestion: null, bizum: false };
+const row = { extra: "", conflict_with_id: null, entry_id: null, skipped: false, suggestion: null, bizum: false, several_pairs: false };
 const detail = {
   ...batch,
   rows: [
@@ -336,4 +336,68 @@ test("Spanish reads naturally", async () => {
   renderAt("/imports/5");
   expect(await screen.findByText("Quedan 2 de 3 filas por revisar")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Deshacer la importación" })).toBeTruthy();
+});
+
+// Own transfers (#137)
+const pairRow = { row_id: 77, entry_id: null, account_id: 2, date: "2026-03-03", label: "TRANSFER FROM BANK" };
+const matched = { template: "transfer", category_id: null, to_account_id: 2, source: "transfer_match", rule_id: null, rule_text: null, pair: pairRow };
+
+async function transferRow() {
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Savings" });
+  return shop;
+}
+
+async function confirmed(calls: Call[]) {
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  return JSON.parse(calls.find((c) => c.path === "/api/imports/5/confirm")!.body as string);
+}
+
+test("a matched transfer fills its row, says what it matches, and confirm sends the pair", async () => {
+  const calls = stubApi({ "GET /api/imports/5": withRows({ 52: { suggestion: matched } }) });
+  renderAt("/imports/5");
+  const shop = await transferRow();
+  expect((within(shop).getByLabelText("Other account") as HTMLSelectElement).value).toBe("2");
+  expect(within(shop).getByText("Matches the Mar 3, 2026 row: TRANSFER FROM BANK")).toBeTruthy();
+  expect(await confirmed(calls)).toEqual({ rows: [{ row_id: 52, template: "transfer", to_account_id: 2, pair_row_id: 77 }] });
+});
+
+test("choosing the account by hand drops the pair", async () => {
+  const calls = stubApi({ "GET /api/imports/5": withRows({ 52: { suggestion: matched } }) });
+  renderAt("/imports/5");
+  const shop = await transferRow();
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "2" } });
+  expect(within(shop).queryByText(/Matches the/)).toBeNull();
+  expect(await confirmed(calls)).toEqual({ rows: [{ row_id: 52, template: "transfer", to_account_id: 2 }] });
+});
+
+test("a tie asks to choose, and the pair chosen by hand is sent", async () => {
+  const entryPair = { row_id: null, entry_id: 30, account_id: 2, date: "2026-03-01", label: null };
+  const calls = stubApi({
+    "GET /api/imports/5": withRows({ 52: { several_pairs: true } }),
+    "GET /api/imports/5/rows/52/pairs": () => json([pairRow, entryPair]),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  expect(within(shop).getByText("Matches more than one row: choose")).toBeTruthy();
+  fireEvent.click(within(shop).getByRole("button", { name: "Pair with" }));
+  const picker = await within(shop).findByRole("combobox", { name: "Pair with" });
+  expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "Choose the other side",
+    "Savings · Matches the Mar 3, 2026 row: TRANSFER FROM BANK",
+    "Savings · Matches the Mar 1, 2026 transfer in the journal",
+  ]);
+  fireEvent.change(picker, { target: { value: "entry-30" } });
+  expect((within(shop).getByLabelText("Kind of entry") as HTMLSelectElement).value).toBe("transfer");
+  expect(await confirmed(calls)).toEqual({ rows: [{ row_id: 52, template: "transfer", to_account_id: 2, pair_entry_id: 30 }] });
+});
+
+test("with nothing to pair with, the row says it waits", async () => {
+  stubApi({ "GET /api/imports/5/rows/52/pairs": () => json([]) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "transfer" } });
+  fireEvent.click(within(shop).getByRole("button", { name: "Pair with" }));
+  expect(await within(shop).findByText("Nothing to pair with yet: it waits for the other import")).toBeTruthy();
 });
