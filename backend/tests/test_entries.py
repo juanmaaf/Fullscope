@@ -1,10 +1,13 @@
 """Manual entry by template (#119). EUR base; amounts as the API takes them."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from fullscope.categories.models import Category
+from fullscope.db import SessionLocal
 from fullscope.entries.core import AccountRef, Form, Template, form_of, postings_for
 
 
@@ -273,3 +276,102 @@ def test_missing_entries_are_404(api: TestClient) -> None:
 )
 def test_the_form_is_rebuilt_from_its_postings(form: Form) -> None:
     assert form_of(form.template, postings_for(form)) == form
+
+
+# The journal list and posting codes (#120).
+
+
+def listed(client: TestClient, **params: Any) -> list[int]:
+    return [e["id"] for e in client.get("/api/entries", params=params).json()["entries"]]
+
+
+def expense(client: TestClient, account_id: int, category_id: int, on: str) -> int:
+    form = {"template": "expense", "account_id": account_id, "category_id": category_id}
+    return create(client, **form, amount="1.00", date=on).json()["id"]
+
+
+def test_the_journal_lists_newest_first_then_last_added_first(api: TestClient) -> None:
+    bank, food = account(api, "Bank"), category(api, "Food", "602")
+    march = expense(api, bank, food, "2026-03-01")
+    april_first = expense(api, bank, food, "2026-04-01")
+    april_second = expense(api, bank, food, "2026-04-01")
+    assert listed(api) == [april_second, april_first, march]
+
+
+def test_the_journal_lists_each_entry_by_its_form(api: TestClient) -> None:
+    bank, food = account(api, "Bank"), category(api, "Food", "602")
+    create(api, template="expense", account_id=bank, category_id=food, amount="12.34", note="Hi")
+    [row] = api.get("/api/entries").json()["entries"]
+    del row["id"]
+    assert row == {
+        "template": "expense",
+        "date": "2026-03-05",
+        "note": "Hi",
+        "account_id": bank,
+        "amount": "12.34",
+        "category_id": food,
+        "to_account_id": None,
+        "to_amount": None,
+    }
+
+
+def test_an_account_filter_includes_transfers_from_both_sides(api: TestClient) -> None:
+    bank, savings, other = account(api, "Bank"), account(api, "Savings"), account(api, "Other")
+    food = category(api, "Food", "602")
+    form = {"template": "transfer", "account_id": bank, "to_account_id": savings}
+    transfer = create(api, **form, amount="5.00").json()["id"]
+    from_savings = expense(api, savings, food, "2026-03-06")
+    expense(api, other, food, "2026-03-07")
+    assert listed(api, account_id=savings) == [from_savings, transfer]
+    assert listed(api, account_id=bank) == [transfer]
+
+
+def test_from_and_to_include_their_own_dates(api: TestClient) -> None:
+    bank, food = account(api, "Bank"), category(api, "Food", "602")
+    ids = [expense(api, bank, food, f"2026-03-0{day}") for day in (1, 2, 3, 4)]
+    assert listed(api, **{"from": "2026-03-02", "to": "2026-03-03"}) == [ids[2], ids[1]]
+
+
+def test_the_journal_comes_in_pages_of_100(api: TestClient) -> None:
+    bank, food = account(api, "Bank"), category(api, "Food", "602")
+    oldest = expense(api, bank, food, "2026-01-01")
+    for _ in range(100):
+        expense(api, bank, food, "2026-02-01")
+    first = api.get("/api/entries").json()
+    assert (len(first["entries"]), first["more"]) == (100, True)
+    assert oldest not in [e["id"] for e in first["entries"]]
+    last = api.get("/api/entries", params={"offset": 100}).json()
+    assert ([e["id"] for e in last["entries"]], last["more"]) == ([oldest], False)
+
+
+def codes(response: Any) -> set[tuple[Any, ...]]:
+    return {(p["code"], p["name"], p["amount"]) for p in response.json()["postings"]}
+
+
+def test_each_posting_shows_its_pgc_code_and_own_name(api: TestClient) -> None:
+    card, food = account(api, "Card", "credit_card"), category(api, "Food", "602")
+    response = create(api, template="expense", account_id=card, category_id=food, amount="45.00")
+    assert codes(response) == {("602", "Food", "45.00"), ("520.TC", "Card", "-45.00")}
+    assert codes(api.get(f"/api/entries/{response.json()['id']}")) == codes(response)
+
+
+def test_a_default_category_has_no_name_of_its_own(api: TestClient) -> None:
+    bank = account(api, "Bank")
+    with SessionLocal() as db:  # the autouse fixture emptied the migration's defaults
+        now = datetime.now(UTC)
+        default = Category(default_key="groceries", parent_code="602", hidden=False, created_at=now)
+        db.add(default)
+        db.commit()
+        groceries = default.id
+    response = create(
+        api, template="expense", account_id=bank, category_id=groceries, amount="1.00"
+    )
+    assert codes(response) == {("602", None, "1.00"), ("572", "Bank", "-1.00")}
+
+
+def test_an_exchange_leg_shows_its_own_code(api: TestClient) -> None:
+    bank, dollars = account(api, "Bank"), account(api, "Dollars", currency="USD")
+    form = {"template": "transfer", "account_id": bank, "to_account_id": dollars}
+    response = create(api, **form, amount="100.00", to_amount="110.00")
+    found = {(code, name) for code, name, _ in codes(response)}
+    assert {("572", "Bank"), ("572", "Dollars"), ("135.EUR", None), ("135.USD", None)} == found

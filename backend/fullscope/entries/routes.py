@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from fullscope.db import get_db
 from fullscope.entries import service
 from fullscope.entries.core import Template
 from fullscope.journal.core import InvalidEntry
-from fullscope.journal.models import Entry
+from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 
 router = APIRouter(prefix="/api/entries", tags=["entries"], dependencies=[Depends(require_session)])
@@ -35,11 +35,15 @@ class PostingOut(BaseModel):
     account_id: int | None
     system_code: str | None
     category_id: int | None
+    code: str  # the PGC code shown (ADR-0016)
+    name: str | None  # the user's own name; None: the frontend translates it
     currency: str
     amount: str  # positive = debit
 
 
-class EntryOut(BaseModel):
+class EntryRow(BaseModel):
+    """An entry as its form: the journal lists these."""
+
     id: int
     template: Template
     date: date
@@ -49,17 +53,25 @@ class EntryOut(BaseModel):
     category_id: int | None
     to_account_id: int | None
     to_amount: str | None
+
+
+class EntryOut(EntryRow):
     postings: list[PostingOut]
+
+
+class EntryPage(BaseModel):
+    entries: list[EntryRow]
+    more: bool  # older entries remain: ask again with a larger offset
 
 
 def _money(minor: int, currency: str) -> str:
     return format_amount(minor, MINOR_UNITS[currency])
 
 
-def _out(entry: Entry) -> EntryOut:
+def _row(entry: Entry) -> EntryRow:
     form = service.form_of_entry(entry)
     to = form.to_account
-    return EntryOut(
+    return EntryRow(
         id=entry.id,
         template=form.template,
         date=entry.date,
@@ -71,17 +83,25 @@ def _out(entry: Entry) -> EntryOut:
         to_amount=None
         if to is None or form.to_amount_minor is None
         else _money(form.to_amount_minor, to.currency),
-        postings=[
-            PostingOut(
-                account_id=p.account_id,
-                system_code=p.system_code,
-                category_id=p.category_id,
-                currency=p.currency,
-                amount=_money(p.amount_minor, p.currency),
-            )
-            for p in entry.postings
-        ],
     )
+
+
+def _posting(db: Session, posting: Posting) -> PostingOut:
+    code, name = service.code_and_name(db, posting)
+    return PostingOut(
+        account_id=posting.account_id,
+        system_code=posting.system_code,
+        category_id=posting.category_id,
+        code=code,
+        name=name,
+        currency=posting.currency,
+        amount=_money(posting.amount_minor, posting.currency),
+    )
+
+
+def _out(db: Session, entry: Entry) -> EntryOut:
+    postings = [_posting(db, p) for p in entry.postings]
+    return EntryOut(**_row(entry).model_dump(), postings=postings)
 
 
 def _draft(form: EntryIn) -> service.Draft:
@@ -100,15 +120,28 @@ def _draft(form: EntryIn) -> service.Draft:
 @router.post("", status_code=201)
 def create_entry(form: EntryIn, db: Db) -> EntryOut:
     try:
-        return _out(service.create_entry(db, _draft(form)))
+        return _out(db, service.create_entry(db, _draft(form)))
     except InvalidEntry as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.get("")
+def list_entries(
+    db: Db,
+    account_id: int | None = None,
+    start: Annotated[date | None, Query(alias="from")] = None,
+    end: Annotated[date | None, Query(alias="to")] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> EntryPage:
+    """Newest first, a page at a time; `from` and `to` include their own dates."""
+    entries, more = service.list_entries(db, account_id, start, end, offset)
+    return EntryPage(entries=[_row(e) for e in entries], more=more)
 
 
 @router.get("/{entry_id}")
 def get_entry(entry_id: int, db: Db) -> EntryOut:
     try:
-        return _out(service.get_entry(db, entry_id))
+        return _out(db, service.get_entry(db, entry_id))
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail="No such entry.") from e
 
@@ -116,7 +149,7 @@ def get_entry(entry_id: int, db: Db) -> EntryOut:
 @router.put("/{entry_id}")
 def replace_entry(entry_id: int, form: EntryIn, db: Db) -> EntryOut:
     try:
-        return _out(service.replace_entry(db, entry_id, _draft(form)))
+        return _out(db, service.replace_entry(db, entry_id, _draft(form)))
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail="No such entry.") from e
     except InvalidEntry as e:
