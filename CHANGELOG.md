@@ -4,12 +4,19 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 
 - Entries: record an expense, income, refund or transfer from the overview or an account's page. Net worth adds the entries dated after each account's latest balance; a transfer between currencies asks for both amounts.
-- Export and import include categories and entries (format version 2). Older version 1 files still import.
 - Journal: every entry, newest first, filtered by account and dates. Opening one shows each line with its PGC code, debit and credit. An account's page links to its entries.
-- Settings → Categories: 24 default income and expense categories, each on a line of the income statement. Rename, add, hide, move to another line, merge or delete them. Upgrading adds the defaults; nothing to do.
+- Settings → Categories: 24 default income and expense categories, each on a line of the income statement. Rename, add, hide, move to another line, merge or delete them.
+- Export and import include categories and entries ([format](docs/using/export-format.md) version 2). Exports from earlier versions still import.
+
+### Changed
+
+- Net worth is now worked out from a double-entry journal kept behind the scenes ([ADR-0015](docs/adr/0015-financial-model-hidden-double-entry-journal.md)). Upgrading creates it and the default categories at startup; every figure you had stays the same. Nothing to do.
+- The documentation is grouped by reader, starting at [docs/README.md](docs/README.md).
 
 ## [0.2.0] - 2026-12-05
 
@@ -44,6 +51,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/using/export-format.md)).
 
-[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.3.0
 [0.2.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.2.0
 [0.1.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.1.0
