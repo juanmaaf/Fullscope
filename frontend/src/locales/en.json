@@ -149,6 +149,32 @@
     "categoriesHint": "Your names for income and expenses.",
     "categoriesLink": "Manage categories"
   },
+  "entry": {
+    "newTitle": "New entry",
+    "editTitle": "Edit entry",
+    "add": "Add an entry",
+    "what": "What happened?",
+    "templates": {
+      "expense": "Expense",
+      "income": "Income",
+      "refund": "Refund",
+      "transfer": "Transfer"
+    },
+    "date": "Date",
+    "account": "Account",
+    "from": "From",
+    "to": "To",
+    "category": "Category",
+    "amount": "Amount in {{currency}}",
+    "amountSent": "Amount sent, in {{currency}}",
+    "amountReceived": "Amount received, in {{currency}}",
+    "note": "Note (optional)",
+    "balanceOnDate": "{{account}} already has a balance on {{date}}. That balance includes this entry, so net worth on that date won't change.",
+    "save": "Save entry",
+    "confirmDelete": "Delete this entry?",
+    "notFound": "Entry not found",
+    "noAccounts": "Add an account before recording entries."
+  },
   "categories": {
     "title": "Categories",
     "intro": "Your names for income and expenses. Each one sits on a line of the income statement, which decides where it's counted.",
