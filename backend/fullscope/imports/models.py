@@ -1,0 +1,52 @@
+"""Import batches and their staged rows (ADR-0019). Rows become entries in #135."""
+
+from datetime import date, datetime
+
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from fullscope.db import Base
+
+
+class ImportBatch(Base):
+    __tablename__ = "import_batch"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The database deletes an account's batches with it.
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    source: Mapped[str] = mapped_column(String(30))  # a key of service.SOURCES
+    first_date: Mapped[date]  # the file's period, all rows included
+    last_date: Mapped[date]
+    # ISO dates whose movements miss the file's running balance. Checked on the whole file
+    # at upload: the rows already imported aren't stored again, so they can't be rechecked.
+    balance_misses: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rows: Mapped[list[ImportRow]] = relationship(
+        cascade="all, delete-orphan", order_by="ImportRow.position"
+    )
+
+
+class ImportRow(Base):
+    __tablename__ = "import_row"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The database deletes a batch's rows with it.
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("import_batch.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]  # in the file, oldest first
+    date: Mapped[date]
+    value_date: Mapped[date]
+    # The bank's text, masked (#133); never changed after the upload.
+    label: Mapped[str] = mapped_column(Text)
+    extra: Mapped[str] = mapped_column(Text)
+    # Integer minor units of the account's currency (ADR-0004).
+    amount_minor: Mapped[int]
+    balance_minor: Mapped[int]
+    hash: Mapped[str] = mapped_column(String(64), unique=True)  # core.row_hashes
+    # An earlier imported row with the same date, amount and label: the user decides (#135).
+    conflict_with_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_row.id", ondelete="SET NULL")
+    )
