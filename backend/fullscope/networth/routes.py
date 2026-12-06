@@ -28,8 +28,10 @@ class LineOut(BaseModel):
     name: str
     kind: Kind
     currency: str
-    balance_date: date
-    balance: str  # in the account's currency
+    balance_date: date | None  # None: no balance yet, postings only
+    balance: str | None  # in the account's currency
+    postings: str  # the postings after the balance, as they change the amount
+    postings_count: int
     rate: str | None
     rate_date: date | None
     value: str | None  # in the base currency; None when the rate is missing
@@ -91,7 +93,11 @@ def _out(result: core.NetWorth) -> NetWorthOut:
                 kind=line.kind,
                 currency=line.currency,
                 balance_date=line.balance_date,
-                balance=_money(line.balance_minor, line.currency),
+                balance=None
+                if line.balance_minor is None
+                else _money(line.balance_minor, line.currency),
+                postings=_money(line.postings_minor, line.currency),
+                postings_count=line.postings_count,
                 rate=line.rate,
                 rate_date=line.rate_date,
                 value=None if line.value_minor is None else _money(line.value_minor, base),

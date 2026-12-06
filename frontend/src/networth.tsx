@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Line as ChartLine, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { formatAmount, formatDate, formatNumber } from "./format";
+import { formatAmount, formatChange, formatDate, formatNumber } from "./format";
 import i18n from "./i18n";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
@@ -9,8 +9,10 @@ type Line = {
   name: string;
   kind: "asset" | "liability";
   currency: string;
-  balance_date: string;
-  balance: string;
+  balance_date: string | null; // null: no balance yet, entries only
+  balance: string | null;
+  postings: string; // the entries after the balance, in the account's currency
+  postings_count: number;
   rate: string | null;
   rate_date: string | null;
   value: string | null;
@@ -77,7 +79,18 @@ export function Breakdown({ summary }: { summary: Summary }) {
               <tr key={line.account_id} className="border-b border-border last:border-0">
                 <td className="py-2 pr-6">{line.name}</td>
                 <td className="py-2 pr-6 whitespace-nowrap">
-                  {t("netWorth.line", { balance: formatAmount(line.balance, line.currency), date: formatDate(line.balance_date) })}
+                  {line.balance === null || line.balance_date === null ? (
+                    t("netWorth.noBalance", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })
+                  ) : (
+                    <>
+                      {t("netWorth.line", { balance: formatAmount(line.balance, line.currency), date: formatDate(line.balance_date) })}
+                      {line.postings_count > 0 && (
+                        <span className="block text-muted">
+                          {t("netWorth.entriesSince", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </td>
                 <td className="py-2 pr-6 whitespace-nowrap text-muted">
                   {line.rate && line.rate_date && t("netWorth.rate", { rate: formatNumber(line.rate), date: formatDate(line.rate_date) })}

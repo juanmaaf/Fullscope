@@ -11,6 +11,8 @@ const brokerage = {
   currency: "USD",
   balance_date: "2026-01-15",
   balance: "500.00",
+  postings: "0.00",
+  postings_count: 0,
   rate: "0.92",
   rate_date: "2026-01-01",
   value: "460.00",
@@ -58,6 +60,15 @@ test("a liability line shows a negative amount; a line without a rate says so", 
   render(<Breakdown summary={{ ...summary, lines: [loan, noRate] }} />);
   expect(screen.getByText("-€300.00")).toBeTruthy();
   expect(screen.getByText("no rate")).toBeTruthy();
+});
+
+test("a line counts the entries after its balance, or says there is no balance yet", () => {
+  const withEntries = { ...brokerage, postings: "-45.00", postings_count: 2 };
+  const entriesOnly = { ...brokerage, account_id: 5, name: "Wallet", balance: null, balance_date: null, postings: "20.00", postings_count: 1 };
+  render(<Breakdown summary={{ ...summary, lines: [withEntries, entriesOnly] }} />);
+  const [, first, second] = screen.getAllByRole("row");
+  expect(within(first).getAllByRole("cell")[1].textContent).toBe("$500.00 on Jan 15, 2026" + "-$45.00 from 2 entries since then");
+  expect(within(second).getAllByRole("cell")[1].textContent).toBe("No balance yet: +$20.00 from 1 entry");
 });
 
 const DAY = 24 * 60 * 60 * 1000;
