@@ -17,7 +17,7 @@ How does Fullscope import bank and broker files, recognise rows it already has a
 | A. A parser profile per source; rows land in staging and become entries only when the user confirms | Each source's quirks handled in tested code; nothing unconfirmed reaches the statements | None | Medium: one small profile per source, a staging table | None | A bank that changes its layout breaks its profile until a release fixes it |
 | B. A profile per source; rows become entries at once, marked "to review" (Firefly III, Actual) | Fewer tables | None | Low | None | Unconfirmed guesses show in statements; undoing a bad import deletes entries |
 | C. Generic column mapping chosen by the user for each file | No code per source | The user maps columns and formats | Low | None | A wrong number format turns 1,004.19 into 1.00419; no account or header detection |
-| D. A third-party importer framework (Beancount importers, ofxstatement plugins) | Reuses parsers (beancount-caixabank, myinvestor-importer-addon exist) | None | High: small third-party projects we can't fix | The framework's model | Staging, identity and transfer matching are still ours to build |
+| D. Third-party importers (Beancount importers, ofxstatement plugins, Wealthfolio add-ons) | Reuses parsers (beancount-caixabank; myinvestor-importer-addon, a Wealthfolio add-on) | None | High: small third-party projects we can't fix | The framework's model | Staging, identity and transfer matching are still ours to build |
 
 No option makes an outbound call.
 
