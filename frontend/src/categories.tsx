@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { send, useList } from "./api";
+import { attempt, send, useList } from "./api";
 import i18n from "./i18n";
 import en from "./locales/en.json";
 
@@ -47,11 +47,19 @@ function LineSelect({ lines, value }: { lines: Line[]; value?: string }) {
   );
 }
 
-type Change = (request: Promise<Response>) => Promise<boolean>;
-
-function CategoryRow({ category, all, onChange }: { category: Category; all: Category[]; onChange: Change }) {
+function CategoryRow({ category, all, reload }: { category: Category; all: Category[]; reload: () => void }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+
+  // A refused change shows its reason under this row, not at the top of the page.
+  async function onChange(request: Promise<Response>): Promise<boolean> {
+    const message = await attempt(request);
+    setError(message);
+    if (!message) reload();
+    return !message;
+  }
+
   const name = categoryName(category);
   const path = `/api/categories/${category.id}`;
   const expense = isExpense(category.parent_code);
@@ -135,11 +143,16 @@ function CategoryRow({ category, all, onChange }: { category: Category; all: Cat
           </button>
         )}
       </div>
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
 
-function Side({ title, lines, categories, onChange }: { title: string; lines: Line[]; categories: Category[]; onChange: Change }) {
+function Side({ title, lines, categories, reload }: { title: string; lines: Line[]; categories: Category[]; reload: () => void }) {
   const { t } = useTranslation();
   const used = lines.filter((line) => categories.some((c) => c.parent_code === line));
   return (
@@ -153,7 +166,7 @@ function Side({ title, lines, categories, onChange }: { title: string; lines: Li
             {categories
               .filter((c) => c.parent_code === line)
               .map((category) => (
-                <CategoryRow key={category.id} category={category} all={categories} onChange={onChange} />
+                <CategoryRow key={category.id} category={category} all={categories} reload={reload} />
               ))}
           </ul>
         </div>
@@ -164,7 +177,7 @@ function Side({ title, lines, categories, onChange }: { title: string; lines: Li
 
 export function Categories() {
   const { t } = useTranslation();
-  const { items: categories, error, loaded, change } = useList<Category>("/api/categories");
+  const { items: categories, error, loaded, change, reload } = useList<Category>("/api/categories");
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,8 +206,8 @@ export function Categories() {
       </section>
       {loaded && (
         <>
-          <Side title={t("categories.expenses")} lines={LINES.filter(isExpense)} categories={categories} onChange={change} />
-          <Side title={t("categories.income")} lines={LINES.filter((line) => !isExpense(line))} categories={categories} onChange={change} />
+          <Side title={t("categories.expenses")} lines={LINES.filter(isExpense)} categories={categories} reload={reload} />
+          <Side title={t("categories.income")} lines={LINES.filter((line) => !isExpense(line))} categories={categories} reload={reload} />
         </>
       )}
     </div>

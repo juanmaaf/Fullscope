@@ -107,6 +107,18 @@ test("a refused change shows the server's reason", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("A category named 'Pets' already exists.");
 });
 
+test("a refused rename shows its reason under the row", async () => {
+  stubApi([groceries, salary], json({ detail: "A category named 'Groceries' already exists." }, 409));
+  render(<Categories />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Nómina ACME" }));
+  const input = screen.getByDisplayValue("Nómina ACME");
+  fireEvent.change(input, { target: { value: "Groceries" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("A category named 'Groceries' already exists.");
+  expect(alert.closest("li")).toBe(input.closest("li"));
+});
+
 test("every statement line and default category has an English and a Spanish name", () => {
   expect(Object.keys(es.categoryLines)).toEqual(Object.keys(en.categoryLines));
   expect(Object.keys(es.categoryNames)).toEqual(Object.keys(en.categoryNames));
