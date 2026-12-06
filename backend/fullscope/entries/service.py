@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
@@ -173,7 +173,12 @@ def list_entries(
     offset: int = 0,
 ) -> tuple[list[Entry], bool]:
     """A page of entries, newest first, then last added first; True if older ones remain."""
-    query = select(Entry).order_by(Entry.date.desc(), Entry.id.desc())
+    # Postings in one query, not one per entry: each row is built from them.
+    query = (
+        select(Entry)
+        .options(selectinload(Entry.postings))
+        .order_by(Entry.date.desc(), Entry.id.desc())
+    )
     if account_id is not None:
         query = query.where(Entry.postings.any(Posting.account_id == account_id))
     if start is not None:
