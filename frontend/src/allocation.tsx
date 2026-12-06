@@ -22,7 +22,7 @@ type SideProps = { title: string; groups: Group[]; currency: string; kind: "asse
 
 function Side({ title, groups, currency, kind }: SideProps) {
   if (groups.length === 0) return null;
-  // Assets in ink, liabilities in their own colour; every row also has its label (docs/design.md).
+  // Assets in ink, liabilities in their own colour; every row also has its label (docs/design/design.md).
   const bar = kind === "liability" ? "bg-liability" : "bg-text";
   return (
     <div className="flex flex-col gap-2">

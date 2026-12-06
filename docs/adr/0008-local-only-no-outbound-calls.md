@@ -30,5 +30,5 @@ Chosen option: "No outbound calls by default", because the product's promise is 
 
 ## More Information
 
-* A feature that calls out (exchange rates, prices, bank sync) needs its own ADR, an off-by-default setting, and a line in docs/self-hosting.md.
+* A feature that calls out (exchange rates, prices, bank sync) needs its own ADR, an off-by-default setting, and a line in docs/using/self-hosting.md.
 * GitHub hosts only the code and CI, never user data.

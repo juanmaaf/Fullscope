@@ -13,7 +13,7 @@ body:
     id: context
     attributes:
       label: Context and constraints
-      description: What forces the decision now; relevant principles in docs/vision.md and existing ADRs.
+      description: What forces the decision now; relevant principles in docs/product/vision.md and existing ADRs.
     validations:
       required: true
   - type: textarea

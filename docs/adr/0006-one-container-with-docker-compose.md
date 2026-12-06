@@ -27,7 +27,7 @@ Chosen option: "One image with Docker Compose", because it's the least a self-ho
 
 * Good, because migrations run at container start (`alembic upgrade head`), so updating is `git pull && docker compose up --build -d`.
 * Good, because the container runs as a non-root user and publishes on 127.0.0.1 only.
-* Bad, because a failed migration stops startup. That's intended: back up first (docs/self-hosting.md).
+* Bad, because a failed migration stops startup. That's intended: back up first (docs/using/self-hosting.md).
 
 ## More Information
 
