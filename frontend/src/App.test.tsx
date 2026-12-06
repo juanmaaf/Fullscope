@@ -118,6 +118,7 @@ test.each([
   ["/accounts/1", "Savings", "Balances", "Accounts"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
   ["/settings", "Settings", "Export", "Settings"],
+  ["/settings/categories", "Categories", "Add a category", "Settings"],
 ])("%s shows its title, its content and marks its link", async (url, title, section, link) => {
   signedInAt(url);
   expect(await screen.findByRole("heading", { level: 2, name: section })).toBeTruthy();
