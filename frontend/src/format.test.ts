@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { formatAmount, formatChange, formatDate, formatNumber, formatPercent, parseAmount } from "./format";
+import { amountInput, formatAmount, formatChange, formatDate, formatNumber, formatPercent, parseAmount } from "./format";
 
 // Exchange rates (#43 addendum): plain decimals, exactly the API's digits.
 test.each([
@@ -65,6 +65,13 @@ test.each([
 ])("amount %s %s", (value, currency, en, es) => {
   expect(formatAmount(value, currency, "en")).toBe(nbsp(en));
   expect(formatAmount(value, currency, "es")).toBe(nbsp(es));
+});
+
+test("an amount goes back into a form as the language types it, and parses to the same value", () => {
+  expect(amountInput("1234.56", "en")).toBe("1234.56");
+  expect(amountInput("1234.56", "es")).toBe("1234,56");
+  expect(amountInput("-5", "es")).toBe("-5");
+  expect(parseAmount(amountInput("1234.56", "es"), "es")).toEqual({ value: "1234.56" });
 });
 
 test("a change is always signed, except zero", () => {

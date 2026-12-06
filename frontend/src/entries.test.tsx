@@ -1,0 +1,186 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+import type { Category } from "./categories";
+import { EditEntry, EntryForm, type Entry } from "./entries";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const accounts = [
+  { id: 1, name: "Bank", type: "cash", kind: "asset", currency: "EUR" },
+  { id: 2, name: "Savings", type: "cash", kind: "asset", currency: "EUR" },
+  { id: 3, name: "Dollars", type: "cash", kind: "asset", currency: "USD" },
+];
+const categories: Category[] = [
+  { id: 10, default_key: "groceries", name: null, parent_code: "602", hidden: false, posting_count: 0 },
+  { id: 11, default_key: null, name: "Old", parent_code: "629", hidden: true, posting_count: 0 },
+  { id: 20, default_key: "salary", name: null, parent_code: "705", hidden: false, posting_count: 0 },
+];
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+// GETs by path; any change gets `changeResponse`.
+function stubApi(gets: Record<string, unknown> = {}, changeResponse: Response = json({ id: 99 }, 201)) {
+  const all: Record<string, unknown> = { "/api/accounts": accounts, "/api/categories": categories, ...gets };
+  const fetchMock = vi.fn((path: string, init?: RequestInit) =>
+    Promise.resolve(init?.method ? changeResponse : path in all ? json(all[path]) : json([])),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function renderForm(ui: React.ReactNode) {
+  render(
+    <MemoryRouter initialEntries={["/form"]}>
+      <Routes>
+        <Route path="/form" element={ui} />
+        <Route path="/accounts/:id" element={<p>Account page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function sent(fetchMock: ReturnType<typeof stubApi>, method: string): unknown {
+  const call = fetchMock.mock.calls.find(([, init]) => init?.method === method);
+  return call && JSON.parse(String(call[1]?.body));
+}
+
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+test("an expense posts the form for the account it was opened from, then returns to it", async () => {
+  const fetchMock = stubApi();
+  renderForm(<EntryForm accountId={2} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  type("Date", "2026-03-05");
+  type("Amount in EUR", "12.34");
+  type("Note (optional)", "Market");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  expect(await screen.findByText("Account page")).toBeTruthy();
+  expect(sent(fetchMock, "POST")).toEqual({
+    template: "expense",
+    date: "2026-03-05",
+    note: "Market",
+    account_id: 2,
+    amount: "12.34",
+    category_id: 10,
+  });
+});
+
+test("each template offers only its own kind of category, never a hidden one", async () => {
+  stubApi();
+  renderForm(<EntryForm />);
+  const options = async () => [...(await screen.findByLabelText<HTMLSelectElement>("Category")).options].map((o) => o.text);
+  expect(await options()).toEqual(["Groceries"]);
+  fireEvent.click(screen.getByLabelText("Income"));
+  expect(await options()).toEqual(["Salary"]);
+  fireEvent.click(screen.getByLabelText("Refund"));
+  expect(await options()).toEqual(["Groceries"]);
+});
+
+test("a transfer in one currency asks for one amount", async () => {
+  const fetchMock = stubApi();
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText("Transfer"));
+  type("To", "2");
+  type("Amount in EUR", "500");
+  expect(screen.queryByLabelText(/Amount received/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toMatchObject({ template: "transfer", account_id: 1, to_account_id: 2, amount: "500" });
+  expect(sent(fetchMock, "POST")).not.toHaveProperty("to_amount");
+});
+
+test("a transfer across currencies asks for the amount received too", async () => {
+  const fetchMock = stubApi();
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText("Transfer"));
+  type("To", "3");
+  type("Amount sent, in EUR", "900");
+  type("Amount received, in USD", "1000");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toMatchObject({ account_id: 1, to_account_id: 3, amount: "900", to_amount: "1000" });
+});
+
+test("a typo in the amount is caught before sending", async () => {
+  const fetchMock = stubApi();
+  renderForm(<EntryForm />);
+  await screen.findByRole("option", { name: "Groceries" });
+  type("Amount in EUR", "12,345");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Leave out thousands separators: 12500, not 12,500.");
+  expect(sent(fetchMock, "POST")).toBeUndefined();
+});
+
+test("the server's reason shows when it refuses", async () => {
+  stubApi({}, json({ detail: "This currency has 2 decimals at most." }, 422));
+  renderForm(<EntryForm />);
+  await screen.findByRole("option", { name: "Groceries" });
+  type("Amount in EUR", "1");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("This currency has 2 decimals at most.");
+});
+
+test("a date with a balance warns that the balance already includes the entry", async () => {
+  stubApi({ "/api/accounts/1/balances": [{ date: "2026-03-05", amount: "1000.00" }] });
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  type("Date", "2026-03-04");
+  expect(screen.queryByText(/already has a balance/)).toBeNull();
+  type("Date", "2026-03-05");
+  expect((await screen.findByText(/already has a balance/)).textContent).toBe(
+    "Bank already has a balance on Mar 5, 2026. That balance includes this entry, so net worth on that date won't change.",
+  );
+});
+
+const entry: Entry = {
+  id: 7,
+  template: "expense",
+  date: "2026-03-05",
+  note: "Market",
+  account_id: 1,
+  amount: "12.34",
+  category_id: 11,
+  to_account_id: null,
+  to_amount: null,
+};
+
+test("editing keeps the template and the hidden category it already uses", async () => {
+  const fetchMock = stubApi({ "/api/entries/7": entry }, json(entry));
+  renderForm(<EditEntry id="7" />);
+  expect(await screen.findByDisplayValue("12.34")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Income").disabled).toBe(true);
+  expect(screen.getByLabelText<HTMLSelectElement>("Category").value).toBe("11");
+  type("Amount in EUR", "20");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  await screen.findByText("Account page");
+  expect(fetchMock).toHaveBeenCalledWith("/api/entries/7", expect.objectContaining({ method: "PUT" }));
+  expect(sent(fetchMock, "PUT")).toMatchObject({ amount: "20", category_id: 11, note: "Market" });
+});
+
+test("deleting asks first", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const fetchMock = stubApi({ "/api/entries/7": entry }, new Response(null, { status: 204 }));
+  renderForm(<EditEntry id="7" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(confirm).toHaveBeenCalledWith("Delete this entry?");
+  expect(sent(fetchMock, "DELETE")).toBeUndefined();
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await screen.findByText("Account page");
+  expect(fetchMock).toHaveBeenCalledWith("/api/entries/7", expect.objectContaining({ method: "DELETE" }));
+});
+
+test("a missing entry says so", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(json({ detail: "No such entry." }, 404))));
+  renderForm(<EditEntry id="404" />);
+  expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Entry not found");
+});
