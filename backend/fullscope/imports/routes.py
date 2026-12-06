@@ -4,6 +4,7 @@ Amounts travel as decimal strings, never JSON numbers (no floats).
 """
 
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -19,6 +20,7 @@ from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.profile import InvalidFile
+from fullscope.imports.suggest import Source, Suggestion, is_bizum
 from fullscope.money.currencies import MINOR_UNITS
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -54,6 +56,15 @@ class BatchOut(BaseModel):
     created_at: datetime
 
 
+class SuggestionOut(BaseModel):
+    template: Template
+    category_id: int | None
+    to_account_id: int | None  # a transfer's other account
+    source: Source
+    rule_id: int | None  # source "rule"
+    rule_text: str | None  # source "rule" or "built_in"
+
+
 class RowOut(BaseModel):
     id: int
     date: date
@@ -65,6 +76,8 @@ class RowOut(BaseModel):
     conflict_with_id: int | None
     entry_id: int | None  # confirmed
     skipped: bool
+    suggestion: SuggestionOut | None  # open rows only (#136)
+    bizum: bool  # never suggested: always needs review
 
 
 class BatchDetail(BatchOut):
@@ -101,7 +114,7 @@ def _batch(db: Session, batch: ImportBatch) -> BatchOut:
     )
 
 
-def _row(row: ImportRow, units: int) -> RowOut:
+def _row(row: ImportRow, units: int, suggestion: Suggestion | None) -> RowOut:
     return RowOut(
         id=row.id,
         date=row.date,
@@ -113,6 +126,8 @@ def _row(row: ImportRow, units: int) -> RowOut:
         conflict_with_id=row.conflict_with_id,
         entry_id=row.entry_id,
         skipped=row.skipped,
+        suggestion=None if suggestion is None else SuggestionOut(**asdict(suggestion)),
+        bizum=is_bizum(row.label),
     )
 
 
@@ -152,7 +167,8 @@ def get_batch(batch_id: int, db: Db) -> BatchDetail:
 
 def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
     units = _units(db, batch)
-    rows = [_row(row, units) for row in batch.rows]
+    suggested = service.suggestions(db, batch)
+    rows = [_row(row, units, suggested.get(row.id)) for row in batch.rows]
     return BatchDetail(**_batch(db, batch).model_dump(), rows=rows)
 
 

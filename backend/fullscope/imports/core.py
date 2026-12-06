@@ -68,7 +68,7 @@ def form_for(
     return Form(template, account, abs(amount_minor), category_id)
 
 
-def _normal(text: str) -> str:
+def normal_text(text: str) -> str:
     return " ".join(text.split())
 
 
@@ -81,8 +81,8 @@ def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
             account_id,
             row.date.isoformat(),
             row.value_date.isoformat(),
-            _normal(row.label),
-            _normal(row.extra),
+            normal_text(row.label),
+            normal_text(row.extra),
             row.amount_minor,
             row.balance_minor,
         )
