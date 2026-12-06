@@ -251,10 +251,10 @@
     "title": "Diario",
     "account": "Cuenta",
     "allAccounts": "Todas las cuentas",
-    "from": "Desde el",
-    "to": "Hasta el",
+    "from": "Desde",
+    "to": "Hasta",
     "date": "Fecha",
-    "what": "Qué pasó",
+    "what": "Concepto",
     "amount": "Importe",
     "note": "Nota",
     "none": "Aún no hay movimientos.",
@@ -275,7 +275,7 @@
     }
   },
   "systemNames": {
-    "570": "Efectivo",
+    "570": "Cartera",
     "572": "Bancos y efectivo en bróker",
     "250": "Fondos, acciones y ETF",
     "257": "Planes de pensiones",

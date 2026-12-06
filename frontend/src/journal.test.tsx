@@ -57,6 +57,43 @@ test("each entry says what happened, with spending signed and a transfer unsigne
   expect(within(second).getByText("Market")).toBeTruthy();
 });
 
+test("entries that arrive before the accounts wait for them", async () => {
+  let sendAccounts: (r: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/accounts") return new Promise<Response>((resolve) => (sendAccounts = resolve));
+      return Promise.resolve(json(path.startsWith("/api/entries?") ? { entries: [expense], more: false } : categories));
+    }),
+  );
+  renderAt("/journal");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(screen.queryByRole("table")).toBeNull();
+  sendAccounts(json(accounts));
+  expect(await screen.findByRole("link", { name: "Groceries, from Card" })).toBeTruthy();
+});
+
+test("an older answer that arrives late is ignored", async () => {
+  const answers: Record<string, (r: Response) => void> = {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (!path.startsWith("/api/entries?")) return Promise.resolve(json(path === "/api/accounts" ? accounts : categories));
+      return new Promise<Response>((resolve, reject) => {
+        answers[path] = resolve;
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      });
+    }),
+  );
+  renderAt("/journal");
+  fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "1" } });
+  answers["/api/entries?offset=0&account_id=1"](json({ entries: [transfer], more: false }));
+  answers["/api/entries?offset=0"](json({ entries: [expense], more: false }));
+  expect(await screen.findByRole("link", { name: "Bank to Dollars" })).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(screen.queryByRole("link", { name: "Groceries, from Card" })).toBeNull();
+});
+
 test("filters come from the URL and go to the API", async () => {
   const fetchMock = stubApi({ entries: [], more: false });
   renderAt("/journal?account=2&from=2026-01-01");

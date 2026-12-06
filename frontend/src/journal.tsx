@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { Account } from "./accounts";
@@ -56,33 +56,46 @@ export function Journal() {
   const account = params.get("account") ?? "";
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
-  const { items: accounts } = useList<Account>("/api/accounts");
+  // Rows need the accounts: their names, and the currency each amount is formatted in.
+  const { items: accounts, error: accountsError, loaded: accountsLoaded } = useList<Account>("/api/accounts");
   const { items: categories } = useList<Category>("/api/categories");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [more, setMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const error = listError || accountsError;
+  // Only the latest request counts: typing a date sends one per keystroke, and answers can cross.
+  const request = useRef<AbortController | null>(null);
 
   // From `offset` on: 0 replaces the list, more appends the next page.
   const load = useCallback(
     (offset: number) => {
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
       const query = new URLSearchParams({ offset: String(offset) });
       if (account) query.set("account_id", account);
       if (from) query.set("from", from);
       if (to) query.set("to", to);
-      fetch(`/api/entries?${query}`)
+      fetch(`/api/entries?${query}`, { signal: controller.signal })
         .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
         .then((page: Page) => {
+          if (controller.signal.aborted) return;
           setEntries((shown) => (offset ? [...shown, ...page.entries] : page.entries));
           setMore(page.more);
           setLoaded(true);
-          setError("");
+          setListError("");
         })
-        .catch(() => setError(unreachable()));
+        .catch(() => {
+          if (!controller.signal.aborted) setListError(unreachable());
+        });
     },
     [account, from, to],
   );
-  useEffect(() => load(0), [load]);
+  useEffect(() => {
+    load(0);
+    return () => request.current?.abort();
+  }, [load]);
 
   // Filters live in the URL, so a link or a reload keeps them.
   function filter(key: string, value: string) {
@@ -126,7 +139,7 @@ export function Journal() {
           {error}
         </p>
       )}
-      {loaded && entries.length === 0 && (
+      {loaded && accountsLoaded && entries.length === 0 && (
         <p className="text-muted">
           {filtered ? (
             t("journal.noneHere")
@@ -140,7 +153,7 @@ export function Journal() {
           )}
         </p>
       )}
-      {entries.length > 0 && (
+      {accountsLoaded && entries.length > 0 && (
         <table className="w-full">
           <thead className="text-left text-sm text-muted">
             <tr>
