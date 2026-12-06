@@ -30,7 +30,7 @@ def test_one_posting_is_rejected() -> None:
 
 def test_zero_posting_is_rejected() -> None:
     with pytest.raises(InvalidEntry):
-        check_entry([bank(1234), system("629.EF", -1234), system("705", 0)])
+        check_entry([bank(1234), system("629.EF", -1234), system("629.EF", 0)])
 
 
 def test_cross_currency_transfer_balances_through_exchange_accounts() -> None:

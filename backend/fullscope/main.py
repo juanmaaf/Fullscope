@@ -13,6 +13,7 @@ from fullscope.accounts import routes as accounts
 from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
 from fullscope.balances import routes as balances
+from fullscope.categories import routes as categories
 from fullscope.db import SessionLocal
 from fullscope.networth import routes as networth
 from fullscope.rates import routes as rates
@@ -37,6 +38,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(balances.router)
+app.include_router(categories.router)
 app.include_router(rates.router)
 app.include_router(networth.router)
 app.include_router(networth.allocation_router)
