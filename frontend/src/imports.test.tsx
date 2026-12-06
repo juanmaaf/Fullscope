@@ -34,7 +34,7 @@ const batch = {
   row_count: 3,
   to_review: 2,
 };
-const row = { extra: "", conflict_with_id: null, entry_id: null, skipped: false };
+const row = { extra: "", conflict_with_id: null, entry_id: null, skipped: false, suggestion: null, bizum: false };
 const detail = {
   ...batch,
   rows: [
@@ -195,6 +195,83 @@ test("undo asks first, then deletes the import", async () => {
   await screen.findByText("Imports");
   expect(ask).toHaveBeenCalledTimes(2);
   expect(calls.find((c) => c.method === "DELETE")!.path).toBe("/api/imports/5");
+});
+
+// Suggestions and rules (#136)
+const eatingOut: Category = { id: 11, default_key: "eating_out", name: null, parent_code: "629", hidden: false, posting_count: 0 };
+const suggested = { template: "expense", category_id: 10, to_account_id: null, source: "rule", rule_id: 7, rule_text: "SHOP" };
+
+function withRows(changes: Record<number, object>) {
+  return () => json({ ...detail, rows: detail.rows.map((r) => ({ ...r, ...changes[r.id] })) });
+}
+
+function stubWithCategories(answers: Record<string, () => Response>) {
+  return stubApi({ "GET /api/categories": () => json([...categories, eatingOut]), ...answers });
+}
+
+async function shopRow() {
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Groceries" });
+  return shop;
+}
+
+test("a suggestion fills and ticks its row and shows where it came from", async () => {
+  stubWithCategories({ "GET /api/imports/5": withRows({ 52: { suggestion: suggested } }) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  expect((within(shop).getByLabelText("Category") as HTMLSelectElement).value).toBe("10");
+  expect((within(shop).getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect(within(shop).getByText("Your rule: SHOP")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Confirm 1 row" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+test("changing a suggestion offers a rule, and declining creates nothing", async () => {
+  const calls = stubWithCategories({ "GET /api/imports/5": withRows({ 52: { suggestion: { ...suggested, source: "last_time", rule_text: null } } }) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  expect(within(shop).getByText("Same as last time")).toBeTruthy();
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "11" } });
+  expect(within(shop).queryByText("Same as last time")).toBeNull();
+  const offer = within(shop).getByLabelText("Always use Eating out for rows containing") as HTMLInputElement;
+  expect(offer.value).toBe("SHOP FAKE");
+  fireEvent.click(within(shop).getByRole("button", { name: "No thanks" }));
+  expect(within(shop).queryByLabelText(/Always use/)).toBeNull();
+  expect(calls.some((c) => c.path === "/api/rules")).toBe(false);
+});
+
+test("a rule offered after a choice is added with the edited text", async () => {
+  const calls = stubApi({ "POST /api/rules": () => json({ id: 8, text: "SHOP", category_id: 10 }, 201) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  fireEvent.change(within(shop).getByLabelText("Always use Groceries for rows containing"), { target: { value: " SHOP " } });
+  fireEvent.click(within(shop).getByRole("button", { name: "Add rule" }));
+  expect(await screen.findByText("Rule added for “SHOP”.")).toBeTruthy();
+  const post = calls.find((c) => c.path === "/api/rules")!;
+  expect(JSON.parse(post.body as string)).toEqual({ text: " SHOP ", category_id: 10 });
+  // The import reloads, so the new rule fills the rows it matches.
+  expect(calls.filter((c) => c.path === "/api/imports/5" && c.method === "GET")).toHaveLength(2);
+});
+
+test("a Bizum row is left to choose by hand and offers no rule", async () => {
+  stubApi({ "GET /api/imports/5": withRows({ 52: { bizum: true } }) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  expect(within(shop).getByText("Bizum: choose by hand")).toBeTruthy();
+  expect((within(shop).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  expect(within(shop).queryByLabelText(/Always use/)).toBeNull();
+});
+
+test("an unticked suggested row stays unticked after confirming others", async () => {
+  stubWithCategories({ "GET /api/imports/5": withRows({ 52: { suggestion: suggested }, 53: { suggestion: suggested } }) });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.click(within(shop).getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect((within(shop).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
 });
 
 test("Spanish reads naturally", async () => {

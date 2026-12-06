@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { Account } from "./accounts";
@@ -6,9 +6,10 @@ import { attempt, send, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import type { Template } from "./entries";
 import { formatAmount, formatChange, formatDate } from "./format";
+import { TEXT_MAX } from "./rules";
 
-// Importing a bank file (#134, #135): upload, review each row, confirm, record the closing
-// balance, undo. API: backend/fullscope/imports/routes.py.
+// Importing a bank file (#134, #135, #136): upload, review each row (filled from its suggestion),
+// confirm, record the closing balance, undo. API: backend/fullscope/imports/routes.py.
 
 type Batch = {
   id: number;
@@ -32,10 +33,25 @@ type Row = {
   conflict_with_id: number | null;
   entry_id: number | null;
   skipped: boolean;
+  suggestion: Suggestion | null; // open rows only
+  bizum: boolean; // never suggested: always chosen by hand
+};
+type Suggestion = {
+  template: Template;
+  category_id: number | null;
+  to_account_id: number | null;
+  source: "rule" | "built_in" | "last_time";
+  rule_text: string | null;
 };
 type Detail = Batch & { rows: Row[] };
 type Upload = { batch: Batch | null; new: number; already_imported: number; conflicts: number };
 type Choice = { template: Template; category_id?: number; to_account_id?: number };
+// After a category is chosen by hand: "Always use it for rows containing <text>?"
+type Offer = { rowId: number; categoryId: number; text: string };
+
+const fromSuggestion = (s: Suggestion): Choice =>
+  s.template === "transfer" ? { template: s.template, to_account_id: s.to_account_id ?? undefined } : { template: s.template, category_id: s.category_id ?? undefined };
+const sameChoice = (a: Choice | undefined, b: Choice) => a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id;
 
 const input = "rounded border border-border bg-surface px-2 py-1";
 const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
@@ -155,12 +171,24 @@ export function ImportView({ id }: { id: string }) {
   const [batch, setBatch] = useState<Detail | null | "missing">(null);
   const [choices, setChoices] = useState<Record<number, Choice>>({});
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // Rows already filled from a suggestion: a reload doesn't tick them again once unticked.
+  const filled = useRef(new Set<number>());
 
   const load = useCallback(() => {
     fetch(`/api/imports/${id}`)
       .then((response) => (response.status === 404 ? "missing" : response.ok ? response.json() : Promise.reject(new Error())))
-      .then(setBatch)
+      .then((loaded: Detail | "missing") => {
+        setBatch(loaded);
+        if (loaded === "missing") return;
+        // A suggestion fills its row and ticks it, unless the row has a choice already.
+        const fresh = loaded.rows.filter((row) => row.suggestion !== null && !filled.current.has(row.id));
+        fresh.forEach((row) => filled.current.add(row.id));
+        setChoices((old) => Object.fromEntries([...fresh.filter((row) => !(row.id in old)).map((row) => [row.id, fromSuggestion(row.suggestion!)]), ...Object.entries(old)]));
+        setSelected((old) => new Set([...old, ...fresh.map((row) => row.id)]));
+      })
       .catch(() => setError(unreachable()));
   }, [id]);
   useEffect(load, [load]);
@@ -185,6 +213,21 @@ export function ImportView({ id }: { id: string }) {
   function choose(row: Row, choice: Choice) {
     setChoices({ ...choices, [row.id]: choice });
     setSelected(new Set(selected).add(row.id));
+    // A category chosen by hand, other than the suggestion's, offers a rule. Bizum rows never
+    // get one: a rule wouldn't apply to them.
+    const suggested = row.suggestion && choice.category_id === row.suggestion.category_id;
+    if (choice.category_id !== undefined && !suggested && !row.bizum) setOffer({ rowId: row.id, categoryId: choice.category_id, text: row.label });
+    else if (offer?.rowId === row.id) setOffer(null);
+  }
+
+  async function addRule(text: string) {
+    if (!offer) return;
+    const message = await attempt(send("POST", "/api/rules", { text, category_id: offer.categoryId }));
+    setError(message);
+    if (message) return;
+    setOffer(null);
+    setNotice(t("imports.ruleAdded", { text: text.trim() }));
+    load(); // the new rule fills the rows it matches
   }
 
   function tick(row: Row, on: boolean) {
@@ -199,6 +242,7 @@ export function ImportView({ id }: { id: string }) {
     setError(message);
     if (!message) {
       setSelected(new Set());
+      setOffer(null);
       load();
     }
   }
@@ -232,7 +276,7 @@ export function ImportView({ id }: { id: string }) {
           {t("imports.undo")}
         </button>
       </header>
-      {uploaded && <p role="status">{uploaded}</p>}
+      {(notice || uploaded) && <p role="status">{notice || uploaded}</p>}
       {error && (
         <p role="alert" className="text-danger">
           {error}
@@ -287,6 +331,9 @@ export function ImportView({ id }: { id: string }) {
                   </span>
                 )}
                 {open(row) && <RowChoice row={row} choice={choices[row.id]} accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)} categories={categories} onChoose={(c) => choose(row, c)} />}
+                {open(row) && offer?.rowId === row.id && (
+                  <RuleOffer key={`${offer.rowId}-${offer.categoryId}`} offer={offer} category={categories.find((c) => c.id === offer.categoryId)} onAdd={addRule} onDecline={() => setOffer(null)} />
+                )}
               </td>
             </tr>
           ))}
@@ -314,39 +361,73 @@ function RowChoice({ row, choice, accounts, categories, onChoose }: { row: Row; 
   const template = choice?.template ?? templates[0];
   const moneyIn = !row.amount.startsWith("-");
   const options = categories.filter((c) => !c.hidden && isExpense(c) === wantsExpense(template));
+  const suggestion = row.suggestion;
+  // The source shows while the choice is still the suggestion's.
+  const source = suggestion && sameChoice(choice, fromSuggestion(suggestion)) ? suggestion : null;
   return (
-    <span className="flex flex-wrap gap-2">
-      <select aria-label={t("imports.kind")} value={template} onChange={(e) => onChoose({ template: e.target.value as Template })} className={input}>
-        {templates.map((k) => (
-          <option key={k} value={k}>
-            {k === "transfer" ? t(moneyIn ? "imports.transferFrom" : "imports.transferTo") : t(`entry.templates.${k}`)}
-          </option>
-        ))}
-      </select>
-      {template === "transfer" ? (
-        <select aria-label={t("imports.otherAccount")} value={choice?.to_account_id ?? ""} onChange={(e) => onChoose({ template, to_account_id: Number(e.target.value) })} className={input}>
-          <option value="" disabled>
-            {t("imports.chooseAccount")}
-          </option>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
+    <span className="flex flex-col gap-1">
+      <span className="flex flex-wrap gap-2">
+        <select aria-label={t("imports.kind")} value={template} onChange={(e) => onChoose({ template: e.target.value as Template })} className={input}>
+          {templates.map((k) => (
+            <option key={k} value={k}>
+              {k === "transfer" ? t(moneyIn ? "imports.transferFrom" : "imports.transferTo") : t(`entry.templates.${k}`)}
             </option>
           ))}
         </select>
-      ) : (
-        <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={input}>
-          <option value="" disabled>
-            {t("imports.chooseCategory")}
-          </option>
-          {options.map((c) => (
-            <option key={c.id} value={c.id}>
-              {categoryName(c)}
+        {template === "transfer" ? (
+          <select aria-label={t("imports.otherAccount")} value={choice?.to_account_id ?? ""} onChange={(e) => onChoose({ template, to_account_id: Number(e.target.value) })} className={input}>
+            <option value="" disabled>
+              {t("imports.chooseAccount")}
             </option>
-          ))}
-        </select>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={input}>
+            <option value="" disabled>
+              {t("imports.chooseCategory")}
+            </option>
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {categoryName(c)}
+              </option>
+            ))}
+          </select>
+        )}
+      </span>
+      {source && (
+        <span className="text-sm text-muted">
+          {source.source === "rule" ? t("imports.fromRule", { text: source.rule_text }) : source.source === "built_in" ? t("imports.fromBuiltIn", { text: source.rule_text }) : t("imports.fromLastTime")}
+        </span>
       )}
+      {row.bizum && !choice && <span className="text-sm text-muted">{t("imports.bizum")}</span>}
     </span>
+  );
+}
+
+function RuleOffer({ offer, category, onAdd, onDecline }: { offer: Offer; category?: Category; onAdd: (text: string) => void; onDecline: () => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(offer.text.slice(0, TEXT_MAX));
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onAdd(text);
+  }
+  return (
+    <form onSubmit={submit} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <label className="flex flex-wrap items-center gap-2">
+        {t("imports.offer", { category: category ? categoryName(category) : "" })}
+        <input value={text} onChange={(e) => setText(e.target.value)} required maxLength={TEXT_MAX} className={input} />
+      </label>
+      <button type="submit" disabled={!text.trim()} className="rounded border border-border px-3 py-1 disabled:opacity-60">
+        {t("imports.addRule")}
+      </button>
+      <button type="button" onClick={onDecline} className="text-muted hover:text-text">
+        {t("imports.noThanks")}
+      </button>
+    </form>
   );
 }
 

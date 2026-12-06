@@ -151,7 +151,10 @@
     "baseFixed": "No se puede cambiar: todos los tipos de cambio se expresan respecto a ella.",
     "categoriesTitle": "Categorías",
     "categoriesHint": "Tus nombres para ingresos y gastos.",
-    "categoriesLink": "Gestionar categorías"
+    "categoriesLink": "Gestionar categorías",
+    "rulesTitle": "Reglas",
+    "rulesHint": "Palabras de un movimiento del banco que eligen su categoría al importar.",
+    "rulesLink": "Gestionar reglas"
   },
   "entry": {
     "newTitle": "Nuevo movimiento",
@@ -201,6 +204,24 @@
     "confirmMerge_many": "¿Pasar {{count}} movimientos de {{from}} a {{into}} y eliminar {{from}}?",
     "confirmMerge_other": "¿Pasar {{count}} movimientos de {{from}} a {{into}} y eliminar {{from}}?",
     "confirmDelete": "¿Eliminar {{name}}?"
+  },
+  "rules": {
+    "title": "Reglas",
+    "intro": "Si el texto del banco de una fila importada contiene el texto de una regla, la fila recibe esa categoría. Da igual mayúsculas o tildes.",
+    "addTitle": "Añadir una regla",
+    "text": "Texto que buscar",
+    "textPlaceholder": "Por ejemplo, MERCADONA",
+    "category": "Categoría",
+    "add": "Añadir regla",
+    "listTitle": "Tus reglas",
+    "order": "Gana la primera regla que coincida.",
+    "none": "Aún no hay reglas. Añade una arriba o desde una importación.",
+    "line": "«{{text}}» → {{category}}",
+    "up": "Subir",
+    "down": "Bajar",
+    "moveUp": "Subir {{text}}",
+    "moveDown": "Bajar {{text}}",
+    "confirmDelete": "¿Eliminar la regla de «{{text}}»?"
   },
   "categoryLines": {
     "602": "Compras",
@@ -336,7 +357,15 @@
     "useFile": "Usar el del fichero",
     "kept": "Se mantiene tu saldo.",
     "noClosing": "El fichero no deja claro el saldo final de su último día, así que anótalo a mano.",
-    "toAccount": "Ir a la cuenta"
+    "toAccount": "Ir a la cuenta",
+    "fromRule": "Tu regla: {{text}}",
+    "fromBuiltIn": "Regla incluida: {{text}}",
+    "fromLastTime": "Igual que la última vez",
+    "bizum": "Bizum: elígelo a mano",
+    "offer": "Usar siempre {{category}} en las filas que contengan",
+    "addRule": "Añadir regla",
+    "noThanks": "No, gracias",
+    "ruleAdded": "Regla añadida para «{{text}}»."
   },
   "systemNames": {
     "570": "Cartera",
