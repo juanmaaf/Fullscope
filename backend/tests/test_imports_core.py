@@ -56,6 +56,16 @@ def test_first_day_rows_listed_out_of_order_are_no_miss() -> None:
     assert days_that_miss([row(1, 300, 10200), row(1, -100, 9900)]) == []
 
 
+def test_a_first_day_that_nets_to_zero_keeps_every_possible_closing() -> None:
+    # Opening 10000; really +500 -> 10500, then -500 -> 10000. Listed reversed, both
+    # 10000 and 10500 could be day 1's closing; only 10000 fits day 2.
+    rows = [row(1, -500, 10000), row(1, 500, 10500), row(2, -1000, 9000)]
+    assert days_that_miss(rows) == []
+    assert days_that_miss([row(1, -500, 10000), row(1, 500, 10500), row(2, -1, 1)]) == [
+        date(2026, 3, 2)
+    ]
+
+
 def test_one_wrong_day_is_listed_and_the_next_day_is_checked_on_its_own() -> None:
     rows = [
         row(1, -500, 9500),
