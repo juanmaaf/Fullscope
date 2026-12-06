@@ -205,10 +205,15 @@ def test_merging_moves_every_posting_then_deletes(client: TestClient) -> None:
         }
 
 
-def test_merging_into_itself_or_a_missing_category_is_refused(client: TestClient) -> None:
-    rent = by_key(client, "rent")
+def test_merging_into_itself_income_or_a_missing_category_is_refused(
+    client: TestClient,
+) -> None:
+    rent, salary = by_key(client, "rent"), by_key(client, "salary")
+    post_to(rent["id"], 80000)
     merge = f"/api/categories/{rent['id']}/merge"
     assert client.post(merge, json={"into": rent["id"]}).status_code == 422
+    assert client.post(merge, json={"into": salary["id"]}).status_code == 422
+    assert by_key(client, "rent")["posting_count"] == 1
     assert client.post(merge, json={"into": 999999}).status_code == 404
     assert client.post("/api/categories/999999/merge", json={"into": rent["id"]}).status_code == 404
 

@@ -104,6 +104,8 @@ def merge_category(db: Session, category_id: int, into_id: int) -> None:
     category, into = get_category(db, category_id), get_category(db, into_id)
     if category.id == into.id:
         raise InvalidCategory("Choose another category to merge into.")
+    if CATEGORY_PARENTS[category.parent_code] != CATEGORY_PARENTS[into.parent_code]:
+        raise InvalidCategory("Merge expenses into an expense, and income into income.")
     db.execute(
         update(Posting).where(Posting.category_id == category.id).values(category_id=into.id)
     )
