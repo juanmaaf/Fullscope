@@ -153,8 +153,29 @@ def test_forms_that_dont_fit_the_template_are_rejected(api: TestClient) -> None:
         {"template": "expense", "account_id": bank, "amount": "1"},
         {"template": "expense", "account_id": 999999, "category_id": food, "amount": "1"},
         {"template": "transfer", "account_id": bank, "amount": "1"},
+        {
+            "template": "expense",
+            "account_id": bank,
+            "category_id": food,
+            "amount": "1",
+            "to_amount": "3",
+        },
+        {
+            "template": "expense",
+            "account_id": bank,
+            "category_id": food,
+            "amount": "1",
+            "note": "x" * 1001,
+        },
     ]:
         assert create(api, **form).status_code == 422, form
+
+
+def test_a_note_is_trimmed_and_a_blank_one_is_none(api: TestClient) -> None:
+    bank, food = account(api, "Bank"), category(api, "Food", "602")
+    form = {"template": "expense", "account_id": bank, "category_id": food, "amount": "1"}
+    assert create(api, **form, note="  Market  ").json()["note"] == "Market"
+    assert create(api, **form, note="   ").json()["note"] is None
 
 
 def test_editing_replaces_the_postings_and_net_worth_follows(api: TestClient) -> None:

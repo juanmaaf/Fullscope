@@ -15,8 +15,18 @@ from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 
 
+NOTE_MAX = 1000
+
+
 class NotFound(Exception):
     pass
+
+
+def _note(text: str | None) -> str | None:
+    note = (text or "").strip()
+    if len(note) > NOTE_MAX:
+        raise InvalidEntry(f"A note has {NOTE_MAX} characters at most.")
+    return note or None
 
 
 @dataclass(frozen=True)
@@ -58,9 +68,9 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
     """Check the draft against the database and its template; `kept_category_id` may be hidden."""
     account = _ref(db, draft.account_id)
     to = None if draft.to_account_id is None else _ref(db, draft.to_account_id)
-    to_amount = (
-        None if to is None or draft.to_amount is None else _minor(draft.to_amount, to.currency)
-    )
+    # Parsed whenever given, so check_form can refuse it outside a transfer.
+    to_currency = (to or account).currency
+    to_amount = None if draft.to_amount is None else _minor(draft.to_amount, to_currency)
     form = Form(
         draft.template,
         account,
@@ -123,7 +133,7 @@ def create_entry(db: Session, draft: Draft) -> Entry:
     entry = Entry(
         date=draft.date,
         template=draft.template,
-        note=draft.note or None,
+        note=_note(draft.note),
         created_at=datetime.now(UTC),
     )
     entry.postings.extend(postings)
@@ -142,7 +152,7 @@ def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
     if draft.template != entry.template:
         raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
     postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
-    entry.date, entry.note = draft.date, draft.note or None
+    entry.date, entry.note = draft.date, _note(draft.note)
     entry.postings.clear()
     entry.postings.extend(postings)
     db.commit()

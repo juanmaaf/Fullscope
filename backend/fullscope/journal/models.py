@@ -13,7 +13,7 @@ class Entry(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     date: Mapped[date]
-    template: Mapped[str] = mapped_column(String(30))  # "manual" until #119 adds the rest
+    template: Mapped[str] = mapped_column(String(30))  # one of entries.core.Template
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     postings: Mapped[list[Posting]] = relationship(cascade="all, delete-orphan")
