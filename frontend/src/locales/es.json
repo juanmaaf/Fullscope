@@ -153,7 +153,7 @@
     "categoriesHint": "Tus nombres para ingresos y gastos.",
     "categoriesLink": "Gestionar categorías",
     "rulesTitle": "Reglas",
-    "rulesHint": "Palabras de un movimiento del banco que eligen su categoría al importar.",
+    "rulesHint": "Palabras del texto del banco que eligen la categoría de una fila al importar.",
     "rulesLink": "Gestionar reglas"
   },
   "entry": {

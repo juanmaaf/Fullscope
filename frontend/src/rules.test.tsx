@@ -54,8 +54,8 @@ test("rules are listed in order with their category", async () => {
   const items = await screen.findAllByRole("listitem");
   expect(items.map((li) => li.firstChild!.textContent)).toEqual(["“SHOP” → Groceries", "“PAYROLL” → Salary", "“OLD” → Old shop"]);
   // The first can't move up, the last can't move down.
-  expect((screen.getByRole("button", { name: "Move SHOP up" }) as HTMLButtonElement).disabled).toBe(true);
-  expect((screen.getByRole("button", { name: "Move OLD down" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "Move SHOP up" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("button", { name: "Move OLD down" }).getAttribute("aria-disabled")).toBe("true");
 });
 
 test("moving a rule sends every rule in its new order", async () => {
@@ -64,6 +64,16 @@ test("moving a rule sends every rule in its new order", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Move PAYROLL up" }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(sent(calls, "PUT")).toEqual([["/api/rules/order", { rule_ids: [2, 1, 3] }]]);
+});
+
+test("moving the first rule up sends nothing and keeps the button", async () => {
+  const calls = stubApi();
+  render(<Rules />);
+  const up = await screen.findByRole("button", { name: "Move SHOP up" });
+  fireEvent.click(up);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  expect((up as HTMLButtonElement).disabled).toBe(false);
 });
 
 test("adding offers only visible categories and sends the text and category", async () => {

@@ -253,6 +253,67 @@ test("a rule offered after a choice is added with the edited text", async () => 
   expect(calls.filter((c) => c.path === "/api/imports/5" && c.method === "GET")).toHaveLength(2);
 });
 
+test("correcting one of your rules puts the new rule just before it", async () => {
+  const calls = stubWithCategories({
+    "GET /api/imports/5": withRows({ 52: { suggestion: suggested } }),
+    "POST /api/rules": () => json({ id: 9, text: "SHOP FAKE", category_id: 11 }, 201),
+    "GET /api/rules": () =>
+      json([
+        { id: 6, text: "X", category_id: 10 },
+        { id: 7, text: "SHOP", category_id: 10 },
+        { id: 9, text: "SHOP FAKE", category_id: 11 },
+      ]),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "11" } });
+  fireEvent.click(within(shop).getByRole("button", { name: "Add rule" }));
+  await screen.findByText("Rule added for “SHOP FAKE”.");
+  const order = calls.find((c) => c.path === "/api/rules/order")!;
+  expect(JSON.parse(order.body as string)).toEqual({ rule_ids: [6, 9, 7] });
+});
+
+test("a row chosen by hand and unticked stays unticked when a rule is added", async () => {
+  let reloads = 0;
+  stubApi({
+    // After the rule is added, the reload brings a suggestion for the row.
+    "GET /api/imports/5": () => (reloads++ === 0 ? withRows({})() : withRows({ 52: { suggestion: suggested } })()),
+    "POST /api/rules": () => json({ id: 8, text: "SHOP", category_id: 10 }, 201),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  fireEvent.click(within(shop).getByRole("checkbox"));
+  fireEvent.click(within(shop).getByRole("button", { name: "Add rule" }));
+  await screen.findByText("Rule added for “SHOP FAKE”.");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect((within(shop).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+});
+
+test("a row still as it was filled follows a new rule; one changed by hand doesn't", async () => {
+  const lastTime = { ...suggested, source: "last_time", rule_id: null, rule_text: null };
+  let reloads = 0;
+  stubWithCategories({
+    "GET /api/imports/5": () =>
+      reloads++ === 0
+        ? withRows({ 52: { suggestion: lastTime }, 53: { suggestion: lastTime } })()
+        : withRows({ 52: { suggestion: { ...suggested, category_id: 11 } }, 53: { suggestion: { ...suggested, category_id: 11 } } })(),
+    "POST /api/rules": () => json({ id: 8, text: "SHOP", category_id: 11 }, 201),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  const other = screen.getByText("-€3.00").closest("tr")!;
+  // Row 53 is changed by hand to Eating out, then that becomes a rule; row 52 was untouched.
+  fireEvent.change(within(other).getByLabelText("Category"), { target: { value: "11" } });
+  fireEvent.click(within(shop).getByRole("checkbox"));
+  fireEvent.click(within(other).getByRole("button", { name: "Add rule" }));
+  await screen.findByText("Rule added for “SHOP FAKE”.");
+  await within(shop).findByText("Your rule: SHOP");
+  expect((within(shop).getByLabelText("Category") as HTMLSelectElement).value).toBe("11");
+  expect((within(shop).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(within(other).queryByText("Your rule: SHOP")).toBeTruthy();
+});
+
 test("a Bizum row is left to choose by hand and offers no rule", async () => {
   stubApi({ "GET /api/imports/5": withRows({ 52: { bizum: true } }) });
   renderAt("/imports/5");

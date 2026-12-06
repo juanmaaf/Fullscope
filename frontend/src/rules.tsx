@@ -88,10 +88,10 @@ function RuleRow({ rule, categories, first, last, onMove, onChange }: { rule: Ru
     <li className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-2 last:border-0">
       <span className="grow break-words">{t("rules.line", { text: rule.text, category: name })}</span>
       <span className="flex gap-4 text-sm">
-        <button type="button" onClick={() => onMove(-1)} disabled={first} aria-label={t("rules.moveUp", { text: rule.text })} className="text-muted hover:text-text disabled:invisible">
+        <button type="button" onClick={() => !first && onMove(-1)} aria-disabled={first} aria-label={t("rules.moveUp", { text: rule.text })} className="text-muted hover:text-text aria-disabled:opacity-40">
           {t("rules.up")}
         </button>
-        <button type="button" onClick={() => onMove(1)} disabled={last} aria-label={t("rules.moveDown", { text: rule.text })} className="text-muted hover:text-text disabled:invisible">
+        <button type="button" onClick={() => !last && onMove(1)} aria-disabled={last} aria-label={t("rules.moveDown", { text: rule.text })} className="text-muted hover:text-text aria-disabled:opacity-40">
           {t("rules.down")}
         </button>
         <button type="button" onClick={() => setEditing(true)} aria-label={`${t("common.edit")} ${rule.text}`} className="text-muted hover:text-text">

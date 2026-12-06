@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { Account } from "./accounts";
@@ -6,7 +6,7 @@ import { attempt, send, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import type { Template } from "./entries";
 import { formatAmount, formatChange, formatDate } from "./format";
-import { TEXT_MAX } from "./rules";
+import { TEXT_MAX, type Rule } from "./rules";
 
 // Importing a bank file (#134, #135, #136): upload, review each row (filled from its suggestion),
 // confirm, record the closing balance, undo. API: backend/fullscope/imports/routes.py.
@@ -41,17 +41,47 @@ type Suggestion = {
   category_id: number | null;
   to_account_id: number | null;
   source: "rule" | "built_in" | "last_time";
+  rule_id: number | null; // source "rule"
   rule_text: string | null;
 };
 type Detail = Batch & { rows: Row[] };
 type Upload = { batch: Batch | null; new: number; already_imported: number; conflicts: number };
 type Choice = { template: Template; category_id?: number; to_account_id?: number };
 // After a category is chosen by hand: "Always use it for rows containing <text>?"
-type Offer = { rowId: number; categoryId: number; text: string };
+// `before`: the rule that suggested something else, which the new rule must come before.
+type Offer = { rowId: number; categoryId: number; text: string; before: number | null };
 
 const fromSuggestion = (s: Suggestion): Choice =>
   s.template === "transfer" ? { template: s.template, to_account_id: s.to_account_id ?? undefined } : { template: s.template, category_id: s.category_id ?? undefined };
 const sameChoice = (a: Choice | undefined, b: Choice) => a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id;
+
+// The rows' choices, the ticked rows, and what each row was filled with from its suggestion.
+type Review = { choices: Record<number, Choice>; selected: Set<number>; filled: Record<number, Choice> };
+const noReview: Review = { choices: {}, selected: new Set(), filled: {} };
+
+// A suggestion fills a row with no choice yet and ticks it. A row still as it was filled (the
+// user hasn't changed it) follows a new suggestion, ticked or not as it was. A choice the user
+// made is never touched.
+function fillFromSuggestions(review: Review, rows: Row[]): Review {
+  const choices = { ...review.choices };
+  const selected = new Set(review.selected);
+  const filled = { ...review.filled };
+  for (const row of rows) {
+    if (row.suggestion === null) continue;
+    const next = fromSuggestion(row.suggestion);
+    const was = filled[row.id];
+    if (was === undefined) {
+      if (row.id in choices) continue;
+      selected.add(row.id);
+    } else if (!sameChoice(choices[row.id], was) || sameChoice(was, next)) continue;
+    choices[row.id] = next;
+    filled[row.id] = next;
+  }
+  return { choices, selected, filled };
+}
+
+// The rule ids in their new order: `added` just before `before`, so it wins over it.
+const placeBefore = (ids: number[], added: number, before: number) => ids.filter((id) => id !== added).flatMap((id) => (id === before ? [added, id] : [id]));
 
 const input = "rounded border border-border bg-surface px-2 py-1";
 const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
@@ -169,25 +199,17 @@ export function ImportView({ id }: { id: string }) {
   const { items: accounts } = useList<Account>("/api/accounts");
   const { items: categories } = useList<Category>("/api/categories");
   const [batch, setBatch] = useState<Detail | null | "missing">(null);
-  const [choices, setChoices] = useState<Record<number, Choice>>({});
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [review, setReview] = useState<Review>(noReview);
+  const { choices, selected } = review;
   const [offer, setOffer] = useState<Offer | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  // Rows already filled from a suggestion: a reload doesn't tick them again once unticked.
-  const filled = useRef(new Set<number>());
-
   const load = useCallback(() => {
     fetch(`/api/imports/${id}`)
       .then((response) => (response.status === 404 ? "missing" : response.ok ? response.json() : Promise.reject(new Error())))
       .then((loaded: Detail | "missing") => {
         setBatch(loaded);
-        if (loaded === "missing") return;
-        // A suggestion fills its row and ticks it, unless the row has a choice already.
-        const fresh = loaded.rows.filter((row) => row.suggestion !== null && !filled.current.has(row.id));
-        fresh.forEach((row) => filled.current.add(row.id));
-        setChoices((old) => Object.fromEntries([...fresh.filter((row) => !(row.id in old)).map((row) => [row.id, fromSuggestion(row.suggestion!)]), ...Object.entries(old)]));
-        setSelected((old) => new Set([...old, ...fresh.map((row) => row.id)]));
+        if (loaded !== "missing") setReview((old) => fillFromSuggestions(old, loaded.rows));
       })
       .catch(() => setError(unreachable()));
   }, [id]);
@@ -211,18 +233,28 @@ export function ImportView({ id }: { id: string }) {
 
   // Changing a row's choice ticks it: it's ready to confirm.
   function choose(row: Row, choice: Choice) {
-    setChoices({ ...choices, [row.id]: choice });
-    setSelected(new Set(selected).add(row.id));
+    setReview({ ...review, choices: { ...choices, [row.id]: choice }, selected: new Set(selected).add(row.id) });
     // A category chosen by hand, other than the suggestion's, offers a rule. Bizum rows never
     // get one: a rule wouldn't apply to them.
     const suggested = row.suggestion && choice.category_id === row.suggestion.category_id;
-    if (choice.category_id !== undefined && !suggested && !row.bizum) setOffer({ rowId: row.id, categoryId: choice.category_id, text: row.label });
+    if (choice.category_id !== undefined && !suggested && !row.bizum)
+      setOffer({ rowId: row.id, categoryId: choice.category_id, text: row.label, before: row.suggestion?.rule_id ?? null });
     else if (offer?.rowId === row.id) setOffer(null);
   }
 
   async function addRule(text: string) {
     if (!offer) return;
-    const message = await attempt(send("POST", "/api/rules", { text, category_id: offer.categoryId }));
+    const response = await send("POST", "/api/rules", { text, category_id: offer.categoryId }).catch(() => null);
+    let message = response === null ? unreachable() : await attempt(Promise.resolve(response));
+    // Correcting one of your rules: the new rule goes just before it, or that rule would still win.
+    if (!message && response && offer.before !== null) {
+      const added: Rule = await response.json();
+      const rules: Rule[] = await fetch("/api/rules")
+        .then((r) => r.json())
+        .catch(() => []);
+      const ids = placeBefore(rules.map((r) => r.id), added.id, offer.before);
+      message = await attempt(send("PUT", "/api/rules/order", { rule_ids: ids }));
+    }
     setError(message);
     if (message) return;
     setOffer(null);
@@ -234,14 +266,14 @@ export function ImportView({ id }: { id: string }) {
     const next = new Set(selected);
     if (on) next.add(row.id);
     else next.delete(row.id);
-    setSelected(next);
+    setReview({ ...review, selected: next });
   }
 
   async function act(request: Promise<Response>) {
     const message = await attempt(request);
     setError(message);
     if (!message) {
-      setSelected(new Set());
+      setReview((old) => ({ ...old, selected: new Set() }));
       setOffer(null);
       load();
     }
