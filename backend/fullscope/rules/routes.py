@@ -20,6 +20,10 @@ class RuleIn(BaseModel):
     category_id: int
 
 
+class NewRuleIn(RuleIn):
+    before_id: int | None = None  # put it just before this rule; last when absent or gone
+
+
 class RuleOut(BaseModel):
     id: int
     text: str
@@ -40,9 +44,9 @@ def list_rules(db: Db) -> list[RuleOut]:
 
 
 @router.post("", status_code=201)
-def add_rule(form: RuleIn, db: Db) -> RuleOut:
+def add_rule(form: NewRuleIn, db: Db) -> RuleOut:
     try:
-        return _out(service.add_rule(db, form.text, form.category_id))
+        return _out(service.add_rule(db, form.text, form.category_id, form.before_id))
     except service.InvalidRule as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 

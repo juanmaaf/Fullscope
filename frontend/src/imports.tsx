@@ -6,7 +6,7 @@ import { attempt, send, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import type { Template } from "./entries";
 import { formatAmount, formatChange, formatDate } from "./format";
-import { TEXT_MAX, type Rule } from "./rules";
+import { TEXT_MAX } from "./rules";
 
 // Importing a bank file (#134, #135, #136): upload, review each row (filled from its suggestion),
 // confirm, record the closing balance, undo. API: backend/fullscope/imports/routes.py.
@@ -79,9 +79,6 @@ function fillFromSuggestions(review: Review, rows: Row[]): Review {
   }
   return { choices, selected, filled };
 }
-
-// The rule ids in their new order: `added` just before `before`, so it wins over it.
-const placeBefore = (ids: number[], added: number, before: number) => ids.filter((id) => id !== added).flatMap((id) => (id === before ? [added, id] : [id]));
 
 const input = "rounded border border-border bg-surface px-2 py-1";
 const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
@@ -244,17 +241,8 @@ export function ImportView({ id }: { id: string }) {
 
   async function addRule(text: string) {
     if (!offer) return;
-    const response = await send("POST", "/api/rules", { text, category_id: offer.categoryId }).catch(() => null);
-    let message = response === null ? unreachable() : await attempt(Promise.resolve(response));
     // Correcting one of your rules: the new rule goes just before it, or that rule would still win.
-    if (!message && response && offer.before !== null) {
-      const added: Rule = await response.json();
-      const rules: Rule[] = await fetch("/api/rules")
-        .then((r) => r.json())
-        .catch(() => []);
-      const ids = placeBefore(rules.map((r) => r.id), added.id, offer.before);
-      message = await attempt(send("PUT", "/api/rules/order", { rule_ids: ids }));
-    }
+    const message = await attempt(send("POST", "/api/rules", { text, category_id: offer.categoryId, before_id: offer.before }));
     setError(message);
     if (message) return;
     setOffer(null);

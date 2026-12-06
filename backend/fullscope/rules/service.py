@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from fullscope.categories.models import Category
@@ -46,12 +46,26 @@ def _clean(db: Session, text: str, category_id: int, kept_category_id: int | Non
     return text
 
 
-def add_rule(db: Session, text: str, category_id: int) -> CategoryRule:
-    """A new rule goes last."""
-    last = db.scalar(select(func.max(CategoryRule.position)))
+def add_rule(
+    db: Session, text: str, category_id: int, before_id: int | None = None
+) -> CategoryRule:
+    """A new rule goes last, or just before rule `before_id` when that rule still exists
+    (a correction of what it suggested must win over it)."""
+    text = _clean(db, text, category_id, None)
+    before = db.get(CategoryRule, before_id) if before_id is not None else None
+    if before is not None:
+        position = before.position
+        db.execute(
+            update(CategoryRule)
+            .where(CategoryRule.position >= position)
+            .values(position=CategoryRule.position + 1)
+        )
+    else:
+        last = db.scalar(select(func.max(CategoryRule.position)))
+        position = (last + 1) if last is not None else 0
     rule = CategoryRule(
-        position=(last + 1) if last is not None else 0,
-        text=_clean(db, text, category_id, None),
+        position=position,
+        text=text,
         category_id=category_id,
         created_at=datetime.now(UTC),
     )

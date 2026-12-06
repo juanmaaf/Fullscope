@@ -71,6 +71,18 @@ def test_rules_are_added_last_edited_and_deleted(api: TestClient) -> None:
     assert api.delete(f"/api/rules/{second['id']}").status_code == 404
 
 
+def test_a_rule_can_go_just_before_another(api: TestClient) -> None:
+    food = category(api, "Food")
+    a, b = (add_rule(api, text, food).json()["id"] for text in ("A", "B"))
+    form = {"text": "B FIRST", "category_id": food, "before_id": b}
+    assert api.post("/api/rules", json=form).status_code == 201
+    assert [r["text"] for r in rules(api)] == ["A", "B FIRST", "B"]
+    api.delete(f"/api/rules/{a}")
+    gone = {"text": "LAST", "category_id": food, "before_id": a}
+    assert api.post("/api/rules", json=gone).status_code == 201
+    assert [r["text"] for r in rules(api)] == ["B FIRST", "B", "LAST"]
+
+
 def test_empty_text_or_a_missing_or_hidden_category_is_refused(api: TestClient) -> None:
     food = category(api, "Food")
     assert add_rule(api, "  ", food).status_code == 422

@@ -248,7 +248,7 @@ test("a rule offered after a choice is added with the edited text", async () => 
   fireEvent.click(within(shop).getByRole("button", { name: "Add rule" }));
   expect(await screen.findByText("Rule added for “SHOP”.")).toBeTruthy();
   const post = calls.find((c) => c.path === "/api/rules")!;
-  expect(JSON.parse(post.body as string)).toEqual({ text: " SHOP ", category_id: 10 });
+  expect(JSON.parse(post.body as string)).toEqual({ text: " SHOP ", category_id: 10, before_id: null });
   // The import reloads, so the new rule fills the rows it matches.
   expect(calls.filter((c) => c.path === "/api/imports/5" && c.method === "GET")).toHaveLength(2);
 });
@@ -257,20 +257,15 @@ test("correcting one of your rules puts the new rule just before it", async () =
   const calls = stubWithCategories({
     "GET /api/imports/5": withRows({ 52: { suggestion: suggested } }),
     "POST /api/rules": () => json({ id: 9, text: "SHOP FAKE", category_id: 11 }, 201),
-    "GET /api/rules": () =>
-      json([
-        { id: 6, text: "X", category_id: 10 },
-        { id: 7, text: "SHOP", category_id: 10 },
-        { id: 9, text: "SHOP FAKE", category_id: 11 },
-      ]),
   });
   renderAt("/imports/5");
   const shop = await shopRow();
   fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "11" } });
   fireEvent.click(within(shop).getByRole("button", { name: "Add rule" }));
   await screen.findByText("Rule added for “SHOP FAKE”.");
-  const order = calls.find((c) => c.path === "/api/rules/order")!;
-  expect(JSON.parse(order.body as string)).toEqual({ rule_ids: [6, 9, 7] });
+  // One request: the server puts it before rule 7, the one that suggested Groceries.
+  const post = calls.find((c) => c.path === "/api/rules")!;
+  expect(JSON.parse(post.body as string)).toEqual({ text: "SHOP FAKE", category_id: 11, before_id: 7 });
 });
 
 test("a row chosen by hand and unticked stays unticked when a rule is added", async () => {
