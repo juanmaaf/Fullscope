@@ -52,6 +52,12 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
 
+  // Opening or closing the row starts it without an old error.
+  function edit(open: boolean) {
+    setEditing(open);
+    setError("");
+  }
+
   // A refused change shows its reason under this row, not at the top of the page.
   async function onChange(request: Promise<Response>): Promise<boolean> {
     const message = await attempt(request);
@@ -98,7 +104,7 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
         <span className="grow break-words">{name}</span>
         {category.hidden && <span className="text-sm text-muted">{t("categories.hidden")}</span>}
         {category.posting_count > 0 && <span className="text-sm text-muted">{t("categories.entries", { count: category.posting_count })}</span>}
-        <button onClick={() => setEditing(true)} className="text-sm text-muted hover:text-text" aria-label={`${t("common.edit")} ${name}`}>
+        <button onClick={() => edit(true)} className="text-sm text-muted hover:text-text" aria-label={`${t("common.edit")} ${name}`}>
           {t("common.edit")}
         </button>
       </li>
@@ -117,7 +123,7 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
         <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
           {t("common.save")}
         </button>
-        <button type="button" onClick={() => setEditing(false)} className="px-3 py-1">
+        <button type="button" onClick={() => edit(false)} className="px-3 py-1">
           {t("common.cancel")}
         </button>
       </form>

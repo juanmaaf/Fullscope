@@ -117,6 +117,10 @@ test("a refused rename shows its reason under the row", async () => {
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("A category named 'Groceries' already exists.");
   expect(alert.closest("li")).toBe(input.closest("li"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit Nómina ACME" }));
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("every statement line and default category has an English and a Spanish name", () => {
