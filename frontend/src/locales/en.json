@@ -149,7 +149,10 @@
     "baseFixed": "It can't be changed: every exchange rate is relative to it.",
     "categoriesTitle": "Categories",
     "categoriesHint": "Your names for income and expenses.",
-    "categoriesLink": "Manage categories"
+    "categoriesLink": "Manage categories",
+    "rulesTitle": "Rules",
+    "rulesHint": "Words in a bank row that pick its category when you import.",
+    "rulesLink": "Manage rules"
   },
   "entry": {
     "newTitle": "New entry",
@@ -197,6 +200,24 @@
     "confirmMerge_one": "Move {{count}} entry from {{from}} to {{into}}, then delete {{from}}?",
     "confirmMerge_other": "Move {{count}} entries from {{from}} to {{into}}, then delete {{from}}?",
     "confirmDelete": "Delete {{name}}?"
+  },
+  "rules": {
+    "title": "Rules",
+    "intro": "When an imported row's bank text contains a rule's text, the row gets that category. Capitals and accents don't matter.",
+    "addTitle": "Add a rule",
+    "text": "Text to look for",
+    "textPlaceholder": "For example, MERCADONA",
+    "category": "Category",
+    "add": "Add rule",
+    "listTitle": "Your rules",
+    "order": "The first rule that matches wins.",
+    "none": "No rules yet. Add one above, or from an import.",
+    "line": "“{{text}}” → {{category}}",
+    "up": "Up",
+    "down": "Down",
+    "moveUp": "Move {{text}} up",
+    "moveDown": "Move {{text}} down",
+    "confirmDelete": "Delete the rule for “{{text}}”?"
   },
   "categoryLines": {
     "602": "Purchases",
@@ -329,7 +350,15 @@
     "useFile": "Use the file's",
     "kept": "Kept your balance.",
     "noClosing": "The file doesn't show a single closing balance for its last day, so enter it by hand.",
-    "toAccount": "Go to the account"
+    "toAccount": "Go to the account",
+    "fromRule": "Your rule: {{text}}",
+    "fromBuiltIn": "Built-in rule: {{text}}",
+    "fromLastTime": "Same as last time",
+    "bizum": "Bizum: choose by hand",
+    "offer": "Always use {{category}} for rows containing",
+    "addRule": "Add rule",
+    "noThanks": "No thanks",
+    "ruleAdded": "Rule added for “{{text}}”."
   },
   "systemNames": {
     "570": "Wallet",

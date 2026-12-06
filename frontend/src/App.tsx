@@ -7,7 +7,7 @@ import { Layout } from "./layout";
 import { Wordmark } from "./logo";
 import { Imports } from "./imports";
 import { Journal } from "./journal";
-import { AccountPage, AccountsPage, CategoriesPage, EditEntryPage, ImportPage, JournalEntryPage, NewEntryPage, NotFound, Overview, RatesPage, SettingsPage } from "./pages";
+import { AccountPage, AccountsPage, CategoriesPage, EditEntryPage, ImportPage, JournalEntryPage, NewEntryPage, NotFound, Overview, RatesPage, RulesPage, SettingsPage } from "./pages";
 
 export default function App() {
   const { t } = useTranslation();
@@ -45,6 +45,7 @@ export default function App() {
             <Route path="rates" element={<RatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/categories" element={<CategoriesPage />} />
+            <Route path="settings/rules" element={<RulesPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

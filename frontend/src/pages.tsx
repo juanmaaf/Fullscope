@@ -12,6 +12,7 @@ import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
+import { Rules } from "./rules";
 import { Transfer } from "./transfer";
 
 // One component per URL (#38). Today's sections, moved as they are; the page issues redesign them.
@@ -169,6 +170,13 @@ export function SettingsPage() {
             {t("settings.categoriesLink")}
           </Link>
         </section>
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t("settings.rulesTitle")}</h2>
+          <p className="text-muted">{t("settings.rulesHint")}</p>
+          <Link to="/settings/rules" className="text-accent hover:underline">
+            {t("settings.rulesLink")}
+          </Link>
+        </section>
         <Transfer />
       </div>
     </>
@@ -181,6 +189,16 @@ export function CategoriesPage() {
     <>
       <Title>{t("categories.title")}</Title>
       <Categories />
+    </>
+  );
+}
+
+export function RulesPage() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h1 className="mb-6 text-2xl font-semibold">{t("rules.title")}</h1>
+      <Rules />
     </>
   );
 }
