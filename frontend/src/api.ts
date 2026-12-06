@@ -63,5 +63,5 @@ export function useList<T>(path: string) {
     return !message;
   }
 
-  return { items, error, loaded, change };
+  return { items, error, loaded, change, reload: load };
 }

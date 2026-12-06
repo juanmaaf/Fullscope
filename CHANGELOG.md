@@ -4,6 +4,10 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Categories: 24 default income and expense categories, each on a line of the income statement. Rename, add, hide, move to another line, merge or delete them. Upgrading adds the defaults; nothing to do.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
