@@ -46,7 +46,7 @@ class BatchOut(BaseModel):
     first_date: date
     last_date: date
     balance_misses: list[date]
-    closing_balance: str | None  # null for imports from before #135
+    closing_balance: str | None  # null when the last day doesn't tell one, or before #135
     balance_recorded: bool  # this import created the account's balance on last_date
     created_at: datetime
 
