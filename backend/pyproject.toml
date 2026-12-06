@@ -66,6 +66,13 @@ exhaustive = false
 [[tool.importlinter.contracts]]
 name = "Core is pure"
 type = "forbidden"
-source_modules = ["fullscope.*.core"]
+source_modules = [
+    "fullscope.*.core",
+    # The importer core (#133): no layer names, same rule.
+    "fullscope.imports.read",
+    "fullscope.imports.profile",
+    "fullscope.imports.mask",
+    "fullscope.imports.caixabank",
+]
 forbidden_modules = ["sqlalchemy", "fastapi", "fullscope.*.service", "fullscope.*.routes"]
 allow_indirect_imports = true

@@ -232,11 +232,20 @@ def test_balance_is_read_as_given_and_saldo_minus_is_negative() -> None:
     ("text", "masked"),
     [
         ("TRANSF A ES9100000000001234567890", "TRANSF A ****7890"),
-        ("TRANSF A ES91 0000 0000 0012 3456 7890 FIN", "TRANSF A ****7890 FIN"),
+        ("TRANSF A ES91 0000 0000 0012 3456 7890 FIN PAGO", "TRANSF A ****7890 FIN PAGO"),
+        ("TRANSF A ES91-0000-0000-0012-3456-7890", "TRANSF A ****7890"),
+        ("TRANSF A ES91 0000 0000 00 1234567890", "TRANSF A ****7890"),
+        ("CTA 2100 0000 00 1234567890", "CTA ****7890"),
+        ("TO GB29 NWBK 6016 1331 9268 19", "TO ****6819"),
+        ("TO NL91ABNA0417164300 PAGO", "TO ****4300 PAGO"),
         ("TARJ 4000000000001234 COMPRA", "TARJ ****1234 COMPRA"),
         ("TARJ 4000 0000 0000 1234", "TARJ ****1234"),
+        ("TARJ 4000-0000-0000-1234", "TARJ ****1234"),
         ("REF 12345 PAGO", "REF 12345 PAGO"),
         ("TARJ ****1234 YA OCULTA", "TARJ ****1234 YA OCULTA"),
+        ("COMPRA SUPERMERCADO ABCD 1234 PAGO", "COMPRA SUPERMERCADO ABCD 1234 PAGO"),
+        ("AB12 CASA PISO", "AB12 CASA PISO"),
+        ("RECIBO 15/03/2026 IMPORTE 1234,56", "RECIBO 15/03/2026 IMPORTE 1234,56"),
     ],
 )
 def test_iban_and_card_numbers_are_masked(text: str, masked: str) -> None:
