@@ -227,20 +227,24 @@ def test_balance_is_read_as_given_and_saldo_minus_is_negative() -> None:
     assert [r.balance for r in rows] == [Decimal("999.99"), Decimal("-30.25")]
 
 
-# 7. Masking
+# 7. Masking. The IBANs are the published ISO 13616 examples, with valid check digits.
 @pytest.mark.parametrize(
     ("text", "masked"),
     [
-        ("TRANSF A ES9100000000001234567890", "TRANSF A ****7890"),
-        ("TRANSF A ES91 0000 0000 0012 3456 7890 FIN PAGO", "TRANSF A ****7890 FIN PAGO"),
-        ("TRANSF A ES91-0000-0000-0012-3456-7890", "TRANSF A ****7890"),
-        ("TRANSF A ES91 0000 0000 00 1234567890", "TRANSF A ****7890"),
-        ("CTA 2100 0000 00 1234567890", "CTA ****7890"),
+        ("TRANSF A ES9121000418450200051332", "TRANSF A ****1332"),
+        ("TRANSF A ES91 2100 0418 4502 0005 1332 FIN PAGO", "TRANSF A ****1332 FIN PAGO"),
+        ("TRANSF A ES91-2100-0418-4502-0005-1332", "TRANSF A ****1332"),
+        ("TRANSF A ES91 2100 0418 45 0200051332", "TRANSF A ****1332"),
+        ("TRANSF ES91 2100 0418 4502 0005 1332 2026", "TRANSF ****1332 2026"),
+        ("TRANSF A ES00 0000 0000 0012 3456 7890", "TRANSF A ****7890"),  # bad check digits
+        ("CTA 2100 0418 45 0200051332", "CTA ****1332"),
+        ("CTA 21000418450200051332", "CTA ****1332"),
         ("TO GB29 NWBK 6016 1331 9268 19", "TO ****6819"),
         ("TO NL91ABNA0417164300 PAGO", "TO ****4300 PAGO"),
         ("TARJ 4000000000001234 COMPRA", "TARJ ****1234 COMPRA"),
         ("TARJ 4000 0000 0000 1234", "TARJ ****1234"),
         ("TARJ 4000-0000-0000-1234", "TARJ ****1234"),
+        ("TARJ 4000 0000 0000 1234 2026", "TARJ ****1234 2026"),
         ("REF 12345 PAGO", "REF 12345 PAGO"),
         ("TARJ ****1234 YA OCULTA", "TARJ ****1234 YA OCULTA"),
         ("COMPRA SUPERMERCADO ABCD 1234 PAGO", "COMPRA SUPERMERCADO ABCD 1234 PAGO"),
