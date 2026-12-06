@@ -23,7 +23,7 @@ class NotFound(Exception):
     pass
 
 
-def _note(text: str | None) -> str | None:
+def clean_note(text: str | None) -> str | None:
     note = (text or "").strip()
     if len(note) > NOTE_MAX:
         raise InvalidEntry(f"A note has {NOTE_MAX} characters at most.")
@@ -81,15 +81,21 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
         to_amount,
     )
     check_form(form)
-    if form.category_id is not None:
-        category = db.get(Category, form.category_id)
-        if category is None:
-            raise InvalidEntry("No such category.")
-        if CATEGORY_PARENTS[category.parent_code] != _CATEGORY_KIND[form.template]:
-            raise InvalidEntry(f"Choose an {_CATEGORY_KIND[form.template]} category.")
-        if category.hidden and category.id != kept_category_id:
-            raise InvalidEntry("This category is hidden.")
+    check_category(db, form, kept_category_id)
     return form
+
+
+def check_category(db: Session, form: Form, kept_category_id: int | None = None) -> None:
+    """The form's category exists, is of its template's kind, and isn't hidden unless kept."""
+    if form.category_id is None:
+        return
+    category = db.get(Category, form.category_id)
+    if category is None:
+        raise InvalidEntry("No such category.")
+    if CATEGORY_PARENTS[category.parent_code] != _CATEGORY_KIND[form.template]:
+        raise InvalidEntry(f"Choose an {_CATEGORY_KIND[form.template]} category.")
+    if category.hidden and category.id != kept_category_id:
+        raise InvalidEntry("This category is hidden.")
 
 
 def _postings(form: Form) -> list[Posting]:
@@ -149,7 +155,7 @@ def create_entry(db: Session, draft: Draft) -> Entry:
     entry = Entry(
         date=draft.date,
         template=draft.template,
-        note=_note(draft.note),
+        note=clean_note(draft.note),
         created_at=datetime.now(UTC),
     )
     entry.postings.extend(postings)
@@ -195,7 +201,7 @@ def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
     if draft.template != entry.template:
         raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
     postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
-    entry.date, entry.note = draft.date, _note(draft.note)
+    entry.date, entry.note = draft.date, clean_note(draft.note)
     entry.postings.clear()
     entry.postings.extend(postings)
     db.commit()
