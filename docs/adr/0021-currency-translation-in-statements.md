@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-06
 decision-makers: Juanma
 ---
@@ -23,17 +23,19 @@ No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.m
 
 ## Decision Outcome
 
-Recommended option: "A. Balances at the date's rate, flows at their own date's rate, differences in equity", because it keeps net worth exactly as today, values each income and expense when it happened, and keeps currency moves out of savings, as ADR-0015 does for market moves. Pending Juanma's decision.
+Chosen option: "A. Balances at the date's rate, flows at their own date's rate, differences in equity", because it keeps net worth exactly as today, values each income and expense when it happened, and keeps currency moves out of savings, as ADR-0015 does for market moves.
 
 ### Consequences
 
 * Good, because the balance sheet and net worth use today's rule unchanged.
-* Good, because the exchange difference is traceable per account: closing balance × closing rate − opening balance × opening rate − each posting × its own rate.
+* Good, because each exchange difference is traceable to one asset or liability account: closing balance × closing rate − opening balance × opening rate − each posting × its own rate.
 * Bad, because a foreign posting with no rate on or before its date leaves the statement incomplete, as ADR-0010 already does for net worth.
-* **Balance sheet:** each account's balance at the latest rate on or before the statement date, rounded once per account, half away from zero (today's rule, [ADR-0020](0020-rounding-computed-postings.md)).
-* **Income statement and cash flow:** each posting at the latest rate on or before its own date, rounded once per posting the same way.
-* **Exchange differences** is an equity account (135, Diferencias de conversión in the PGC), shown in the changes-in-net-worth statement next to unrealised gains. It holds the per-account differences above and the translated balances of the exchange accounts, so the statements always add up to net worth.
-* **Exchange accounts:** one sub-account of 135 per foreign currency. A cross-currency entry posts each currency's leg against its own sub-account, so every currency sums to zero; translated, those sub-accounts show what the exchange gained or lost.
+* **Balance sheet:** each asset and liability account's balance at the latest rate on or before the statement date, rounded once per account, half away from zero (today's rule, [ADR-0020](0020-rounding-computed-postings.md)).
+* **Postings,** in every statement, at the latest rate on or before their own date, rounded once each the same way. Within one entry, the last leg in each currency is derived by subtraction, so the translated entry still sums to zero.
+* **Computed adjustments** (ADR-0015's gaps) on a foreign account are translated like postings, at the rate on or before the later balance's date, and keep their own counter-account: a USD fund's market gain stays in unrealised gains, a USD wallet's gap stays cash spending.
+* **Exchange differences** is an equity account (135, Diferencias de conversión in the PGC), shown in the changes-in-net-worth statement next to unrealised gains. It holds only the per-account differences above, computed for asset and liability accounts.
+* **Exchange accounts:** one sub-account of 135 per currency used in a cross-currency entry, the base currency included. Each currency's leg posts against its own sub-account, so every currency sums to zero. These sub-accounts are equity: their postings are translated at their own date's rate and never revalued.
+* **Example:** opening net worth 900.00 EUR in a bank. A transfer converts it to 1,000.00 USD at 0.90 EUR per USD: bank −900.00 EUR against 135.EUR +900.00 EUR, and USD account +1,000.00 USD against 135.USD −1,000.00 USD, which translates to −900.00 EUR. At 1.00 on the statement date, net worth is 1,000.00 EUR. Equity is opening 900.00 + exchange difference 100.00 (1,000.00 × 1.00 − 1,000.00 × 0.90) = 1,000.00.
 * Base-currency postings are never translated. A missing rate is named, never guessed.
 
 ## More Information
