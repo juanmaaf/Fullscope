@@ -28,7 +28,7 @@ Chosen option: "A. Balances at the date's rate, flows at their own date's rate, 
 ### Consequences
 
 * Good, because the balance sheet and net worth use today's rule unchanged.
-* Good, because each exchange difference is traceable to one asset or liability account: closing balance × closing rate − opening balance × opening rate − each posting × its own rate.
+* Good, because each exchange difference is traceable to one asset or liability account: closing balance × closing rate − opening balance × opening rate − each posting and computed adjustment × its own rate.
 * Bad, because a foreign posting with no rate on or before its date leaves the statement incomplete, as ADR-0010 already does for net worth.
 * **Balance sheet:** each asset and liability account's balance at the latest rate on or before the statement date, rounded once per account, half away from zero (today's rule, [ADR-0020](0020-rounding-computed-postings.md)).
 * **Postings,** in every statement, at the latest rate on or before their own date, rounded once each the same way. Within one entry, the last leg in each currency is derived by subtraction, so the translated entry still sums to zero.
