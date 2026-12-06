@@ -282,8 +282,7 @@
     "noAccounts": "Add the account the file belongs to first.",
     "addAccount": "Add an account",
     "nothingNew": "Nothing new: every row was already imported.",
-    "uploaded_one": "{{count}} new row, {{known}} already imported, {{conflicts}} to check.",
-    "uploaded_other": "{{count}} new rows, {{known}} already imported, {{conflicts}} to check.",
+    "uploaded": "New rows: {{count}}. Already imported: {{known}}. To check: {{conflicts}}.",
     "none": "No imports yet. Import a bank file to start.",
     "period": "Period",
     "rows": "Rows",
@@ -329,7 +328,7 @@
     "keepMine": "Keep mine",
     "useFile": "Use the file's",
     "kept": "Kept your balance.",
-    "noClosing": "The file's last day doesn't add up, so enter the balance by hand.",
+    "noClosing": "The file doesn't show a single closing balance for its last day, so enter it by hand.",
     "toAccount": "Go to the account"
   },
   "systemNames": {

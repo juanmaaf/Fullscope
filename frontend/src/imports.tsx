@@ -13,6 +13,7 @@ import { formatAmount, formatChange, formatDate } from "./format";
 type Batch = {
   id: number;
   account_id: number;
+  currency: string; // the account's: every amount of the import is in it
   first_date: string;
   last_date: string;
   balance_misses: string[]; // days whose movements don't add up to the file's balance
@@ -177,7 +178,7 @@ export function ImportView({ id }: { id: string }) {
   if (batch === null) return error ? <p role="alert" className="text-danger">{error}</p> : null;
 
   const account = accounts.find((a) => a.id === batch.account_id);
-  const currency = account?.currency ?? "EUR";
+  const currency = batch.currency;
   const open = (row: Row) => row.entry_id === null && !row.skipped;
 
   // Changing a row's choice ticks it: it's ready to confirm.
@@ -202,12 +203,11 @@ export function ImportView({ id }: { id: string }) {
     }
   }
 
-  // A ticked row without a choice goes as its first kind; the server names what's missing.
-  const confirm = () => {
-    const rows = batch.rows.filter((row) => selected.has(row.id));
-    const chosen = rows.map((row) => ({ row_id: row.id, ...(choices[row.id] ?? { template: templatesFor(row.amount)[0] }) }));
-    return act(send("POST", `/api/imports/${id}/confirm`, { rows: chosen }));
-  };
+  // Confirm waits until every ticked row has its category or other account.
+  const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
+  const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
+  const confirm = () =>
+    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...choices[rowId] })) }));
   const skip = (rowIds: number[], back = false) => act(send("POST", `/api/imports/${id}/${back ? "unskip" : "skip"}`, { row_ids: rowIds }));
 
   async function undo() {
@@ -238,6 +238,8 @@ export function ImportView({ id }: { id: string }) {
           {error}
         </p>
       )}
+      {/* Scrolls on its own at phone width, so the page doesn't. */}
+      <div className="overflow-x-auto">
       <table className="w-full">
         <thead className="text-left text-sm text-muted">
           <tr>
@@ -290,9 +292,10 @@ export function ImportView({ id }: { id: string }) {
           ))}
         </tbody>
       </table>
+      </div>
       {batch.to_review > 0 && (
         <div className="flex flex-wrap items-center gap-4">
-          <button type="button" onClick={confirm} disabled={selected.size === 0} className={primary}>
+          <button type="button" onClick={confirm} disabled={!ready} className={primary}>
             {t("imports.confirm", { count: selected.size })}
           </button>
           <button type="button" onClick={() => skip([...selected])} disabled={selected.size === 0} className="text-sm text-muted hover:text-text disabled:opacity-60">

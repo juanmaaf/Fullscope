@@ -25,6 +25,7 @@ const categories: Category[] = [
 const batch = {
   id: 5,
   account_id: 1,
+  currency: "EUR",
   first_date: "2026-03-01",
   last_date: "2026-03-02",
   balance_misses: ["2026-03-02"],
@@ -98,7 +99,7 @@ test("uploading sends the file as the body and opens the new import", async () =
   const file = new File(["fake"], "export.xls");
   fireEvent.change(screen.getByLabelText("File"), { target: { files: [file] } });
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
-  expect(await screen.findByText("3 new rows, 1 already imported, 1 to check.")).toBeTruthy();
+  expect(await screen.findByText("New rows: 3. Already imported: 1. To check: 1.")).toBeTruthy();
   const upload = calls.find((c) => c.method === "POST")!;
   expect(upload.body).toBe(file);
 });
@@ -140,6 +141,18 @@ test("choosing a category ticks the row, and confirm sends each choice", async (
   expect(JSON.parse(confirm.body as string)).toEqual({ rows: [{ row_id: 52, template: "expense", category_id: 10 }] });
 });
 
+test("confirm waits until every ticked row has its category or account", async () => {
+  stubApi();
+  renderAt("/imports/5");
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Groceries" });
+  fireEvent.click(within(shop).getByRole("checkbox"));
+  const button = () => screen.getByRole("button", { name: "Confirm 1 row" }) as HTMLButtonElement;
+  expect(button().disabled).toBe(true);
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  expect(button().disabled).toBe(false);
+});
+
 test("a money-out row offers expense or transfer to an account in the same currency", async () => {
   stubApi();
   renderAt("/imports/5");
@@ -167,7 +180,7 @@ test("a different balance already there is shown, and the file's can replace it"
 test("without a clear closing balance, it points to entering one by hand", async () => {
   stubApi({ "GET /api/imports/5": () => json({ ...detail, closing_balance: null }) });
   renderAt("/imports/5");
-  expect(await screen.findByText(/doesn't add up, so enter the balance by hand/)).toBeTruthy();
+  expect(await screen.findByText(/single closing balance for its last day, so enter it by hand/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Go to the account" }).getAttribute("href")).toBe("/accounts/1");
 });
 

@@ -46,7 +46,7 @@ def test_an_upload_stages_every_row_oldest_first(signed_in: TestClient) -> None:
         "conflicts": 0,
     }
     batch = body["batch"]
-    assert (batch["account_id"], batch["source"]) == (bank, "caixabank")
+    assert (batch["account_id"], batch["currency"], batch["source"]) == (bank, "EUR", "caixabank")
     assert (batch["first_date"], batch["last_date"]) == ("2026-03-01", "2026-03-03")
     assert batch["balance_misses"] == []
 
