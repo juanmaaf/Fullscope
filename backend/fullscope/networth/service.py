@@ -1,4 +1,4 @@
-"""Load accounts, balances and rates, then apply the rule in core.py."""
+"""Load accounts, balances, postings and rates, then apply the rule in core.py."""
 
 from collections import defaultdict
 from datetime import date
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
+from fullscope.journal.models import Entry, Posting
 from fullscope.networth import core
 from fullscope.rates import service as rates_service
 from fullscope.rates.models import ExchangeRate
@@ -25,6 +26,11 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
     balances: dict[int, list[tuple[date, int]]] = defaultdict(list)
     for b in db.scalars(select(Balance)):
         balances[b.account_id].append((b.date, b.amount_minor))
+    postings: dict[int, list[tuple[date, int]]] = defaultdict(list)
+    rows = db.execute(select(Posting.account_id, Entry.date, Posting.amount_minor).join(Entry))
+    for account_id, day, amount_minor in rows:
+        if account_id is not None:  # postings to system accounts don't count here
+            postings[account_id].append((day, amount_minor))
     accounts = [
         core.AccountData(
             id=a.id,
@@ -32,6 +38,7 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
             type=AccountType(a.type),
             currency=a.currency,
             balances=balances[a.id],
+            postings=postings[a.id],
         )
         for a in db.scalars(select(Account).order_by(Account.name_key))
     ]

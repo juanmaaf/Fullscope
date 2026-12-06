@@ -1,6 +1,9 @@
 """Net worth on a date: the rule agreed in #10, pure (no database, no web).
 
-1. Each account counts its latest balance on or before the date.
+1. Each account counts its latest balance on or before the date, plus its postings dated
+   after that balance and on or before the date (#117). A balance is end of day: postings
+   on its own date are already in it. Without a balance, the postings alone count.
+   Liabilities store the amount owed, so a credit (negative posting) raises it.
 2. A foreign balance is converted with the latest rate on or before the date (ADR-0010);
    without one, the account is left out and the result is incomplete.
 3. Conversion is exact (Decimal, 80 digits), then rounded once per account to the base
@@ -12,7 +15,7 @@ Allocation (#11) groups the same lines by account type, so the two always agree.
 """
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
@@ -30,6 +33,8 @@ class AccountData:
     type: AccountType
     currency: str
     balances: list[tuple[date, int]]  # (date, minor units of `currency`)
+    # (entry date, minor units of `currency`), positive = debit (ADR-0015)
+    postings: list[tuple[date, int]] = field(default_factory=list[tuple[date, int]])
 
 
 # currency -> [(from date, rate as decimal text)]: 1 unit of currency = rate base units.
@@ -45,8 +50,10 @@ class Line:
     type: AccountType
     kind: Kind
     currency: str
-    balance_date: date
-    balance_minor: int
+    balance_date: date | None  # None: postings only, no balance yet
+    balance_minor: int | None
+    postings_minor: int  # the postings after the balance, as they change the amount
+    postings_count: int
     rate: str | None  # None: same currency as the base, or no rate (then value is None)
     rate_date: date | None
     value_minor: int | None  # in the base currency; None when the rate is missing
@@ -77,11 +84,28 @@ def convert(minor: int, currency: str, rate: str, base: str) -> int:
         return int(in_base_minor.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | None:
+def amount_on(account: AccountData, on: date) -> tuple[tuple[date, int] | None, list[int]] | None:
+    """The latest balance on or before `on`, and the postings after it up to `on`, each as it
+    changes the account's amount. None when there is neither."""
     balance = latest_on_or_before(account.balances, on)
-    if balance is None:
+    sign = 1 if kind_of(account.type) == Kind.ASSET else -1
+    postings = [
+        sign * minor
+        for day, minor in account.postings
+        if day <= on and (balance is None or day > balance[0])
+    ]
+    if balance is None and not postings:
         return None
-    balance_date, minor = balance
+    return balance, postings
+
+
+def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | None:
+    found_amount = amount_on(account, on)
+    if found_amount is None:
+        return None
+    balance, postings = found_amount
+    balance_date, balance_minor = balance or (None, None)
+    minor = (balance_minor or 0) + sum(postings)
     rate, rate_date, value = None, None, minor
     if account.currency != base:
         found = latest_on_or_before(rates.get(account.currency, []), on)
@@ -97,7 +121,9 @@ def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | Non
         kind_of(account.type),
         account.currency,
         balance_date,
-        minor,
+        balance_minor,
+        sum(postings),
+        len(postings),
         rate,
         rate_date,
         value,
@@ -113,13 +139,13 @@ def net_worth(on: date, base: str, accounts: list[AccountData], rates: Rates) ->
 
 
 def history(base: str, accounts: list[AccountData], rates: Rates, today: date) -> list[NetWorth]:
-    """Net worth on each date something starts to apply, from the first balance to today."""
-    balance_dates = {d for a in accounts for d, _ in a.balances}
-    if not balance_dates:
+    """Net worth on each date something starts to apply, from the first record to today."""
+    record_dates = {d for a in accounts for d, _ in a.balances + a.postings}
+    if not record_dates:
         return []
-    first = min(balance_dates)
+    first = min(record_dates)
     rate_dates = {d for currency_rates in rates.values() for d, _ in currency_rates}
-    dates = {d for d in balance_dates | rate_dates if first <= d <= today}
+    dates = {d for d in record_dates | rate_dates if first <= d <= today}
     if first <= today:
         dates.add(today)
     return [net_worth(d, base, accounts, rates) for d in sorted(dates)]
