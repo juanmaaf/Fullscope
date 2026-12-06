@@ -5,7 +5,7 @@
 ```json
 {
   "format": "fullscope",
-  "version": 1,
+  "version": 2,
   "exported_at": "2026-11-28T20:00:00Z",
   "base_currency": "EUR",
   "accounts": [
@@ -16,18 +16,42 @@
       "balances": [{ "date": "2026-01-31", "amount": "1234.56" }]
     }
   ],
-  "rates": [{ "currency": "USD", "date": "2026-01-01", "rate": "0.92" }]
+  "rates": [{ "currency": "USD", "date": "2026-01-01", "rate": "0.92" }],
+  "categories": [
+    { "default_key": "groceries", "name": "Food", "parent_code": "602", "hidden": false },
+    { "default_key": null, "name": "Pets", "parent_code": "629", "hidden": false }
+  ],
+  "entries": [
+    {
+      "date": "2026-02-03",
+      "template": "expense",
+      "note": "Market",
+      "postings": [
+        { "account": null, "system_code": null, "category": { "default_key": "groceries", "name": null }, "currency": "EUR", "amount": "12.34" },
+        { "account": "Savings", "system_code": null, "category": null, "currency": "EUR", "amount": "-12.34" }
+      ]
+    }
+  ]
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `format`, `version` | Always `"fullscope"`; `1` for this layout. A newer version is refused, never guessed. |
+| `format`, `version` | Always `"fullscope"`; `2` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
 | `accounts[].type` | `cash`, `investment`, `property`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
 | `accounts[].currency` | ISO 4217 code. |
 | `balances[].amount` | A decimal **string**, never a number, with at most the currency's decimals. Liabilities are the amount owed. |
 | `rates[].rate` | 1 unit of `currency` = `rate` units of the base currency, from `date` on. A decimal string. |
+| `categories[]` | Every category. A default has its `default_key` and a `name` only if renamed; your own have a `name` and no key. `parent_code` is the income statement line ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)). |
+| `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund` or `transfer`. |
+| `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
-Import checks everything with the same rules as the app and writes nothing if any item is wrong; the error names the item (for example `accounts.0 (Savings).balances.2: …`).
+On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here.
+
+Import checks everything with the same rules as the app and writes nothing if any item is wrong; the error names the item (for example `entries.3.postings.1: …`). Each entry must balance and match its template.
+
+## Version 1
+
+Files from Fullscope 0.2.0 and earlier have `"version": 1` and no `categories` or `entries`. They still import, and the default categories stay as they are.

@@ -45,7 +45,7 @@ def posting_count(db: Session, category_id: int) -> int:
     return db.scalar(count) or 0
 
 
-def _set_name(db: Session, category: Category, name: str) -> None:
+def set_name(db: Session, category: Category, name: str) -> None:
     name = name.strip()
     if not 1 <= len(name) <= NAME_MAX:
         raise InvalidCategory(f"Name must be 1 to {NAME_MAX} characters.")
@@ -56,15 +56,15 @@ def _set_name(db: Session, category: Category, name: str) -> None:
     category.name, category.name_key = name, key
 
 
-def _check_parent(parent_code: str) -> None:
+def check_parent(parent_code: str) -> None:
     if parent_code not in CATEGORY_PARENTS:
         raise InvalidCategory(f"{parent_code!r} can't hold categories.")
 
 
 def create_category(db: Session, name: str, parent_code: str) -> Category:
-    _check_parent(parent_code)
+    check_parent(parent_code)
     category = Category(parent_code=parent_code, hidden=False, created_at=datetime.now(UTC))
-    _set_name(db, category, name)
+    set_name(db, category, name)
     db.add(category)
     db.commit()
     return category
@@ -87,9 +87,9 @@ def update_category(
     """Change the name, the parent (expense stays expense, income stays income) or hidden."""
     category = get_category(db, category_id)
     if name is not None:
-        _set_name(db, category, name)
+        set_name(db, category, name)
     if parent_code is not None:
-        _check_parent(parent_code)
+        check_parent(parent_code)
         if CATEGORY_PARENTS[parent_code] != CATEGORY_PARENTS[category.parent_code]:
             raise InvalidCategory("An expense category stays an expense, and income stays income.")
         category.parent_code = parent_code
