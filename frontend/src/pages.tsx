@@ -7,6 +7,7 @@ import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
 import { EditEntry, EntryForm } from "./entries";
+import { ImportView } from "./imports";
 import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
@@ -205,6 +206,11 @@ export function EditEntryPage() {
 export function JournalEntryPage() {
   const { id = "" } = useParams();
   return <JournalEntry id={id} />;
+}
+
+export function ImportPage() {
+  const { id = "" } = useParams();
+  return <ImportView id={id} />;
 }
 
 export function NotFound() {

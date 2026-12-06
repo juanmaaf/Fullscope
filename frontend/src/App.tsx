@@ -5,8 +5,9 @@ import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { Layout } from "./layout";
 import { Wordmark } from "./logo";
+import { Imports } from "./imports";
 import { Journal } from "./journal";
-import { AccountPage, AccountsPage, CategoriesPage, EditEntryPage, JournalEntryPage, NewEntryPage, NotFound, Overview, RatesPage, SettingsPage } from "./pages";
+import { AccountPage, AccountsPage, CategoriesPage, EditEntryPage, ImportPage, JournalEntryPage, NewEntryPage, NotFound, Overview, RatesPage, SettingsPage } from "./pages";
 
 export default function App() {
   const { t } = useTranslation();
@@ -39,6 +40,8 @@ export default function App() {
             <Route path="entries/:id" element={<EditEntryPage />} />
             <Route path="journal" element={<Journal />} />
             <Route path="journal/:id" element={<JournalEntryPage />} />
+            <Route path="imports" element={<Imports />} />
+            <Route path="imports/:id" element={<ImportPage />} />
             <Route path="rates" element={<RatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/categories" element={<CategoriesPage />} />

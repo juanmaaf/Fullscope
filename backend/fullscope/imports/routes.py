@@ -48,6 +48,8 @@ class BatchOut(BaseModel):
     balance_misses: list[date]
     closing_balance: str | None  # null when the last day doesn't tell one, or before #135
     balance_recorded: bool  # this import created the account's balance on last_date
+    row_count: int
+    to_review: int  # rows neither confirmed nor skipped
     created_at: datetime
 
 
@@ -90,6 +92,8 @@ def _batch(db: Session, batch: ImportBatch) -> BatchOut:
         balance_misses=[date.fromisoformat(day) for day in batch.balance_misses],
         closing_balance=None if closing is None else format_amount(closing, _units(db, batch)),
         balance_recorded=batch.balance_id is not None,
+        row_count=len(batch.rows),
+        to_review=sum(row.entry_id is None and not row.skipped for row in batch.rows),
         created_at=batch.created_at,
     )
 
