@@ -360,6 +360,7 @@
     "matchesEntry": "Matches the {{date}} transfer in the journal",
     "pairWith": "Pair with",
     "choosePair": "Choose the other side",
+    "pairsTaken": "Already paired on another row",
     "noPairs": "Nothing to pair with yet: it waits for the other import",
     "offer": "Always use {{category}} for rows containing",
     "addRule": "Add rule",

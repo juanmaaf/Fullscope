@@ -415,5 +415,25 @@ test("the list takes the focus, and a leg picked on one row isn't offered on ano
   expect(document.activeElement).toBe(picker);
   fireEvent.change(picker, { target: { value: "row-77" } });
   fireEvent.click(within(second).getByRole("button", { name: "Pair with" }));
-  expect((await within(second).findByRole("status")).textContent).toBe("Nothing to pair with yet: it waits for the other import");
+  expect((await within(second).findByRole("status")).textContent).toBe("Already paired on another row");
+});
+
+test("a list that reappears on another row doesn't take the focus", async () => {
+  const otherRow = { ...pairRow, row_id: 78, date: "2026-03-04" };
+  stubApi({
+    "GET /api/imports/5": withRows({ 52: { several_pairs: true }, 53: { several_pairs: true, conflict_with_id: null } }),
+    "GET /api/imports/5/rows/52/pairs": () => json([pairRow, otherRow]),
+    "GET /api/imports/5/rows/53/pairs": () => json([pairRow]),
+  });
+  renderAt("/imports/5");
+  const [first, second] = (await screen.findAllByText("Matches more than one row: choose")).map((text) => text.closest("tr")!);
+  fireEvent.click(within(first).getByRole("button", { name: "Pair with" }));
+  const picker = await within(first).findByRole("combobox", { name: "Pair with" });
+  fireEvent.change(picker, { target: { value: "row-77" } });
+  fireEvent.click(within(second).getByRole("button", { name: "Pair with" }));
+  await within(second).findByRole("status");
+  picker.focus();
+  fireEvent.change(picker, { target: { value: "row-78" } });
+  await within(second).findByRole("combobox", { name: "Pair with" });
+  expect(document.activeElement).toBe(picker);
 });

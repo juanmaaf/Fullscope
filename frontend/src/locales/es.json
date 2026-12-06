@@ -367,6 +367,7 @@
     "matchesEntry": "Coincide con el traspaso del {{date}} en el diario",
     "pairWith": "Emparejar con",
     "choosePair": "Elige la otra parte",
+    "pairsTaken": "Ya emparejada en otra fila",
     "noPairs": "Aún no hay con qué emparejar: espera a la otra importación",
     "offer": "Usar siempre {{category}} en las filas que contengan",
     "addRule": "Añadir regla",

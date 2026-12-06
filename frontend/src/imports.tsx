@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { Account } from "./accounts";
@@ -484,7 +484,16 @@ function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
   const pairText = usePairText();
   const [pairs, setPairs] = useState<Pair[] | null>(null);
   const [error, setError] = useState("");
+  // The "Pair with" button goes once clicked: what replaces it takes the focus, only then.
+  const focusNext = useRef(false);
+  const focusOnce = (element: HTMLElement | null) => {
+    if (element && focusNext.current) {
+      focusNext.current = false;
+      element.focus();
+    }
+  };
   async function open() {
+    focusNext.current = true;
     const response = await fetch(url).catch(() => null);
     if (response?.ok) setPairs(await response.json());
     else setError(unreachable());
@@ -503,16 +512,15 @@ function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
       </span>
     );
   const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
-  // The "Pair with" button is gone: the list takes the focus, an empty result is announced.
   if (free.length === 0)
     return (
-      <span role="status" className="text-sm text-muted">
-        {t("imports.noPairs")}
+      <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
+        {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
       </span>
     );
   const chosenKey = chosen ? pairKey(chosen) : "";
   return (
-    <select autoFocus aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={input}>
+    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={input}>
       <option value="" disabled>
         {t("imports.choosePair")}
       </option>
