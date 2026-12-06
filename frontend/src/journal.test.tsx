@@ -124,6 +124,7 @@ const crossCurrency = {
     { account_id: null, category_id: null, code: "135.USD", name: null, currency: "USD", amount: "-110.00" },
     { account_id: 3, category_id: null, code: "572", name: "Dollars", currency: "USD", amount: "110.00" },
   ],
+  bank_texts: [],
 };
 
 function cells(name: string): string[] {
@@ -145,7 +146,7 @@ test("each posting shows once, under Debit when positive and Credit when negativ
 });
 
 test("an imported entry shows the bank's text", async () => {
-  const imported = { ...expense, postings: [], bank_text: { label: "SHOP FAKE", extra: "CARD ****1234" } };
+  const imported = { ...expense, postings: [], bank_texts: [{ label: "SHOP FAKE", extra: "CARD ****1234" }] };
   stubApi({ entries: [], more: false }, imported);
   renderAt("/journal/8");
   expect(await screen.findByText(/From the bank: SHOP FAKE/)).toBeTruthy();
