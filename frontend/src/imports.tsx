@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { Account } from "./accounts";
@@ -8,8 +8,9 @@ import type { Template } from "./entries";
 import { formatAmount, formatChange, formatDate } from "./format";
 import { TEXT_MAX } from "./rules";
 
-// Importing a bank file (#134, #135, #136): upload, review each row (filled from its suggestion),
-// confirm, record the closing balance, undo. API: backend/fullscope/imports/routes.py.
+// Importing a bank file (#134, #135, #136, #137): upload, review each row (filled from its
+// suggestion, or paired with the other leg of an own transfer), confirm, record the closing
+// balance, undo. API: backend/fullscope/imports/routes.py.
 
 type Batch = {
   id: number;
@@ -35,25 +36,36 @@ type Row = {
   skipped: boolean;
   suggestion: Suggestion | null; // open rows only
   bizum: boolean; // never suggested: always chosen by hand
+  several_pairs: boolean; // matches more than one transfer leg: the user chooses
 };
+// A transfer's other leg: an open row of another import, or a transfer already in the journal.
+type Pair = { row_id: number | null; entry_id: number | null; account_id: number; date: string; label: string | null };
 type Suggestion = {
   template: Template;
   category_id: number | null;
   to_account_id: number | null;
-  source: "rule" | "built_in" | "last_time";
+  source: "transfer_match" | "rule" | "built_in" | "last_time";
   rule_id: number | null; // source "rule"
   rule_text: string | null;
+  pair: Pair | null; // source "transfer_match"
 };
 type Detail = Batch & { rows: Row[] };
 type Upload = { batch: Batch | null; new: number; already_imported: number; conflicts: number };
-type Choice = { template: Template; category_id?: number; to_account_id?: number };
+type Choice = { template: Template; category_id?: number; to_account_id?: number; pair?: Pair };
 // After a category is chosen by hand: "Always use it for rows containing <text>?"
 // `before`: the rule that suggested something else, which the new rule must come before.
 type Offer = { rowId: number; categoryId: number; text: string; before: number | null };
 
 const fromSuggestion = (s: Suggestion): Choice =>
-  s.template === "transfer" ? { template: s.template, to_account_id: s.to_account_id ?? undefined } : { template: s.template, category_id: s.category_id ?? undefined };
-const sameChoice = (a: Choice | undefined, b: Choice) => a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id;
+  s.template === "transfer"
+    ? { template: s.template, to_account_id: s.to_account_id ?? undefined, pair: s.pair ?? undefined }
+    : { template: s.template, category_id: s.category_id ?? undefined };
+const samePair = (a?: Pair, b?: Pair) => a?.row_id === b?.row_id && a?.entry_id === b?.entry_id;
+const pairKey = (pair: Pair) => (pair.row_id !== null ? `row-${pair.row_id}` : `entry-${pair.entry_id}`);
+const sameChoice = (a: Choice | undefined, b: Choice) =>
+  a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id && samePair(a.pair, b.pair);
+// What confirm sends for a row: the pair as its id.
+const toSend = ({ pair, ...choice }: Choice) => ({ ...choice, pair_row_id: pair?.row_id ?? undefined, pair_entry_id: pair?.entry_id ?? undefined });
 
 // The rows' choices, the ticked rows, and what each row was filled with from its suggestion.
 type Review = { choices: Record<number, Choice>; selected: Set<number>; filled: Record<number, Choice> };
@@ -267,11 +279,15 @@ export function ImportView({ id }: { id: string }) {
     }
   }
 
+  // The pairs chosen on the other rows: one leg pairs once.
+  const takenPairs = (rowId: number) =>
+    new Set(Object.entries(choices).flatMap(([other, choice]) => (Number(other) !== rowId && choice.pair ? [pairKey(choice.pair)] : [])));
+
   // Confirm waits until every ticked row has its category or other account.
   const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
   const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
   const confirm = () =>
-    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...choices[rowId] })) }));
+    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...toSend(choices[rowId]) })) }));
   const skip = (rowIds: number[], back = false) => act(send("POST", `/api/imports/${id}/${back ? "unskip" : "skip"}`, { row_ids: rowIds }));
 
   async function undo() {
@@ -350,7 +366,17 @@ export function ImportView({ id }: { id: string }) {
                     </button>
                   </span>
                 )}
-                {open(row) && <RowChoice row={row} choice={choices[row.id]} accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)} categories={categories} onChoose={(c) => choose(row, c)} />}
+                {open(row) && (
+                  <RowChoice
+                    row={row}
+                    pairsUrl={`/api/imports/${id}/rows/${row.id}/pairs`}
+                    taken={takenPairs(row.id)}
+                    choice={choices[row.id]}
+                    accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)}
+                    categories={categories}
+                    onChoose={(c) => choose(row, c)}
+                  />
+                )}
                 {open(row) && offer?.rowId === row.id && (
                   <RuleOffer key={`${offer.rowId}-${offer.categoryId}`} offer={offer} category={categories.find((c) => c.id === offer.categoryId)} onAdd={addRule} onDecline={() => setOffer(null)} />
                 )}
@@ -375,12 +401,15 @@ export function ImportView({ id }: { id: string }) {
   );
 }
 
-function RowChoice({ row, choice, accounts, categories, onChoose }: { row: Row; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void }) {
+type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void };
+
+function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoose }: RowChoiceProps) {
   const { t } = useTranslation();
   const templates = templatesFor(row.amount);
   const template = choice?.template ?? templates[0];
   const moneyIn = !row.amount.startsWith("-");
   const options = categories.filter((c) => !c.hidden && isExpense(c) === wantsExpense(template));
+  const pairText = usePairText();
   const suggestion = row.suggestion;
   // The source shows while the choice is still the suggestion's.
   const source = suggestion && sameChoice(choice, fromSuggestion(suggestion)) ? suggestion : null;
@@ -418,13 +447,89 @@ function RowChoice({ row, choice, accounts, categories, onChoose }: { row: Row; 
           </select>
         )}
       </span>
-      {source && (
-        <span className="text-sm text-muted">
-          {source.source === "rule" ? t("imports.fromRule", { text: source.rule_text }) : source.source === "built_in" ? t("imports.fromBuiltIn", { text: source.rule_text }) : t("imports.fromLastTime")}
-        </span>
+      {choice?.pair ? (
+        <span className="text-sm text-muted">{pairText(choice.pair)}</span>
+      ) : (
+        source && (
+          <span className="text-sm text-muted">
+            {source.source === "rule" ? t("imports.fromRule", { text: source.rule_text }) : source.source === "built_in" ? t("imports.fromBuiltIn", { text: source.rule_text }) : t("imports.fromLastTime")}
+          </span>
+        )
       )}
+      {row.several_pairs && !choice && <span className="text-sm text-muted">{t("imports.severalPairs")}</span>}
       {row.bizum && !choice && <span className="text-sm text-muted">{t("imports.bizum")}</span>}
+      {(template === "transfer" || row.several_pairs) && (
+        <PairPicker url={pairsUrl} taken={taken} accounts={accounts} chosen={choice?.pair} onPick={(pair) => onChoose({ template: "transfer", to_account_id: pair.account_id, pair })} />
+      )}
     </span>
+  );
+}
+
+// "Matches the 6 Mar row: TRANSFER FROM BANK", or a transfer already in the journal.
+function usePairText() {
+  const { t } = useTranslation();
+  return (pair: Pair) => {
+    const date = formatDate(pair.date);
+    const text = pair.row_id !== null ? t("imports.matchesRow", { date }) : t("imports.matchesEntry", { date });
+    return pair.label ? `${text}: ${pair.label}` : text;
+  };
+}
+
+// The rows and transfers this row can pair with, any date, nearest first; loaded when asked.
+// Those chosen on other rows (`taken`) are left out.
+type PairPickerProps = { url: string; taken: Set<string>; accounts: Account[]; chosen?: Pair; onPick: (pair: Pair) => void };
+
+function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
+  const { t } = useTranslation();
+  const pairText = usePairText();
+  const [pairs, setPairs] = useState<Pair[] | null>(null);
+  const [error, setError] = useState("");
+  // The "Pair with" button goes once clicked: what replaces it takes the focus, only then.
+  const focusNext = useRef(false);
+  const focusOnce = (element: HTMLElement | null) => {
+    if (element && focusNext.current) {
+      focusNext.current = false;
+      element.focus();
+    }
+  };
+  async function open() {
+    focusNext.current = true;
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) setPairs(await response.json());
+    else setError(unreachable());
+  }
+  if (pairs === null)
+    return (
+      <span className="flex flex-col gap-1">
+        <button type="button" onClick={open} className="self-start text-sm text-accent hover:underline">
+          {t("imports.pairWith")}
+        </button>
+        {error && (
+          <span role="alert" className="text-sm text-danger">
+            {error}
+          </span>
+        )}
+      </span>
+    );
+  const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
+  if (free.length === 0)
+    return (
+      <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
+        {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
+      </span>
+    );
+  const chosenKey = chosen ? pairKey(chosen) : "";
+  return (
+    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={input}>
+      <option value="" disabled>
+        {t("imports.choosePair")}
+      </option>
+      {free.map((pair) => (
+        <option key={pairKey(pair)} value={pairKey(pair)}>
+          {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
+        </option>
+      ))}
+    </select>
   );
 }
 

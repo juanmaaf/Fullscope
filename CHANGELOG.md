@@ -8,6 +8,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 - Imports: upload a CaixaBank detailed period export (.xls) to an account. Rows already imported are skipped, and each day is checked against the file's running balance. Review each row, choose its kind of entry and category, then confirm it; skip the ones you don't want. Record the file's closing balance, or undo the whole import. IBAN and card numbers are masked to their last four digits, and the file isn't kept.
 - Imports suggest a category for each row and say why: one of your rules, a built-in one (NOMINA, COMISION, INTERESES, IBI), or the same choice as last time for that bank text. Bizum rows are left for you to choose. When you pick a category yourself, you can turn it into a rule in one click.
+- Imports match transfers between your own accounts: an outflow and an inflow of the same amount, 0 to 4 days apart, are suggested as one transfer, or a row is linked to a transfer already in the journal, so nothing counts twice. When a row matches more than one, or nothing yet, "Pair with" lists the candidates at any date. Undoing an import keeps a transfer that the other account's import still uses.
 - Settings → Rules: the text a bank row must contain to get a category, in order (the first match wins). Add, edit, reorder or delete them. Merging a category moves its rules; deleting one deletes them.
 
 ## [0.3.0] - 2026-12-06
