@@ -25,3 +25,4 @@
 | [0014](0014-releases-as-semver-git-tags.md) | Releases: SemVer git tags that self-hosters build from | accepted |
 | [0015](0015-financial-model-hidden-double-entry-journal.md) | Financial model: a hidden double-entry journal, with balances as checkpoints | accepted |
 | [0016](0016-chart-of-accounts-and-categories.md) | Chart of accounts: fixed PGC system accounts, editable categories under PGC parents | accepted |
+| [0017](0017-cash-reconciliation-and-closing-a-month.md) | Cash, reconciliation and closing a month: counts as balances, flags resolved by the user, soft close | accepted |
