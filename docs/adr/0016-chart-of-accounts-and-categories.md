@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-06
 decision-makers: Juanma
 ---
@@ -23,7 +23,7 @@ No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.m
 
 ## Decision Outcome
 
-Recommended option: "c. Fixed system accounts plus editable categories under PGC parents", because it gives users plain category names while every statement line stays a fixed filter over PGC codes, so no edit can break a statement. Pending Juanma's decision.
+Chosen option: "c. Fixed system accounts plus editable categories under PGC parents", because it gives users plain category names while every statement line stays a fixed filter over PGC codes, so no edit can break a statement.
 
 ### Consequences
 
