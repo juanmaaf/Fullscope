@@ -1,0 +1,154 @@
+"""Create, read, replace and delete entries made from a template."""
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+
+from sqlalchemy.orm import Session
+
+from fullscope.accounts.models import Account
+from fullscope.balances.core import InvalidAmount, parse_amount
+from fullscope.categories.models import Category
+from fullscope.entries.core import AccountRef, Form, Template, check_form, form_of, postings_for
+from fullscope.journal.chart import CATEGORY_PARENTS, Kind
+from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
+from fullscope.journal.models import Entry, Posting
+from fullscope.money.currencies import MINOR_UNITS
+
+
+class NotFound(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Draft:
+    """The form as typed: amounts as decimal text in the accounts' currencies."""
+
+    template: Template
+    date: date
+    note: str | None
+    account_id: int
+    amount: str
+    category_id: int | None = None
+    to_account_id: int | None = None
+    to_amount: str | None = None
+
+
+_CATEGORY_KIND = {
+    Template.EXPENSE: Kind.EXPENSE,
+    Template.REFUND: Kind.EXPENSE,
+    Template.INCOME: Kind.INCOME,
+}
+
+
+def _ref(db: Session, account_id: int) -> AccountRef:
+    account = db.get(Account, account_id)
+    if account is None:
+        raise InvalidEntry("No such account.")
+    return AccountRef(account.id, account.currency)
+
+
+def _minor(text: str, currency: str) -> int:
+    try:
+        return parse_amount(text, MINOR_UNITS[currency])
+    except InvalidAmount as e:
+        raise InvalidEntry(str(e)) from e
+
+
+def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> Form:
+    """Check the draft against the database and its template; `kept_category_id` may be hidden."""
+    account = _ref(db, draft.account_id)
+    to = None if draft.to_account_id is None else _ref(db, draft.to_account_id)
+    to_amount = (
+        None if to is None or draft.to_amount is None else _minor(draft.to_amount, to.currency)
+    )
+    form = Form(
+        draft.template,
+        account,
+        _minor(draft.amount, account.currency),
+        draft.category_id,
+        to,
+        to_amount,
+    )
+    check_form(form)
+    if form.category_id is not None:
+        category = db.get(Category, form.category_id)
+        if category is None:
+            raise InvalidEntry("No such category.")
+        if CATEGORY_PARENTS[category.parent_code] != _CATEGORY_KIND[form.template]:
+            raise InvalidEntry(f"Choose an {_CATEGORY_KIND[form.template]} category.")
+        if category.hidden and category.id != kept_category_id:
+            raise InvalidEntry("This category is hidden.")
+    return form
+
+
+def _postings(form: Form) -> list[Posting]:
+    new = postings_for(form)
+    check_entry(new)
+    return [
+        Posting(
+            account_id=p.account_id,
+            system_code=p.system_code,
+            category_id=p.category_id,
+            currency=p.currency,
+            amount_minor=p.amount_minor,
+        )
+        for p in new
+    ]
+
+
+def _get(db: Session, entry_id: int) -> Entry:
+    entry = db.get(Entry, entry_id)
+    if entry is None:
+        raise NotFound
+    return entry
+
+
+def form_of_entry(entry: Entry) -> Form:
+    stored = [
+        NewPosting(
+            p.currency,
+            p.amount_minor,
+            account_currency=p.currency if p.account_id is not None else None,
+            system_code=p.system_code,
+            category_id=p.category_id,
+            account_id=p.account_id,
+        )
+        for p in entry.postings
+    ]
+    return form_of(Template(entry.template), stored)
+
+
+def create_entry(db: Session, draft: Draft) -> Entry:
+    postings = _postings(_form(db, draft))
+    entry = Entry(
+        date=draft.date,
+        template=draft.template,
+        note=draft.note or None,
+        created_at=datetime.now(UTC),
+    )
+    entry.postings.extend(postings)
+    db.add(entry)
+    db.commit()
+    return entry
+
+
+def get_entry(db: Session, entry_id: int) -> Entry:
+    return _get(db, entry_id)
+
+
+def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
+    """Replace the date, note and postings; the template stays (#119)."""
+    entry = _get(db, entry_id)
+    if draft.template != entry.template:
+        raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
+    postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
+    entry.date, entry.note = draft.date, draft.note or None
+    entry.postings.clear()
+    entry.postings.extend(postings)
+    db.commit()
+    return entry
+
+
+def delete_entry(db: Session, entry_id: int) -> None:
+    db.delete(_get(db, entry_id))
+    db.commit()

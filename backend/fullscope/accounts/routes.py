@@ -65,7 +65,7 @@ def _out(account: Account) -> AccountOut:
 def _http_error(e: Exception) -> HTTPException:
     if isinstance(e, service.NotFound):
         return HTTPException(status_code=404, detail="No such account.")
-    if isinstance(e, service.DuplicateName):
+    if isinstance(e, service.DuplicateName | service.HasEntries):
         return HTTPException(status_code=409, detail=str(e))
     return HTTPException(status_code=422, detail=str(e))
 
@@ -106,5 +106,5 @@ def update_account(account_id: int, change: AccountChange, db: Db) -> AccountOut
 def delete_account(account_id: int, db: Db) -> None:
     try:
         service.delete_account(db, account_id)
-    except service.NotFound as e:
+    except (service.NotFound, service.HasEntries) as e:
         raise _http_error(e) from e

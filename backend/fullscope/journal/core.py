@@ -15,12 +15,15 @@ class InvalidEntry(ValueError):
 
 @dataclass(frozen=True)
 class NewPosting:
-    """Posts to a user's account (give its currency) or to a system account (give its code)."""
+    """Posts to exactly one of: a user's account (its currency, and its id when stored),
+    a system account (its code) or a category (its id; any currency, ADR-0021)."""
 
     currency: str
     amount_minor: int  # positive = debit, negative = credit
     account_currency: str | None = None
     system_code: str | None = None
+    category_id: int | None = None
+    account_id: int | None = None
 
 
 def check_entry(postings: Sequence[NewPosting]) -> None:
@@ -46,7 +49,8 @@ def _check_posting(posting: NewPosting) -> None:
         raise InvalidEntry("A posting can't be zero.")
     if abs(posting.amount_minor) > MAX_MINOR:
         raise InvalidEntry("Amount too large.")
-    if (posting.account_currency is None) == (posting.system_code is None):
+    targets = (posting.account_currency, posting.system_code, posting.category_id)
+    if sum(target is not None for target in targets) != 1:
         raise InvalidEntry("A posting goes to exactly one account.")
     if posting.account_currency is not None and posting.account_currency != posting.currency:
         raise InvalidEntry(f"This account is in {posting.account_currency}.")

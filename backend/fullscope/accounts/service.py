@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.core import AccountType, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
+from fullscope.journal.models import Posting
 from fullscope.money.currencies import MINOR_UNITS
 from fullscope.networth.core import latest_on_or_before
 
@@ -25,6 +26,14 @@ class DuplicateName(Exception):
 
 class NotFound(Exception):
     pass
+
+
+class HasEntries(Exception):
+    pass
+
+
+def _has_entries(db: Session, account_id: int) -> bool:
+    return db.scalar(select(Posting.id).where(Posting.account_id == account_id)) is not None
 
 
 def list_accounts(db: Session) -> list[Account]:
@@ -74,8 +83,8 @@ def update_account(
 ) -> Account:
     """Change the name or type.
 
-    The currency is fixed, and with balances recorded so is the kind: both give the
-    recorded amounts their meaning (1000 held must not become 1000 owed).
+    The currency is fixed, and with balances or entries recorded so is the kind: both give
+    the recorded amounts their meaning (1000 held must not become 1000 owed).
     """
     account = _get(db, account_id)
     if name is not None:
@@ -83,9 +92,10 @@ def update_account(
     if account_type is not None:
         changes_kind = kind_of(account_type) != kind_of(AccountType(account.type))
         has_balances = db.scalar(select(Balance.id).where(Balance.account_id == account_id))
-        if changes_kind and has_balances is not None:
+        if changes_kind and (has_balances is not None or _has_entries(db, account_id)):
             raise InvalidAccount(
-                "This account has balances, so it can't switch between asset and liability."
+                "This account has balances or entries, so it can't switch between asset"
+                " and liability."
             )
         account.type = account_type
     db.commit()
@@ -93,5 +103,7 @@ def update_account(
 
 
 def delete_account(db: Session, account_id: int) -> None:
+    if _has_entries(db, account_id):
+        raise HasEntries("This account has entries: delete them first.")
     db.delete(_get(db, account_id))
     db.commit()
