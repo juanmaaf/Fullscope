@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-06
 decision-makers: Juanma
 ---
@@ -23,14 +23,15 @@ No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.m
 
 ## Decision Outcome
 
-Recommended option: "A. Round each computed amount once, half away from zero", because entries then balance by construction, with no residual account, and the rounding mode matches the one net worth already uses. Pending Juanma's decision.
+Chosen option: "A. Round each computed amount once, half away from zero", because entries then balance by construction, with no residual account, and the rounding mode matches the one net worth already uses.
 
 ### Consequences
 
 * Good, because no entry can be off by a cent, and no rounding line appears in any statement.
 * Good, because one rounding function serves the journal and net worth.
 * Bad, because a long run of proportional removals can drift by cents from the broker's cost; ADR-0018's cost check catches it.
-* **Exact inputs** (amounts typed by the user or read from a file) are never rounded.
+* **Exact inputs** (amounts typed by the user or read from a file) are never rounded. An input with more decimals than the currency has is rejected, naming the field or file row, as balance entry already does (`backend/fullscope/balances/core.py`).
+* **Other cases need no rounding:** interest and its withholding arrive as separate rows, so both are exact inputs; a cross-currency entry's legs come from the files or the user, and any conversion is [#113](https://github.com/juanmaaf/Fullscope/issues/113)'s.
 * **A computed amount** is calculated with `Decimal` and rounded once to the currency's minor units, half away from zero, before any cap: ADR-0018's cap at the current cost applies to the rounded figure.
 * **Dependent legs** are derived by subtraction from exact or already-rounded amounts. A redemption's realised gain is proceeds − cost removed; a switch's carried gain is amount − cost moved.
 * Every template names its one computed amount and its derived legs; the test cases for each are agreed before code.
