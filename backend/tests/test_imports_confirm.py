@@ -215,6 +215,51 @@ def test_a_different_balance_already_there_is_shown_then_replaced(s: Setup) -> N
     assert s.detail()["balance_recorded"] is False  # the record was yours
 
 
+def test_the_closing_balance_ignores_the_bank_order_of_the_last_day(api: TestClient) -> None:
+    bank = account(api, "Bank")
+    # Opening 1000; really -50 -> 950, then -20 -> 930; the bank lists 950 last.
+    rows = [
+        movement("01/03/2026", expense=20, balance=930),
+        movement("01/03/2026", expense=50, balance=950),
+    ]
+    url = f"/api/accounts/{bank}/imports?source=caixabank"
+    batch = api.post(url, content=xlsx(rows)).json()["batch"]
+    assert (batch["balance_misses"], batch["closing_balance"]) == ([], "930.00")
+
+
+def test_replacing_another_imports_balance_takes_it_over(api: TestClient) -> None:
+    bank = account(api, "Bank")
+    url = f"/api/accounts/{bank}/imports?source=caixabank"
+    first = api.post(url, content=xlsx([movement("01/03/2026", expense=50, balance=950)]))
+    second = api.post(url, content=xlsx([movement("01/03/2026", expense=20, balance=930)]))
+    first_id, second_id = first.json()["batch"]["id"], second.json()["batch"]["id"]
+    assert api.put(f"/api/imports/{first_id}/closing-balance", json={}).status_code == 200
+    replaced = api.put(f"/api/imports/{second_id}/closing-balance", json={"replace": True})
+    assert replaced.json()["amount"] == "930.00"
+    assert api.get(f"/api/imports/{second_id}").json()["balance_recorded"] is True
+    assert api.get(f"/api/imports/{first_id}").json()["balance_recorded"] is False
+
+    assert api.delete(f"/api/imports/{first_id}").status_code == 204
+    assert balances(api, bank) == [{"date": "2026-03-01", "amount": "930.00"}]
+    assert api.delete(f"/api/imports/{second_id}").status_code == 204
+    assert balances(api, bank) == []
+
+
+def test_an_unclear_closing_balance_is_not_recorded(api: TestClient) -> None:
+    bank = account(api, "Bank")
+    # One day netting to zero: 10000 and 10500 could both be its closing.
+    rows = [
+        movement("01/03/2026", income=500, balance=10500),
+        movement("01/03/2026", expense=500, balance=10000),
+    ]
+    url = f"/api/accounts/{bank}/imports?source=caixabank"
+    batch = api.post(url, content=xlsx(rows)).json()["batch"]
+    assert batch["closing_balance"] is None
+    response = api.put(f"/api/imports/{batch['id']}/closing-balance", json={})
+    assert response.status_code == 422
+    assert balances(api, bank) == []
+
+
 # 8. Undo
 def test_undo_removes_entries_its_balance_and_the_batch(s: Setup) -> None:
     s.confirm(expense(s.shop_row, s.food), expense(s.transfer_row, s.food))

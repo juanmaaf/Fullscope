@@ -1,7 +1,7 @@
 """Staging an import: exact minor units, row identity, the per-day balance check (ADR-0019)."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -91,8 +91,8 @@ def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
     return hashes
 
 
-def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
-    """Days whose movements don't add up to one of their balances; rows oldest first.
+def _day_closings(rows: Sequence[StagedRow]) -> Iterator[tuple[date, set[int]]]:
+    """Each day with its possible closing balances; rows oldest first. Empty: a miss.
 
     The bank's order within a day isn't trusted. A day opens at one of the previous day's
     possible closings. When none is known (the first day, or the day after a miss), any row
@@ -100,13 +100,23 @@ def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
     possible closings are its openings plus its amounts that equal one of its balances.
     """
     closings: set[int] = set()
-    misses: list[date] = []
     for day, group in groupby(rows, key=lambda row: row.date):
         day_rows = list(group)
         total = sum(row.amount_minor for row in day_rows)
         balances = {row.balance_minor for row in day_rows}
         openings = closings or {row.balance_minor - row.amount_minor for row in day_rows}
         closings = {opening + total for opening in openings} & balances
-        if not closings:
-            misses.append(day)
-    return misses
+        yield day, closings
+
+
+def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
+    """Days whose movements don't add up to one of their balances; rows oldest first."""
+    return [day for day, closings in _day_closings(rows) if not closings]
+
+
+def closing_balance(rows: Sequence[StagedRow]) -> int | None:
+    """The file's closing balance; None when its last day doesn't tell a single one (#135)."""
+    last = None
+    for _day, closings in _day_closings(rows):
+        last = closings
+    return next(iter(last)) if last is not None and len(last) == 1 else None

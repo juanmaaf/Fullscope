@@ -18,6 +18,7 @@ from fullscope.imports.caixabank import CAIXABANK
 from fullscope.imports.core import (
     InvalidImport,
     StagedRow,
+    closing_balance,
     days_that_miss,
     form_for,
     row_hashes,
@@ -103,7 +104,7 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
         first_date=rows[0].date,
         last_date=rows[-1].date,
         balance_misses=[day.isoformat() for day in days_that_miss(rows)],
-        closing_balance_minor=rows[-1].balance_minor,
+        closing_balance_minor=closing_balance(rows),
         created_at=datetime.now(UTC),
     )
     for position, (row, digest) in enumerate(new):
@@ -221,7 +222,9 @@ def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance
     batch = get_batch(db, batch_id)
     closing = batch.closing_balance_minor
     if closing is None:
-        raise InvalidImport("This import is from before closing balances were kept.")
+        raise InvalidImport(
+            "This file's closing balance isn't clear from its last day: enter it by hand."
+        )
     on = batch.last_date
     balance = db.scalar(
         select(Balance).where(Balance.account_id == batch.account_id, Balance.date == on)
@@ -237,6 +240,11 @@ def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance
         if not replace:
             raise BalanceConflict(balance.amount_minor, closing)
         balance.amount_minor = closing
+        # Created by another import: now this one's, so undoing that one keeps it.
+        owner = db.scalar(select(ImportBatch).where(ImportBatch.balance_id == balance.id))
+        if owner is not None:
+            owner.balance_id = None
+            batch.balance_id = balance.id
     db.commit()
     return balance
 

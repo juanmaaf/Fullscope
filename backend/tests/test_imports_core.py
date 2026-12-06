@@ -6,7 +6,14 @@ from decimal import Decimal
 import pytest
 
 from fullscope.balances.core import MAX_MINOR
-from fullscope.imports.core import InvalidImport, StagedRow, days_that_miss, row_hashes, to_minor
+from fullscope.imports.core import (
+    InvalidImport,
+    StagedRow,
+    closing_balance,
+    days_that_miss,
+    row_hashes,
+    to_minor,
+)
 
 EUR, JPY = 2, 0
 
@@ -118,3 +125,17 @@ def test_any_field_changes_the_hash(changed: StagedRow) -> None:
 
 def test_spacing_in_text_does_not_change_the_hash() -> None:
     assert row_hashes(1, [row(1, -1, 1, label=" SHOP  ")]) == row_hashes(1, [row(1, -1, 1)])
+
+
+# The closing balance (#135): the last day's single possible closing
+def test_the_closing_balance_ignores_the_order_of_the_last_day() -> None:
+    # Opening 1000; really -50 -> 950, then -20 -> 930; listed in reverse.
+    assert closing_balance([row(1, -20, 930), row(1, -50, 950)]) == 930
+    assert closing_balance([row(1, -500, 9500), row(2, -100, 9400)]) == 9400
+
+
+def test_no_closing_balance_when_the_last_day_misses_or_is_ambiguous() -> None:
+    assert closing_balance([row(1, -500, 9500), row(2, -100, 9000)]) is None  # a miss
+    # A first and only day netting to zero: 10000 and 10500 both fit.
+    assert closing_balance([row(1, -500, 10000), row(1, 500, 10500)]) is None
+    assert closing_balance([]) is None
