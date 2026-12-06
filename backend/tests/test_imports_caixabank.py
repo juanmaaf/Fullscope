@@ -244,7 +244,9 @@ def test_balance_is_read_as_given_and_saldo_minus_is_negative() -> None:
         ("TARJ 4000000000001234 COMPRA", "TARJ ****1234 COMPRA"),
         ("TARJ 4000 0000 0000 1234", "TARJ ****1234"),
         ("TARJ 4000-0000-0000-1234", "TARJ ****1234"),
-        ("TARJ 4000 0000 0000 1234 2026", "TARJ ****1234 2026"),
+        ("CTA 2100 0418 4502 0005 1332", "CTA ****1332"),
+        ("TARJ 4000 0000 0000 1234 2026", "TARJ ****2026"),  # five groups: masked whole
+        ("TARJ 4000 0000 0000 1234 IMPORTE 2026", "TARJ ****1234 IMPORTE 2026"),
         ("REF 12345 PAGO", "REF 12345 PAGO"),
         ("TARJ ****1234 YA OCULTA", "TARJ ****1234 YA OCULTA"),
         ("COMPRA SUPERMERCADO ABCD 1234 PAGO", "COMPRA SUPERMERCADO ABCD 1234 PAGO"),

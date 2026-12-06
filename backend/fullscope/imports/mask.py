@@ -13,8 +13,11 @@ _IBAN = re.compile(
     rf"\b[A-Z]{{2}}\d{{2}}(?:{_SEP}\d{{4}}{_SEP}\d{{4}}{_SEP}\d{{2}}{_SEP}\d{{10}}"
     rf"|[A-Z0-9]{{11,30}}|{_SEP}[A-Z0-9]{{4}}(?:{_SEP}\d{{4}}){{1,6}}(?:{_SEP}\d{{1,3}})?)\b"
 )
-# A Spanish account number (CCC): 20 digits, plain or grouped 4-4-2-10.
-_ACCOUNT = re.compile(rf"(?<!\d)\d{{4}}{_SEP}\d{{4}}{_SEP}\d{{2}}{_SEP}\d{{10}}(?!\d)")
+# A Spanish account number (CCC): 20 digits, plain, grouped 4-4-2-10 or in five groups of
+# four. Five groups are masked whole even when they are a card and another number.
+_ACCOUNT = re.compile(
+    rf"(?<!\d)\d{{4}}(?:{_SEP}\d{{4}}{_SEP}\d{{2}}{_SEP}\d{{10}}|(?:{_SEP}\d{{4}}){{4}})(?!\d)"
+)
 # Any run of 13 or more digits.
 _LONG = re.compile(r"(?<!\d)\d{13,}(?!\d)")
 # A card number: 13-19 digits, single spaces or hyphens allowed between them.
