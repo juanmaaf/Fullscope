@@ -24,3 +24,4 @@
 | [0013](0013-charts-with-recharts.md) | Charts: Recharts for the net worth chart, HTML bars for allocation | accepted |
 | [0014](0014-releases-as-semver-git-tags.md) | Releases: SemVer git tags that self-hosters build from | accepted |
 | [0015](0015-financial-model-hidden-double-entry-journal.md) | Financial model: a hidden double-entry journal, with balances as checkpoints | accepted |
+| [0016](0016-chart-of-accounts-and-categories.md) | Chart of accounts: fixed PGC system accounts, editable categories under PGC parents | accepted |
