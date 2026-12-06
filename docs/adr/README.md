@@ -28,3 +28,4 @@
 | [0017](0017-cash-reconciliation-and-closing-a-month.md) | Cash, reconciliation and closing a month: counts as balances, flags resolved by the user, soft close | accepted |
 | [0018](0018-investments-value-and-cost-per-fund.md) | Investments: value and cost per fund, values from the broker's positions file | accepted |
 | [0019](0019-importing-bank-and-broker-files.md) | Importing bank and broker files: a profile per source, staged rows confirmed by the user | accepted |
+| [0020](0020-rounding-computed-postings.md) | Rounding computed postings: round once, half away from zero, derive the rest by subtraction | proposed |
