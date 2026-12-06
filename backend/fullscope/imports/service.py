@@ -3,15 +3,16 @@
 The file is parsed in memory and never stored.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
+from fullscope.categories.models import Category
 from fullscope.entries import service as entries
 from fullscope.entries.core import AccountRef, Template, check_form
 from fullscope.imports.caixabank import CAIXABANK
@@ -21,14 +22,18 @@ from fullscope.imports.core import (
     closing_balance,
     days_that_miss,
     form_for,
+    normal_text,
     row_hashes,
     to_minor,
 )
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.read import read
+from fullscope.imports.suggest import CategoryRef, Last, Rule, Suggestion, suggest
+from fullscope.journal.chart import CATEGORY_PARENTS, Kind
 from fullscope.journal.core import InvalidEntry
 from fullscope.journal.models import Entry
 from fullscope.money.currencies import MINOR_UNITS
+from fullscope.rules.service import list_rules
 
 SOURCES = {"caixabank": CAIXABANK}
 
@@ -265,3 +270,74 @@ def bank_text(db: Session, entry_id: int) -> tuple[str, str] | None:
     """The bank's label and extra text of an entry confirmed from an import."""
     row = db.scalar(select(ImportRow).where(ImportRow.entry_id == entry_id))
     return None if row is None else (row.label, row.extra)
+
+
+# Suggestions (#136)
+
+
+def suggestions(db: Session, batch: ImportBatch) -> dict[int, Suggestion | None]:
+    """A suggestion for each open row of the batch, worked out now (never stored)."""
+    categories = {c.id: c for c in db.scalars(select(Category))}
+
+    def ref(category_id: int | None) -> CategoryRef | None:
+        category = categories.get(category_id) if category_id is not None else None
+        if category is None or category.hidden:
+            return None
+        return CategoryRef(category.id, CATEGORY_PARENTS[category.parent_code] == Kind.EXPENSE)
+
+    rules = [
+        Rule(rule.id, rule.text, category)
+        for rule in list_rules(db)
+        if (category := ref(rule.category_id)) is not None
+    ]
+    built_in = {
+        c.default_key: category
+        for c in categories.values()
+        if c.default_key is not None and (category := ref(c.id)) is not None
+    }
+    last = _last_times(db, batch.account_id, ref)
+    return {
+        row.id: suggest(
+            row.label,
+            row.extra,
+            row.amount_minor,
+            rules,
+            built_in,
+            last.get(normal_text(row.label)),
+        )
+        for row in batch.rows
+        if row.entry_id is None and not row.skipped
+    }
+
+
+def _last_times(
+    db: Session, account_id: int, ref: Callable[[int | None], CategoryRef | None]
+) -> dict[str, Last]:
+    """For each label (spacing ignored), the latest confirmed row of the account's imports."""
+    confirmed = list(
+        db.scalars(
+            select(ImportRow)
+            .join(ImportBatch)
+            .where(ImportBatch.account_id == account_id, ImportRow.entry_id.is_not(None))
+            .order_by(ImportRow.date, ImportRow.id)
+        )
+    )
+    entry_ids = [row.entry_id for row in confirmed if row.entry_id is not None]
+    entries_by_id = {
+        entry.id: entry
+        for entry in db.scalars(
+            select(Entry).where(Entry.id.in_(entry_ids)).options(selectinload(Entry.postings))
+        )
+    }
+    last: dict[str, Last] = {}
+    for row in confirmed:  # oldest first: a later row replaces an earlier one
+        entry = entries_by_id.get(row.entry_id) if row.entry_id is not None else None
+        if entry is None:
+            continue
+        form = entries.form_of_entry(entry)
+        other = None
+        if form.template == Template.TRANSFER and form.to_account is not None:
+            mine = form.account.id == account_id
+            other = form.to_account.id if mine else form.account.id
+        last[normal_text(row.label)] = Last(form.template, ref(form.category_id), other)
+    return last

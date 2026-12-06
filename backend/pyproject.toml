@@ -73,6 +73,7 @@ source_modules = [
     "fullscope.imports.profile",
     "fullscope.imports.mask",
     "fullscope.imports.caixabank",
+    "fullscope.imports.suggest",
 ]
 forbidden_modules = ["sqlalchemy", "fastapi", "fullscope.*.service", "fullscope.*.routes"]
 allow_indirect_imports = true

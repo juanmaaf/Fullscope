@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from fullscope.categories.models import Category
 from fullscope.journal.chart import CATEGORY_PARENTS
 from fullscope.journal.models import Posting
+from fullscope.rules.models import CategoryRule
 
 NAME_MAX = 100
 
@@ -108,6 +109,11 @@ def merge_category(db: Session, category_id: int, into_id: int) -> None:
         raise InvalidCategory("Merge expenses into an expense, and income into income.")
     db.execute(
         update(Posting).where(Posting.category_id == category.id).values(category_id=into.id)
+    )
+    db.execute(  # the category's rules too (#136)
+        update(CategoryRule)
+        .where(CategoryRule.category_id == category.id)
+        .values(category_id=into.id)
     )
     db.delete(category)
     db.commit()
