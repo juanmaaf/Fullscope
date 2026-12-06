@@ -7,6 +7,7 @@ import { BaseCurrencyPrompt } from "./rates";
 const pages = [
   ["/", "nav.overview"],
   ["/accounts", "nav.accounts"],
+  ["/journal", "nav.journal"],
   ["/rates", "nav.rates"],
   ["/settings", "nav.settings"],
 ] as const;

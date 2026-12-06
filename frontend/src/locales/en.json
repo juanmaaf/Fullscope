@@ -21,7 +21,8 @@
     "rates": "Exchange rates",
     "settings": "Settings",
     "menu": "Menu",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "journal": "Journal"
   },
   "notFound": {
     "title": "Page not found",
@@ -241,5 +242,54 @@
     "dividends": "Dividends",
     "interest": "Interest",
     "other_income": "Other income"
+  },
+  "journal": {
+    "title": "Journal",
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "from": "From",
+    "to": "To",
+    "date": "Date",
+    "what": "What happened",
+    "amount": "Amount",
+    "note": "Note",
+    "none": "No entries yet.",
+    "noneHere": "No entries match these filters.",
+    "older": "Show older entries",
+    "ofAccount": "Entries",
+    "back": "Back to the journal",
+    "edit": "Edit entry",
+    "accountOrCategory": "Account or category",
+    "code": "PGC code",
+    "debit": "Debit",
+    "credit": "Credit",
+    "summary": {
+      "expense": "{{category}}, from {{account}}",
+      "income": "{{category}}, into {{account}}",
+      "refund": "{{category}} refund, into {{account}}",
+      "transfer": "{{account}} to {{to}}"
+    }
+  },
+  "systemNames": {
+    "570": "Wallet",
+    "572": "Bank and broker cash",
+    "250": "Funds, shares and ETFs",
+    "257": "Pension plans",
+    "211": "Home",
+    "218": "Vehicles",
+    "219": "Other assets",
+    "170": "Mortgage and loans",
+    "520_TC": "Credit cards",
+    "521": "Other debts",
+    "552": "Balances with people",
+    "102": "Opening net worth",
+    "117": "Unexplained changes",
+    "120": "Accumulated savings",
+    "129": "Savings this year",
+    "133": "Unrealised gains",
+    "135": "Exchange differences, {{currency}}",
+    "7632": "Realised gains",
+    "6300": "Income tax withheld",
+    "629_EF": "Cash spending"
   }
 }

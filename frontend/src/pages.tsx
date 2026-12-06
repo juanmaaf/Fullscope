@@ -7,6 +7,7 @@ import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
 import { EditEntry, EntryForm } from "./entries";
+import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
@@ -107,6 +108,9 @@ export function AccountPage() {
         <Link to={`/entries/new?account=${account.id}`} className="self-start text-accent hover:underline">
           {t("entry.add")}
         </Link>
+        <Link to={`/journal?account=${account.id}`} className="self-start text-accent hover:underline">
+          {t("journal.ofAccount")}
+        </Link>
         <Balances account={account} />
       </div>
     );
@@ -196,6 +200,11 @@ export function NewEntryPage() {
 export function EditEntryPage() {
   const { id = "" } = useParams();
   return <EditEntry id={id} />;
+}
+
+export function JournalEntryPage() {
+  const { id = "" } = useParams();
+  return <JournalEntry id={id} />;
 }
 
 export function NotFound() {

@@ -1,0 +1,117 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+import type { Category } from "./categories";
+import i18n from "./i18n";
+import { Journal, JournalEntry } from "./journal";
+
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllGlobals();
+  await i18n.changeLanguage("en");
+});
+
+const accounts = [
+  { id: 1, name: "Bank", type: "cash", kind: "asset", currency: "EUR" },
+  { id: 2, name: "Card", type: "credit_card", kind: "liability", currency: "EUR" },
+  { id: 3, name: "Dollars", type: "cash", kind: "asset", currency: "USD" },
+];
+const categories: Category[] = [{ id: 10, default_key: "groceries", name: null, parent_code: "602", hidden: false, posting_count: 1 }];
+const row = { note: null, category_id: null, to_account_id: null, to_amount: null };
+const expense = { ...row, id: 7, template: "expense", date: "2026-03-05", account_id: 2, amount: "45.00", category_id: 10, note: "Market" };
+const transfer = { ...row, id: 8, template: "transfer", date: "2026-03-06", account_id: 1, amount: "100.00", to_account_id: 3, to_amount: "110.00" };
+
+function json(body: unknown): Response {
+  return new Response(JSON.stringify(body));
+}
+
+// GETs by path, the query string ignored except for the entry list, which returns `page`.
+function stubApi(page: unknown, entry?: unknown) {
+  const fetchMock = vi.fn((path: string) => {
+    if (path.startsWith("/api/entries?")) return Promise.resolve(json(page));
+    if (path.startsWith("/api/entries/")) return Promise.resolve(json(entry));
+    return Promise.resolve(json(path === "/api/accounts" ? accounts : categories));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function renderAt(url: string) {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/journal" element={<Journal />} />
+        <Route path="/journal/:id" element={<JournalEntry id="8" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+test("each entry says what happened, with spending signed and a transfer unsigned", async () => {
+  stubApi({ entries: [transfer, expense], more: false });
+  renderAt("/journal");
+  const first = (await screen.findByRole("link", { name: "Bank to Dollars" })).closest("tr")!;
+  expect(within(first).getByText("€100.00")).toBeTruthy();
+  const second = screen.getByRole("link", { name: "Groceries, from Card" }).closest("tr")!;
+  expect(within(second).getByText("-€45.00")).toBeTruthy();
+  expect(within(second).getByText("Market")).toBeTruthy();
+});
+
+test("filters come from the URL and go to the API", async () => {
+  const fetchMock = stubApi({ entries: [], more: false });
+  renderAt("/journal?account=2&from=2026-01-01");
+  expect(await screen.findByText("No entries match these filters.")).toBeTruthy();
+  const listCall = fetchMock.mock.calls.find(([path]) => path.startsWith("/api/entries?"))!;
+  expect(new URLSearchParams(listCall[0].split("?")[1]).toString()).toBe("offset=0&account_id=2&from=2026-01-01");
+  expect(screen.getByLabelText<HTMLInputElement>("From").value).toBe("2026-01-01");
+});
+
+test("an unknown account in the URL shows the empty state", async () => {
+  stubApi({ entries: [], more: false });
+  renderAt("/journal?account=999");
+  expect(await screen.findByText("No entries match these filters.")).toBeTruthy();
+});
+
+test("Show older asks for the next page after the ones shown", async () => {
+  const fetchMock = stubApi({ entries: [expense], more: true });
+  renderAt("/journal");
+  fireEvent.click(await screen.findByRole("button", { name: "Show older entries" }));
+  expect(fetchMock.mock.calls.some(([path]) => path === "/api/entries?offset=1")).toBe(true);
+});
+
+const crossCurrency = {
+  ...transfer,
+  postings: [
+    { account_id: 1, category_id: null, code: "572", name: "Bank", currency: "EUR", amount: "-100.00" },
+    { account_id: null, category_id: null, code: "135.EUR", name: null, currency: "EUR", amount: "100.00" },
+    { account_id: null, category_id: null, code: "135.USD", name: null, currency: "USD", amount: "-110.00" },
+    { account_id: 3, category_id: null, code: "572", name: "Dollars", currency: "USD", amount: "110.00" },
+  ],
+};
+
+function cells(name: string): string[] {
+  const tr = screen.getByRole("cell", { name }).closest("tr")!;
+  return within(tr)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent ?? "");
+}
+
+test("each posting shows once, under Debit when positive and Credit when negative", async () => {
+  stubApi({ entries: [], more: false }, crossCurrency);
+  renderAt("/journal/8");
+  expect(await screen.findByRole("heading", { name: "Bank to Dollars" })).toBeTruthy();
+  expect(cells("Bank")).toEqual(["Bank", "572", "", "€100.00"]);
+  expect(cells("Exchange differences, EUR")).toEqual(["Exchange differences, EUR", "135.EUR", "€100.00", ""]);
+  expect(cells("Exchange differences, USD")).toEqual(["Exchange differences, USD", "135.USD", "", "$110.00"]);
+  expect(cells("Dollars")).toEqual(["Dollars", "572", "$110.00", ""]);
+  expect(screen.getByRole("link", { name: "Edit entry" }).getAttribute("href")).toBe("/entries/8");
+});
+
+test("in Spanish, the columns and system accounts are translated", async () => {
+  await i18n.changeLanguage("es");
+  stubApi({ entries: [], more: false }, crossCurrency);
+  renderAt("/journal/8");
+  expect(await screen.findByRole("columnheader", { name: "Debe" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: "Haber" })).toBeTruthy();
+  expect(screen.getByRole("cell", { name: "Diferencias de cambio, USD" })).toBeTruthy();
+});
