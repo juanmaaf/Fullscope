@@ -23,7 +23,6 @@ from fullscope.categories import service as categories_service
 from fullscope.categories.models import Category
 from fullscope.entries import service as entries_service
 from fullscope.entries.core import Template, check_form, form_of, postings_for
-from fullscope.journal.chart import CATEGORY_PARENTS
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
@@ -269,11 +268,14 @@ def _write(db: Session, data: ExportFile) -> None:
 
 def _write_categories(db: Session, items: list[CategoryItem], now: datetime) -> None:
     """The file's categories replace the install's: no posting can use one yet (import needs no
-    accounts). Defaults are matched by key; those missing from the file were deleted or merged."""
+    accounts). Defaults are matched by key, so they keep their translated name; those missing
+    from the file were deleted or merged, and those missing from the install come back."""
     kept = {item.default_key for item in items if item.default_key is not None}
     defaults: dict[str, Category] = {}
     for category in db.scalars(select(Category)):
         if category.default_key in kept:
+            # Only the file's names count: one renamed here mustn't block one the file sets.
+            category.name = category.name_key = None
             defaults[category.default_key] = category
         else:
             db.delete(category)
@@ -283,18 +285,16 @@ def _write_categories(db: Session, items: list[CategoryItem], now: datetime) -> 
         where = f"categories.{i}"
         try:
             categories_service.check_parent(item.parent_code)
-            if item.default_key is None:
+            key = item.default_key
+            if key is None:
                 if item.name is None:
                     raise InvalidImport(f"{where}: a category of your own needs a name.")
                 category = Category(created_at=now)
             else:
-                key = item.default_key
-                if key not in defaults or key in seen:
-                    raise InvalidImport(f"{where}: no default category {key!r} to restore.")
+                if key in seen:
+                    raise InvalidImport(f"{where}: a second default category {key!r}.")
                 seen.add(key)
-                category = defaults[key]
-                if CATEGORY_PARENTS[item.parent_code] != CATEGORY_PARENTS[category.parent_code]:
-                    raise InvalidImport(f"{where}: a default keeps its kind, expense or income.")
+                category = defaults.get(key) or Category(default_key=key, created_at=now)
             category.parent_code, category.hidden = item.parent_code, item.hidden
             if item.name is None:
                 category.name = category.name_key = None

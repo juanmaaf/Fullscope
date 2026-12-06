@@ -140,6 +140,26 @@ def test_entries_on_the_same_date_keep_their_order(signed_in: TestClient) -> Non
     assert [c["default_key"] or c["name"] for c in categories] == ["groceries", "Pets", "utilities"]
 
 
+def test_changes_made_to_the_install_before_import_dont_block_it(signed_in: TestClient) -> None:
+    fill(signed_in)
+    before = export(signed_in)
+    fresh_install()
+    category = ids(signed_in)
+    # The file calls groceries "Food"; here salary took that name, and groceries is gone.
+    signed_in.patch(f"/api/categories/{category['salary']}", json={"name": "Food"})
+    signed_in.delete(f"/api/categories/{category['groceries']}")
+    response = signed_in.post("/api/import", json={**before, "exported_at": "2026-03-09T00:00:00Z"})
+    assert response.status_code == 204, response.json()
+    after = export(signed_in)
+    # groceries comes back as a new row, so it moves to the end of the list.
+    assert unordered(after.pop("categories")) == unordered(before.pop("categories"))
+    assert after == before
+
+
+def unordered(categories: list[dict[str, Any]]) -> set[tuple[Any, ...]]:
+    return {tuple(c.values()) for c in categories}
+
+
 def test_a_version_1_file_still_imports_and_keeps_the_defaults(signed_in: TestClient) -> None:
     fresh_install()
     signed_in.put("/api/base-currency", json={"code": "EUR"})
@@ -182,9 +202,9 @@ def broken(data: dict[str, Any], change: str) -> dict[str, Any]:
             del data["entries"]
         case "entries in version 1":
             data["version"] = 1
-        case "unknown default":
+        case "second default":
             data["categories"].append(
-                {"default_key": "yachts", "name": None, "parent_code": "629", "hidden": False}
+                {"default_key": "salary", "name": None, "parent_code": "705", "hidden": False}
             )
         case _:
             raise AssertionError(change)
@@ -205,7 +225,7 @@ def broken(data: dict[str, Any], change: str) -> dict[str, Any]:
         "income category",
         "no entries in version 2",
         "entries in version 1",
-        "unknown default",
+        "second default",
     ],
 )
 def test_a_bad_entry_is_named_and_nothing_is_written(signed_in: TestClient, change: str) -> None:
