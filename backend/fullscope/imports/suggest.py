@@ -1,6 +1,7 @@
 """What a staged row probably is (#136, ADR-0019). Pure: the service passes in the data.
 
 In order: your rules (first match wins), built-in label rules, same as last time, none.
+A matched own transfer (#137, match.py) comes before all of these.
 Bizum rows never get a suggestion: they always need review. No machine learning.
 """
 
@@ -8,9 +9,12 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fullscope.entries.core import Template
+
+if TYPE_CHECKING:
+    from fullscope.imports.match import Leg
 
 # Built-in label rules: a whole word in the bank's text -> a default category's key.
 BUILT_IN = (
@@ -20,7 +24,7 @@ BUILT_IN = (
     ("IBI", "local_taxes"),
 )
 
-Source = Literal["rule", "built_in", "last_time"]
+Source = Literal["transfer_match", "rule", "built_in", "last_time"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,7 @@ class Suggestion:
     source: Source
     rule_id: int | None  # source "rule"
     rule_text: str | None  # source "rule" or "built_in"
+    pair: Leg | None = None  # source "transfer_match": the other leg
 
 
 def _fold(text: str) -> str:

@@ -294,7 +294,7 @@ def test_the_same_file_stages_again_after_an_undo(s: Setup) -> None:
 # 10. The entry keeps the bank's text
 def test_an_imported_entry_shows_the_bank_text(s: Setup) -> None:
     s.confirm(expense(s.shop_row, s.food))
-    assert s.entry(s.shop_row)["bank_text"] == {"label": "SHOP", "extra": "CARD · FAKE"}
+    assert s.entry(s.shop_row)["bank_texts"] == [{"label": "SHOP", "extra": "CARD · FAKE"}]
 
 
 # The migration keeps batches staged before #135

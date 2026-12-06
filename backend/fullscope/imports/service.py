@@ -26,6 +26,7 @@ from fullscope.imports.core import (
     row_hashes,
     to_minor,
 )
+from fullscope.imports.match import Leg, match, pairs_for
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.read import read
 from fullscope.imports.suggest import CategoryRef, Last, Rule, Suggestion, suggest
@@ -158,6 +159,9 @@ class Choice:
     template: Template
     category_id: int | None = None
     to_account_id: int | None = None
+    # A transfer's other leg (#137): an open row of another import, or a transfer entry.
+    pair_row_id: int | None = None
+    pair_entry_id: int | None = None
 
 
 class BalanceConflict(Exception):
@@ -198,17 +202,80 @@ def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatc
     for row, choice in zip(rows, choices, strict=True):
         _open(row)
         try:
+            if choice.pair_entry_id is not None:
+                _link(db, row, account, choice)
+                continue
             to = None if choice.to_account_id is None else _ref(db, choice.to_account_id)
             form = form_for(row.amount_minor, account, choice.template, choice.category_id, to)
             check_form(form)
             entries.check_category(db, form)
-            entry = entries.add_entry(db, form, row.date)
+            pair = _pair_row(db, row, choice)
+            # A transfer between two rows is dated on the outflow's day.
+            on = pair.date if pair is not None and row.amount_minor > 0 else row.date
+            entry = entries.add_entry(db, form, on)
         except (InvalidImport, InvalidEntry, NotFound) as e:
             raise InvalidImport(f"Row {row.id}: {e}") from e
         db.flush()  # gives the entry its id
-        row.entry_id = entry.id
+        row.entry_id, row.linked = entry.id, False
+        if pair is not None:
+            pair.entry_id, pair.linked = entry.id, True
     db.commit()
     return batch
+
+
+def _check_pair(choice: Choice) -> None:
+    if choice.template != Template.TRANSFER:
+        raise InvalidImport("Only a transfer pairs with another row or entry.")
+    if choice.pair_row_id is not None and choice.pair_entry_id is not None:
+        raise InvalidImport("Pair with a row or an entry, not both.")
+
+
+def _pair_row(db: Session, row: ImportRow, choice: Choice) -> ImportRow | None:
+    """The open row of another import that `choice` pairs with, checked."""
+    if choice.pair_row_id is None:
+        return None
+    _check_pair(choice)
+    pair = db.get(ImportRow, choice.pair_row_id)
+    if pair is None:
+        raise InvalidImport("No such row to pair with.")
+    if pair.entry_id is not None or pair.skipped:
+        raise InvalidImport("The row to pair with is already confirmed or skipped.")
+    if db.get_one(ImportBatch, pair.batch_id).account_id != choice.to_account_id:
+        raise InvalidImport("The row to pair with isn't in the transfer's other account.")
+    if pair.amount_minor != -row.amount_minor:
+        raise InvalidImport("The row to pair with doesn't move the opposite amount.")
+    return pair
+
+
+def _link(db: Session, row: ImportRow, account: AccountRef, choice: Choice) -> None:
+    """Link the row to the transfer entry it is the other leg of: no new entry."""
+    _check_pair(choice)
+    entry = db.get(Entry, choice.pair_entry_id)
+    if entry is None or entry.template != Template.TRANSFER:
+        raise InvalidImport("No such transfer to pair with.")
+    form = entries.form_of_entry(entry)
+    to = form.to_account
+    if to is None or form.to_amount_minor is not None:
+        raise InvalidImport("The transfer to pair with is across currencies.")
+    moves = {form.account.id: -form.amount_minor, to.id: form.amount_minor}
+    if (
+        moves.get(account.id) != row.amount_minor
+        or choice.to_account_id == account.id
+        or choice.to_account_id not in moves
+    ):
+        raise InvalidImport("The transfer to pair with doesn't move this row's amount.")
+    if account.id in _linked_accounts(db, entry.id):
+        raise InvalidImport("The transfer to pair with already has a row in this account.")
+    row.entry_id, row.linked = entry.id, True
+
+
+def _linked_accounts(db: Session, entry_id: int) -> set[int]:
+    """The accounts whose imported rows already link to the entry."""
+    return set(
+        db.scalars(
+            select(ImportBatch.account_id).join(ImportRow).where(ImportRow.entry_id == entry_id)
+        )
+    )
 
 
 def skip(db: Session, batch_id: int, row_ids: Sequence[int], skipped: bool) -> ImportBatch:
@@ -255,10 +322,25 @@ def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance
 
 
 def undo(db: Session, batch_id: int) -> None:
-    """Delete the batch with its entries and the balance record it created."""
+    """Delete the batch with the entries its rows created and the balance record it created.
+
+    An entry a row only linked to stays (#137). An entry another import's row still links to
+    stays too, and that row takes it over, so undoing that import later removes it.
+    """
     batch = get_batch(db, batch_id)
     for row in batch.rows:
-        if row.entry_id is not None:
+        if row.entry_id is None or row.linked:
+            continue
+        others = list(
+            db.scalars(
+                select(ImportRow).where(
+                    ImportRow.entry_id == row.entry_id, ImportRow.batch_id != batch.id
+                )
+            )
+        )
+        for other in others:
+            other.linked = False
+        if not others:
             db.delete(db.get_one(Entry, row.entry_id))
     if batch.balance_id is not None:
         db.delete(db.get_one(Balance, batch.balance_id))
@@ -266,17 +348,27 @@ def undo(db: Session, batch_id: int) -> None:
     db.commit()
 
 
-def bank_text(db: Session, entry_id: int) -> tuple[str, str] | None:
-    """The bank's label and extra text of an entry confirmed from an import."""
-    row = db.scalar(select(ImportRow).where(ImportRow.entry_id == entry_id))
-    return None if row is None else (row.label, row.extra)
+def bank_texts(db: Session, entry_id: int) -> list[tuple[str, str]]:
+    """The bank's label and extra text of each imported row linked to the entry: two for an
+    own transfer imported on both sides (#137)."""
+    query = select(ImportRow).where(ImportRow.entry_id == entry_id).order_by(ImportRow.id)
+    return [(row.label, row.extra) for row in db.scalars(query)]
 
 
 # Suggestions (#136)
 
 
-def suggestions(db: Session, batch: ImportBatch) -> dict[int, Suggestion | None]:
-    """A suggestion for each open row of the batch, worked out now (never stored)."""
+@dataclass(frozen=True)
+class Suggestions:
+    by_row: dict[int, Suggestion | None]  # each open row of the batch
+    ties: set[int]  # rows that match more than one leg: the user chooses (#137)
+
+
+def suggestions(db: Session, batch: ImportBatch) -> Suggestions:
+    """A suggestion for each open row of the batch, worked out now (never stored).
+
+    A matched own transfer comes first (#137); otherwise suggest.suggest, except on a tie.
+    """
     categories = {c.id: c for c in db.scalars(select(Category))}
 
     def ref(category_id: int | None) -> CategoryRef | None:
@@ -296,18 +388,30 @@ def suggestions(db: Session, batch: ImportBatch) -> dict[int, Suggestion | None]
         if c.default_key is not None and (category := ref(c.id)) is not None
     }
     last = _last_times(db, batch.account_id, ref)
-    return {
-        row.id: suggest(
-            row.label,
-            row.extra,
-            row.amount_minor,
-            rules,
-            built_in,
-            last.get(normal_text(row.label)),
-        )
-        for row in batch.rows
-        if row.entry_id is None and not row.skipped
-    }
+    matches = match(_legs(db))
+    paired = {a.row_id: b for a, b in matches.pairs.items() if a.row_id is not None}
+    ties = {leg.row_id for leg in matches.ties if leg.row_id is not None}
+    by_row: dict[int, Suggestion | None] = {}
+    for row in batch.rows:
+        if row.entry_id is not None or row.skipped:
+            continue
+        pair = paired.get(row.id)
+        if pair is not None:
+            by_row[row.id] = Suggestion(
+                Template.TRANSFER, None, pair.account_id, "transfer_match", None, None, pair
+            )
+        elif row.id not in ties:
+            by_row[row.id] = suggest(
+                row.label,
+                row.extra,
+                row.amount_minor,
+                rules,
+                built_in,
+                last.get(normal_text(row.label)),
+            )
+        else:
+            by_row[row.id] = None
+    return Suggestions(by_row, ties & by_row.keys())
 
 
 def _last_times(
@@ -341,3 +445,69 @@ def _last_times(
             other = form.to_account.id if mine else form.account.id
         last[normal_text(row.label)] = Last(form.template, ref(form.category_id), other)
     return last
+
+
+# Own transfers (#137)
+
+
+def _legs(db: Session) -> list[Leg]:
+    """Every open imported row, and the free sides of each same-currency transfer entry."""
+    currency = {account.id: account.currency for account in db.scalars(select(Account))}
+    open_rows = (
+        select(ImportRow, ImportBatch.account_id)
+        .join(ImportBatch)
+        .where(ImportRow.entry_id.is_(None), ImportRow.skipped.is_(False))
+    )
+    legs = [
+        Leg(row.id, None, account_id, currency[account_id], row.date, row.amount_minor, row.label)
+        for row, account_id in db.execute(open_rows)
+    ]
+    linked_rows = (
+        select(ImportRow.entry_id, ImportBatch.account_id, ImportRow.label)
+        .join(ImportBatch)
+        .where(ImportRow.entry_id.is_not(None))
+    )
+    linked: dict[int | None, dict[int, str]] = {}  # entry -> account -> its row's label
+    for entry_id, account_id, label in db.execute(linked_rows):
+        linked.setdefault(entry_id, {})[account_id] = label
+    transfers = (
+        select(Entry)
+        .where(Entry.template == Template.TRANSFER)
+        .options(selectinload(Entry.postings))
+    )
+    for entry in db.scalars(transfers):
+        form = entries.form_of_entry(entry)
+        source, target, amount = form.account, form.to_account, form.amount_minor
+        if target is None or form.to_amount_minor is not None:
+            continue  # across currencies: imports refuse those (#135)
+        sides = linked.get(entry.id, {})
+        label = next(iter(sides.values()), None)
+        # A row can still link on a free side; its pair is the entry's other side.
+        if target.id not in sides:
+            legs.append(
+                Leg(
+                    None,
+                    entry.id,
+                    source.id,
+                    source.currency,
+                    entry.date,
+                    -amount,
+                    label,
+                    target.id,
+                )
+            )
+        if source.id not in sides:
+            legs.append(
+                Leg(
+                    None, entry.id, target.id, target.currency, entry.date, amount, label, source.id
+                )
+            )
+    return legs
+
+
+def pairs(db: Session, batch_id: int, row_id: int) -> list[Leg]:
+    """What an open row can be paired with by hand: any date, nearest first."""
+    [row] = _rows(get_batch(db, batch_id), [row_id])
+    _open(row)
+    legs = _legs(db)
+    return pairs_for(next(leg for leg in legs if leg.row_id == row.id), legs)

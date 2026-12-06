@@ -19,8 +19,8 @@ type Posting = {
   currency: string;
   amount: string; // positive = debit
 };
-// bank_text: the bank's text, for an entry confirmed from an import (#135).
-type EntryWithPostings = Entry & { postings: Posting[]; bank_text: { label: string; extra: string } | null };
+// bank_texts: the bank's text of each imported row linked to the entry, two for an own transfer (#137).
+type EntryWithPostings = Entry & { postings: Posting[]; bank_texts: { label: string; extra: string }[] };
 type Page = { entries: Entry[]; more: boolean };
 
 const EXCHANGE = "135.";
@@ -243,12 +243,12 @@ export function JournalEntry({ id }: { id: string }) {
               {t(`entry.templates.${entry.template}`)}, {formatDate(entry.date)}
             </p>
             {entry.note && <p>{entry.note}</p>}
-            {entry.bank_text && (
-              <p className="text-sm text-muted">
-                {t("journal.bankText")}: {entry.bank_text.label}
-                {entry.bank_text.extra && <span className="block">{entry.bank_text.extra}</span>}
+            {entry.bank_texts.map((text, i) => (
+              <p key={i} className="text-sm text-muted">
+                {t("journal.bankText")}: {text.label}
+                {text.extra && <span className="block">{text.extra}</span>}
               </p>
-            )}
+            ))}
           </header>
           <table className="w-full max-w-2xl">
             <thead className="text-left text-sm text-muted">

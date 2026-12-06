@@ -61,4 +61,7 @@ class ImportRow(Base):
     entry_id: Mapped[int | None] = mapped_column(
         ForeignKey("entry.id", ondelete="SET NULL"), index=True
     )
+    # True when the row was linked to an entry it didn't create: the other leg of an own
+    # transfer, or an entry made by hand (#137). Undo deletes only entries a row created.
+    linked: Mapped[bool] = mapped_column(default=False)
     skipped: Mapped[bool] = mapped_column(default=False)  # not imported, kept so it won't return
