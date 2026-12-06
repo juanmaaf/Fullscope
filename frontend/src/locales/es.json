@@ -164,8 +164,8 @@
     },
     "date": "Fecha",
     "account": "Cuenta",
-    "from": "Desde",
-    "to": "Hacia",
+    "from": "Cuenta de origen",
+    "to": "Cuenta de destino",
     "category": "Categoría",
     "amount": "Importe en {{currency}}",
     "amountSent": "Importe enviado, en {{currency}}",
@@ -174,7 +174,8 @@
     "balanceOnDate": "{{account}} ya tiene un saldo el {{date}}. Ese saldo incluye este movimiento, así que el patrimonio neto de ese día no cambiará.",
     "save": "Guardar movimiento",
     "confirmDelete": "¿Eliminar este movimiento?",
-    "notFound": "No se encuentra el movimiento"
+    "notFound": "No se encuentra el movimiento",
+    "noAccounts": "Añade una cuenta antes de registrar movimientos."
   },
   "categories": {
     "title": "Categorías",

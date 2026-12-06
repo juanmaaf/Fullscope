@@ -184,3 +184,37 @@ test("a missing entry says so", async () => {
   renderForm(<EditEntry id="404" />);
   expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Entry not found");
 });
+
+test("a second click on Save while the first is running sends nothing", async () => {
+  let reply: (r: Response) => void = () => {};
+  const fetchMock = stubApi();
+  fetchMock.mockImplementation((path: string, init?: RequestInit) =>
+    init?.method ? new Promise<Response>((resolve) => (reply = resolve)) : Promise.resolve(json(path === "/api/accounts" ? accounts : categories)),
+  );
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  type("Amount in EUR", "5");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  reply(json({ id: 99 }, 201));
+  expect(await screen.findByText("Account page")).toBeTruthy();
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+test("if the accounts can't load, the form says so", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
+  renderForm(<EntryForm />);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+});
+
+test("with no accounts yet, the form points to Accounts", async () => {
+  stubApi({ "/api/accounts": [] });
+  renderForm(<EntryForm />);
+  expect(await screen.findByRole("link", { name: /go to accounts/i })).toBeTruthy();
+});
+
+test("Cancel goes back to the overview when the form wasn't opened from an account", async () => {
+  stubApi();
+  renderForm(<EntryForm />);
+  expect((await screen.findByRole("link", { name: "Cancel" })).getAttribute("href")).toBe("/");
+});

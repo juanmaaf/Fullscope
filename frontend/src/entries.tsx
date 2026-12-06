@@ -49,13 +49,15 @@ type FormProps = { entry?: Entry; accountId?: number };
 export function EntryForm({ entry, accountId }: FormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { items: accounts } = useList<Account>("/api/accounts");
+  const { items: accounts, error: loadError, loaded } = useList<Account>("/api/accounts");
   const { items: categories } = useList<Category>("/api/categories");
   const [template, setTemplate] = useState<Template>(entry?.template ?? "expense");
   const [from, setFrom] = useState<number | null>(entry?.account_id ?? accountId ?? null);
   const [to, setTo] = useState<number | null>(entry?.to_account_id ?? null);
   const [date, setDate] = useState(entry?.date ?? today());
   const [error, setError] = useState("");
+  // While a request runs, Save and Delete wait: a second click must not record it twice.
+  const [saving, setSaving] = useState(false);
 
   // Until the accounts arrive, pick the first one once they do.
   const source = accounts.find((a) => a.id === from) ?? accounts[0];
@@ -84,20 +86,46 @@ export function EntryForm({ entry, accountId }: FormProps) {
       ...(transfer ? { to_account_id: Number(data.get("to_account_id")) } : { category_id: Number(data.get("category_id")) }),
       ...(twoCurrencies && { to_amount: toAmount }),
     };
-    const request = entry ? send("PUT", `/api/entries/${entry.id}`, body) : send("POST", "/api/entries", body);
-    const message = await attempt(request);
-    setError(message);
-    if (!message) navigate(`/accounts/${body.account_id}`);
+    await finish(
+      () => (entry ? send("PUT", `/api/entries/${entry.id}`, body) : send("POST", "/api/entries", body)),
+      `/accounts/${body.account_id}`,
+    );
   }
 
   async function remove() {
     if (!entry || !window.confirm(t("entry.confirmDelete"))) return;
-    const message = await attempt(send("DELETE", `/api/entries/${entry.id}`));
-    setError(message);
-    if (!message) navigate(`/accounts/${entry.account_id}`);
+    await finish(() => send("DELETE", `/api/entries/${entry.id}`), `/accounts/${entry.account_id}`);
   }
 
-  if (accounts.length === 0) return null;
+  async function finish(request: () => Promise<Response>, then: string) {
+    if (saving) return;
+    setSaving(true);
+    const message = await attempt(request());
+    setSaving(false);
+    setError(message);
+    if (!message) navigate(then);
+  }
+
+  if (loadError) {
+    return (
+      <p role="alert" className="text-danger">
+        {loadError}
+      </p>
+    );
+  }
+  if (!loaded) return null;
+  if (accounts.length === 0) {
+    return (
+      <section className="flex flex-col items-start gap-3">
+        <p>{t("entry.noAccounts")}</p>
+        <Link to="/accounts" className="rounded-md bg-accent px-4 py-2 font-semibold text-bg">
+          {t("overview.toAccounts")}
+        </Link>
+      </section>
+    );
+  }
+  // Back to where the form was opened from: the account's page, else the overview.
+  const back = entry ? `/accounts/${entry.account_id}` : accountId ? `/accounts/${accountId}` : "/";
 
   return (
     <form onSubmit={save} className="flex max-w-md flex-col gap-5">
@@ -181,14 +209,14 @@ export function EntryForm({ entry, accountId }: FormProps) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+        <button type="submit" disabled={saving} className="rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60">
           {t("entry.save")}
         </button>
-        <Link to={source ? `/accounts/${source.id}` : "/"} className="px-3 py-1">
+        <Link to={back} className="px-3 py-1">
           {t("common.cancel")}
         </Link>
         {entry && (
-          <button type="button" onClick={remove} className="ml-auto text-sm text-muted hover:text-text">
+          <button type="button" onClick={remove} disabled={saving} className="ml-auto text-sm text-muted hover:text-text disabled:opacity-60">
             {t("common.delete")}
           </button>
         )}

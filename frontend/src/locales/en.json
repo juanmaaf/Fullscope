@@ -172,7 +172,8 @@
     "balanceOnDate": "{{account}} already has a balance on {{date}}. That balance includes this entry, so net worth on that date won't change.",
     "save": "Save entry",
     "confirmDelete": "Delete this entry?",
-    "notFound": "Entry not found"
+    "notFound": "Entry not found",
+    "noAccounts": "Add an account before recording entries."
   },
   "categories": {
     "title": "Categories",
