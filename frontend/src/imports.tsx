@@ -1,0 +1,425 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useLocation, useNavigate } from "react-router";
+import type { Account } from "./accounts";
+import { attempt, send, unreachable, useList } from "./api";
+import { categoryName, type Category } from "./categories";
+import type { Template } from "./entries";
+import { formatAmount, formatChange, formatDate } from "./format";
+
+// Importing a bank file (#134, #135): upload, review each row, confirm, record the closing
+// balance, undo. API: backend/fullscope/imports/routes.py.
+
+type Batch = {
+  id: number;
+  account_id: number;
+  currency: string; // the account's: every amount of the import is in it
+  first_date: string;
+  last_date: string;
+  balance_misses: string[]; // days whose movements don't add up to the file's balance
+  closing_balance: string | null; // null: the file's last day doesn't tell one
+  balance_recorded: boolean;
+  row_count: number;
+  to_review: number;
+};
+type Row = {
+  id: number;
+  date: string;
+  label: string;
+  extra: string;
+  amount: string;
+  balance: string;
+  conflict_with_id: number | null;
+  entry_id: number | null;
+  skipped: boolean;
+};
+type Detail = Batch & { rows: Row[] };
+type Upload = { batch: Batch | null; new: number; already_imported: number; conflicts: number };
+type Choice = { template: Template; category_id?: number; to_account_id?: number };
+
+const input = "rounded border border-border bg-surface px-2 py-1";
+const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
+
+// The kinds of entry a row can become: its sign says whether money came in or went out.
+const templatesFor = (amount: string): Template[] => (amount.startsWith("-") ? ["expense", "transfer"] : ["income", "refund", "transfer"]);
+const wantsExpense = (template: Template) => template !== "income";
+const isExpense = (category: Category) => category.parent_code.startsWith("6");
+
+export function Imports() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { items: accounts, loaded: accountsLoaded } = useList<Account>("/api/accounts");
+  const { items: batches, error: listError, loaded } = useList<Batch>("/api/imports");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [sending, setSending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    if (file === null) return;
+    setSending(true);
+    setNotice("");
+    const path = `/api/accounts/${data.get("account")}/imports?source=caixabank`;
+    // The file goes as the raw body: no form encoding (#134).
+    const response = await fetch(path, { method: "POST", body: file }).catch(() => null);
+    setSending(false);
+    if (response === null) return setError(unreachable());
+    if (!response.ok) return setError(await attempt(Promise.resolve(response)));
+    setError("");
+    const result: Upload = await response.json();
+    if (result.batch === null) return setNotice(t("imports.nothingNew"));
+    navigate(`/imports/${result.batch.id}`, { state: t("imports.uploaded", { count: result.new, known: result.already_imported, conflicts: result.conflicts }) });
+  }
+
+  const accountName = (id: number) => accounts.find((a) => a.id === id)?.name ?? "";
+  return (
+    <div className="flex flex-col gap-8">
+      <h1 className="text-2xl font-semibold">{t("imports.title")}</h1>
+      <form onSubmit={upload} className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t("imports.importFile")}</h2>
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex flex-col gap-1">
+            {t("imports.account")}
+            <select name="account" required className={input}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.currency})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("imports.file")}
+            <input type="file" accept=".xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          </label>
+          <button type="submit" disabled={sending || file === null || accounts.length === 0} className={primary}>
+            {t("imports.import")}
+          </button>
+        </div>
+        <p className="text-sm text-muted">{t("imports.format")}</p>
+        {accountsLoaded && accounts.length === 0 && (
+          <p className="text-muted">
+            {t("imports.noAccounts")}{" "}
+            <Link to="/accounts" className="text-accent hover:underline">
+              {t("imports.addAccount")}
+            </Link>
+          </p>
+        )}
+      </form>
+      {(error || listError) && (
+        <p role="alert" className="text-danger">
+          {error || listError}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {loaded && batches.length === 0 && <p className="text-muted">{t("imports.none")}</p>}
+      {batches.length > 0 && (
+        <table className="w-full">
+          <thead className="text-left text-sm text-muted">
+            <tr>
+              <th className="py-2 pr-4 font-normal">{t("imports.period")}</th>
+              <th className="py-2 pr-4 font-normal">{t("imports.account")}</th>
+              <th className="py-2 pr-4 text-right font-normal">{t("imports.rows")}</th>
+              <th className="py-2 font-normal">{t("imports.state")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {batches.map((batch) => (
+              <tr key={batch.id} className="border-t border-border">
+                <td className="py-2 pr-4">
+                  <Link to={`/imports/${batch.id}`} className="text-accent hover:underline">
+                    {t("imports.dates", { from: formatDate(batch.first_date), to: formatDate(batch.last_date) })}
+                  </Link>
+                </td>
+                <td className="py-2 pr-4">{accountName(batch.account_id)}</td>
+                <td className="py-2 pr-4 text-right">{batch.row_count}</td>
+                <td className="py-2">{batch.to_review ? t("imports.toReview", { count: batch.to_review }) : t("imports.done")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+// One import: each row with its choice, then the closing balance.
+export function ImportView({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const uploaded = useLocation().state as string | null;
+  const { items: accounts } = useList<Account>("/api/accounts");
+  const { items: categories } = useList<Category>("/api/categories");
+  const [batch, setBatch] = useState<Detail | null | "missing">(null);
+  const [choices, setChoices] = useState<Record<number, Choice>>({});
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    fetch(`/api/imports/${id}`)
+      .then((response) => (response.status === 404 ? "missing" : response.ok ? response.json() : Promise.reject(new Error())))
+      .then(setBatch)
+      .catch(() => setError(unreachable()));
+  }, [id]);
+  useEffect(load, [load]);
+
+  if (batch === "missing") {
+    return (
+      <section className="flex flex-col gap-2">
+        <h1 className="text-xl font-semibold">{t("imports.notFound")}</h1>
+        <Link to="/imports" className="text-accent hover:underline">
+          {t("imports.back")}
+        </Link>
+      </section>
+    );
+  }
+  if (batch === null) return error ? <p role="alert" className="text-danger">{error}</p> : null;
+
+  const account = accounts.find((a) => a.id === batch.account_id);
+  const currency = batch.currency;
+  const open = (row: Row) => row.entry_id === null && !row.skipped;
+
+  // Changing a row's choice ticks it: it's ready to confirm.
+  function choose(row: Row, choice: Choice) {
+    setChoices({ ...choices, [row.id]: choice });
+    setSelected(new Set(selected).add(row.id));
+  }
+
+  function tick(row: Row, on: boolean) {
+    const next = new Set(selected);
+    if (on) next.add(row.id);
+    else next.delete(row.id);
+    setSelected(next);
+  }
+
+  async function act(request: Promise<Response>) {
+    const message = await attempt(request);
+    setError(message);
+    if (!message) {
+      setSelected(new Set());
+      load();
+    }
+  }
+
+  // Confirm waits until every ticked row has its category or other account.
+  const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
+  const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
+  const confirm = () =>
+    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...choices[rowId] })) }));
+  const skip = (rowIds: number[], back = false) => act(send("POST", `/api/imports/${id}/${back ? "unskip" : "skip"}`, { row_ids: rowIds }));
+
+  async function undo() {
+    if (!window.confirm(t("imports.confirmUndo"))) return;
+    const message = await attempt(send("DELETE", `/api/imports/${id}`));
+    setError(message);
+    if (!message) navigate("/imports");
+  }
+
+  // The day's check shows on its last row.
+  const lastOfDay = (i: number) => batch.rows[i + 1]?.date !== batch.rows[i].date;
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold">
+            {t("imports.heading", { account: account?.name ?? "", from: formatDate(batch.first_date), to: formatDate(batch.last_date) })}
+          </h1>
+          <p className="text-muted">{batch.to_review ? t("imports.toReviewOf", { count: batch.to_review, total: batch.row_count }) : t("imports.allReviewed")}</p>
+        </div>
+        <button type="button" onClick={undo} className="text-sm text-muted hover:text-text">
+          {t("imports.undo")}
+        </button>
+      </header>
+      {uploaded && <p role="status">{uploaded}</p>}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+      {/* Scrolls on its own at phone width, so the page doesn't. */}
+      <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead className="text-left text-sm text-muted">
+          <tr>
+            <th className="py-2 pr-2 font-normal">
+              <span className="sr-only">{t("imports.select")}</span>
+            </th>
+            <th className="py-2 pr-4 font-normal">{t("imports.date")}</th>
+            <th className="py-2 pr-4 font-normal">{t("imports.bankText")}</th>
+            <th className="py-2 pr-4 text-right font-normal">{t("imports.amount")}</th>
+            <th className="py-2 pr-4 text-right font-normal">{t("imports.balance")}</th>
+            <th className="py-2 font-normal">{t("imports.entry")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {batch.rows.map((row, i) => (
+            <tr key={row.id} className={`border-t border-border align-top ${open(row) ? "" : "text-muted"}`}>
+              <td className="py-2 pr-2">
+                {open(row) && (
+                  <input type="checkbox" checked={selected.has(row.id)} onChange={(e) => tick(row, e.target.checked)} aria-label={t("imports.selectRow", { label: row.label })} />
+                )}
+              </td>
+              <td className="py-2 pr-4 whitespace-nowrap">{formatDate(row.date)}</td>
+              <td className="py-2 pr-4">
+                {row.label}
+                {row.extra && <span className="block text-sm text-muted">{row.extra}</span>}
+                {row.conflict_with_id !== null && open(row) && <span className="block text-sm">{t("imports.conflict")}</span>}
+              </td>
+              <td className="py-2 pr-4 text-right whitespace-nowrap">{formatChange(row.amount, currency)}</td>
+              <td className="py-2 pr-4 text-right whitespace-nowrap">
+                {formatAmount(row.balance, currency)}
+                {lastOfDay(i) && batch.balance_misses.includes(row.date) && <span className="block text-sm font-semibold">{t("imports.miss")}</span>}
+              </td>
+              <td className="py-2">
+                {row.entry_id !== null && (
+                  <Link to={`/journal/${row.entry_id}`} className="text-accent hover:underline">
+                    {t("imports.inJournal")}
+                  </Link>
+                )}
+                {row.skipped && (
+                  <span className="flex flex-wrap gap-3">
+                    {t("imports.skipped")}
+                    <button type="button" onClick={() => skip([row.id], true)} className="text-accent hover:underline">
+                      {t("imports.unskip")}
+                    </button>
+                  </span>
+                )}
+                {open(row) && <RowChoice row={row} choice={choices[row.id]} accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)} categories={categories} onChoose={(c) => choose(row, c)} />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      {batch.to_review > 0 && (
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="button" onClick={confirm} disabled={!ready} className={primary}>
+            {t("imports.confirm", { count: selected.size })}
+          </button>
+          <button type="button" onClick={() => skip([...selected])} disabled={selected.size === 0} className="text-sm text-muted hover:text-text disabled:opacity-60">
+            {t("imports.skipSelected")}
+          </button>
+        </div>
+      )}
+      <ClosingBalance batch={batch} currency={currency} onChange={load} />
+    </div>
+  );
+}
+
+function RowChoice({ row, choice, accounts, categories, onChoose }: { row: Row; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void }) {
+  const { t } = useTranslation();
+  const templates = templatesFor(row.amount);
+  const template = choice?.template ?? templates[0];
+  const moneyIn = !row.amount.startsWith("-");
+  const options = categories.filter((c) => !c.hidden && isExpense(c) === wantsExpense(template));
+  return (
+    <span className="flex flex-wrap gap-2">
+      <select aria-label={t("imports.kind")} value={template} onChange={(e) => onChoose({ template: e.target.value as Template })} className={input}>
+        {templates.map((k) => (
+          <option key={k} value={k}>
+            {k === "transfer" ? t(moneyIn ? "imports.transferFrom" : "imports.transferTo") : t(`entry.templates.${k}`)}
+          </option>
+        ))}
+      </select>
+      {template === "transfer" ? (
+        <select aria-label={t("imports.otherAccount")} value={choice?.to_account_id ?? ""} onChange={(e) => onChoose({ template, to_account_id: Number(e.target.value) })} className={input}>
+          <option value="" disabled>
+            {t("imports.chooseAccount")}
+          </option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={input}>
+          <option value="" disabled>
+            {t("imports.chooseCategory")}
+          </option>
+          {options.map((c) => (
+            <option key={c.id} value={c.id}>
+              {categoryName(c)}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  );
+}
+
+type Conflict = { yours: string; file: string };
+
+// The file's last balance becomes the account's balance on the import's last date.
+function ClosingBalance({ batch, currency, onChange }: { batch: Detail; currency: string; onChange: () => void }) {
+  const { t } = useTranslation();
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [outcome, setOutcome] = useState<"recorded" | "kept" | null>(null);
+  const [error, setError] = useState("");
+  const on = formatDate(batch.last_date);
+
+  async function record(replace: boolean) {
+    const response = await send("PUT", `/api/imports/${batch.id}/closing-balance`, { replace }).catch(() => null);
+    if (response === null) return setError(unreachable());
+    if (response.status === 409) {
+      const body: { detail: Conflict } = await response.json();
+      return setConflict(body.detail);
+    }
+    if (!response.ok) return setError(await attempt(Promise.resolve(response)));
+    setConflict(null);
+    setOutcome("recorded");
+    onChange();
+  }
+
+  let content;
+  if (batch.closing_balance === null) {
+    content = (
+      <p>
+        {t("imports.noClosing")}{" "}
+        <Link to={`/accounts/${batch.account_id}`} className="text-accent hover:underline">
+          {t("imports.toAccount")}
+        </Link>
+      </p>
+    );
+  } else if (batch.balance_recorded || outcome === "recorded") {
+    content = <p>{t("imports.recorded", { amount: formatAmount(batch.closing_balance, currency), date: on })}</p>;
+  } else if (outcome === "kept") {
+    content = <p>{t("imports.kept")}</p>;
+  } else if (conflict) {
+    content = (
+      <div className="flex flex-col gap-3">
+        <p>{t("imports.different", { yours: formatAmount(conflict.yours, currency), file: formatAmount(conflict.file, currency), date: on })}</p>
+        <div className="flex flex-wrap gap-4">
+          <button type="button" onClick={() => setOutcome("kept")} className="rounded border border-border px-3 py-1">
+            {t("imports.keepMine")}
+          </button>
+          <button type="button" onClick={() => record(true)} className={primary}>
+            {t("imports.useFile")}
+          </button>
+        </div>
+      </div>
+    );
+  } else {
+    content = (
+      <div className="flex flex-wrap items-center gap-4">
+        <p>{t("imports.fileEnds", { amount: formatAmount(batch.closing_balance, currency), date: on })}</p>
+        <button type="button" onClick={() => record(false)} className="rounded border border-border px-3 py-1">
+          {t("imports.record")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t("imports.closing")}</h2>
+      {content}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

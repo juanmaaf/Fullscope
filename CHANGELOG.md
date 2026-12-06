@@ -4,6 +4,10 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+
+- Imports: upload a CaixaBank detailed period export (.xls) to an account. Rows already imported are skipped, and each day is checked against the file's running balance. Review each row, choose its kind of entry and category, then confirm it; skip the ones you don't want. Record the file's closing balance, or undo the whole import. IBAN and card numbers are masked to their last four digits, and the file isn't kept.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

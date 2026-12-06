@@ -1,0 +1,206 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+import type { Category } from "./categories";
+import i18n from "./i18n";
+import { ImportView, Imports } from "./imports";
+
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await i18n.changeLanguage("en");
+});
+
+// Fake data only.
+const accounts = [
+  { id: 1, name: "Bank", type: "cash", kind: "asset", currency: "EUR" },
+  { id: 2, name: "Savings", type: "cash", kind: "asset", currency: "EUR" },
+  { id: 3, name: "Dollars", type: "cash", kind: "asset", currency: "USD" },
+];
+const categories: Category[] = [
+  { id: 10, default_key: "groceries", name: null, parent_code: "602", hidden: false, posting_count: 0 },
+  { id: 20, default_key: "salary", name: null, parent_code: "705", hidden: false, posting_count: 0 },
+];
+const batch = {
+  id: 5,
+  account_id: 1,
+  currency: "EUR",
+  first_date: "2026-03-01",
+  last_date: "2026-03-02",
+  balance_misses: ["2026-03-02"],
+  closing_balance: "1087.50",
+  balance_recorded: false,
+  row_count: 3,
+  to_review: 2,
+};
+const row = { extra: "", conflict_with_id: null, entry_id: null, skipped: false };
+const detail = {
+  ...batch,
+  rows: [
+    { ...row, id: 51, date: "2026-03-01", label: "SALARY FAKE", amount: "100.00", balance: "1100.00", entry_id: 9 },
+    { ...row, id: 52, date: "2026-03-02", label: "SHOP FAKE", extra: "CARD ****1234", amount: "-12.50", balance: "1087.50" },
+    { ...row, id: 53, date: "2026-03-02", label: "SHOP FAKE", amount: "-3.00", balance: "1084.50", conflict_with_id: 40 },
+  ],
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+type Call = { path: string; method: string; body: unknown };
+
+// Answers from `answers` by "METHOD path" (a fresh Response each call); else GETs by path, others 200 {}.
+function stubApi(answers: Record<string, () => Response> = {}) {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push({ path, method, body: init?.body });
+      const answer = answers[`${method} ${path}`];
+      if (answer) return Promise.resolve(answer());
+      if (method !== "GET") return Promise.resolve(json({}));
+      if (path === "/api/accounts") return Promise.resolve(json(accounts));
+      if (path === "/api/categories") return Promise.resolve(json(categories));
+      if (path === "/api/imports") return Promise.resolve(json([batch]));
+      return Promise.resolve(json(detail));
+    }),
+  );
+  return calls;
+}
+
+function renderAt(url: string) {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes>
+        <Route path="/imports" element={<Imports />} />
+        <Route path="/imports/:id" element={<ImportView id="5" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+test("the list shows each import's period and what is left to review", async () => {
+  stubApi();
+  renderAt("/imports");
+  const link = await screen.findByRole("link", { name: "Mar 1, 2026 – Mar 2, 2026" });
+  const tr = link.closest("tr")!;
+  expect(within(tr).getByText("Bank")).toBeTruthy();
+  expect(within(tr).getByText("2 to review")).toBeTruthy();
+});
+
+test("uploading sends the file as the body and opens the new import", async () => {
+  const calls = stubApi({
+    "POST /api/accounts/1/imports?source=caixabank": () => json({ batch, new: 3, already_imported: 1, conflicts: 1 }, 201),
+  });
+  renderAt("/imports");
+  await screen.findByRole("option", { name: "Bank (EUR)" });
+  const file = new File(["fake"], "export.xls");
+  fireEvent.change(screen.getByLabelText("File"), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  expect(await screen.findByText("New rows: 3. Already imported: 1. To check: 1.")).toBeTruthy();
+  const upload = calls.find((c) => c.method === "POST")!;
+  expect(upload.body).toBe(file);
+});
+
+test("a file with nothing new says so and stays on the list", async () => {
+  stubApi({
+    "POST /api/accounts/1/imports?source=caixabank": () => json({ batch: null, new: 0, already_imported: 3, conflicts: 0 }, 201),
+  });
+  renderAt("/imports");
+  await screen.findByRole("option", { name: "Bank (EUR)" });
+  fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["fake"], "export.xls")] } });
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  expect(await screen.findByText("Nothing new: every row was already imported.")).toBeTruthy();
+});
+
+test("rows show signed amounts, the day that doesn't add up, conflicts and confirmed ones", async () => {
+  stubApi();
+  renderAt("/imports/5");
+  expect(await screen.findByText("2 of 3 rows to review")).toBeTruthy();
+  const shop = screen.getByText("CARD ****1234").closest("tr")!;
+  expect(within(shop).getByText("-€12.50")).toBeTruthy();
+  // The miss shows once, on the day's last row.
+  expect(screen.getAllByText("doesn't add up")).toHaveLength(1);
+  const last = screen.getByText("-€3.00").closest("tr")!;
+  expect(within(last).getByText("doesn't add up")).toBeTruthy();
+  expect(within(last).getByText("Looks like a row from an earlier import.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "In the journal" }).getAttribute("href")).toBe("/journal/9");
+});
+
+test("choosing a category ticks the row, and confirm sends each choice", async () => {
+  const calls = stubApi();
+  renderAt("/imports/5");
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Groceries" });
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  const confirm = calls.find((c) => c.path === "/api/imports/5/confirm")!;
+  expect(JSON.parse(confirm.body as string)).toEqual({ rows: [{ row_id: 52, template: "expense", category_id: 10 }] });
+});
+
+test("confirm waits until every ticked row has its category or account", async () => {
+  stubApi();
+  renderAt("/imports/5");
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Groceries" });
+  fireEvent.click(within(shop).getByRole("checkbox"));
+  const button = () => screen.getByRole("button", { name: "Confirm 1 row" }) as HTMLButtonElement;
+  expect(button().disabled).toBe(true);
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  expect(button().disabled).toBe(false);
+});
+
+test("a money-out row offers expense or transfer to an account in the same currency", async () => {
+  stubApi();
+  renderAt("/imports/5");
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  const kinds = within(shop).getByLabelText("Kind of entry");
+  expect(within(kinds).getAllByRole("option").map((o) => o.textContent)).toEqual(["Expense", "Transfer to"]);
+  fireEvent.change(kinds, { target: { value: "transfer" } });
+  const other = within(shop).getByLabelText("Other account");
+  expect(within(other).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose an account", "Savings"]);
+});
+
+test("a different balance already there is shown, and the file's can replace it", async () => {
+  const calls = stubApi({
+    "PUT /api/imports/5/closing-balance": () => json({ detail: { message: "x", yours: "1080.00", file: "1087.50" } }, 409),
+  });
+  renderAt("/imports/5");
+  fireEvent.click(await screen.findByRole("button", { name: "Record this balance" }));
+  expect(await screen.findByText("You recorded €1,080.00 for Mar 2, 2026. The file says €1,087.50.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Use the file's" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const puts = calls.filter((c) => c.method === "PUT");
+  expect(puts.map((c) => JSON.parse(c.body as string))).toEqual([{ replace: false }, { replace: true }]);
+});
+
+test("without a clear closing balance, it points to entering one by hand", async () => {
+  stubApi({ "GET /api/imports/5": () => json({ ...detail, closing_balance: null }) });
+  renderAt("/imports/5");
+  expect(await screen.findByText(/single closing balance for its last day, so enter it by hand/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Go to the account" }).getAttribute("href")).toBe("/accounts/1");
+});
+
+test("undo asks first, then deletes the import", async () => {
+  const calls = stubApi();
+  const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  renderAt("/imports/5");
+  const undo = await screen.findByRole("button", { name: "Undo import" });
+  fireEvent.click(undo);
+  expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  fireEvent.click(undo);
+  await screen.findByText("Imports");
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(calls.find((c) => c.method === "DELETE")!.path).toBe("/api/imports/5");
+});
+
+test("Spanish reads naturally", async () => {
+  await i18n.changeLanguage("es");
+  stubApi();
+  renderAt("/imports/5");
+  expect(await screen.findByText("Quedan 2 de 3 filas por revisar")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Deshacer la importación" })).toBeTruthy();
+});

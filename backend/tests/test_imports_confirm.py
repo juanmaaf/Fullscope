@@ -174,6 +174,7 @@ def test_confirming_twice_or_a_skipped_row_is_refused(s: Setup) -> None:
     assert s.skip(s.transfer_row, back=True).status_code == 200
     assert s.confirm(expense(s.transfer_row, s.food)).status_code == 200
     assert len(entries(s.client)) == 2
+    assert (s.detail()["row_count"], s.detail()["to_review"]) == (4, 2)
 
 
 def test_rows_listed_twice_or_from_another_import_are_refused(s: Setup) -> None:

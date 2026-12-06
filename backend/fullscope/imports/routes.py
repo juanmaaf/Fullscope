@@ -42,12 +42,15 @@ async def file_body(request: Request) -> bytes:
 class BatchOut(BaseModel):
     id: int
     account_id: int
+    currency: str  # the account's: every amount here is in it
     source: str
     first_date: date
     last_date: date
     balance_misses: list[date]
     closing_balance: str | None  # null when the last day doesn't tell one, or before #135
     balance_recorded: bool  # this import created the account's balance on last_date
+    row_count: int
+    to_review: int  # rows neither confirmed nor skipped
     created_at: datetime
 
 
@@ -81,15 +84,19 @@ def _units(db: Session, batch: ImportBatch) -> int:
 
 def _batch(db: Session, batch: ImportBatch) -> BatchOut:
     closing = batch.closing_balance_minor
+    currency = service.currency_of(db, batch)
     return BatchOut(
         id=batch.id,
         account_id=batch.account_id,
+        currency=currency,
         source=batch.source,
         first_date=batch.first_date,
         last_date=batch.last_date,
         balance_misses=[date.fromisoformat(day) for day in batch.balance_misses],
-        closing_balance=None if closing is None else format_amount(closing, _units(db, batch)),
+        closing_balance=None if closing is None else format_amount(closing, MINOR_UNITS[currency]),
         balance_recorded=batch.balance_id is not None,
+        row_count=len(batch.rows),
+        to_review=sum(row.entry_id is None and not row.skipped for row in batch.rows),
         created_at=batch.created_at,
     )
 

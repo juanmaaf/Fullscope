@@ -144,6 +144,14 @@ test("each posting shows once, under Debit when positive and Credit when negativ
   expect(screen.getByRole("link", { name: "Edit entry" }).getAttribute("href")).toBe("/entries/8");
 });
 
+test("an imported entry shows the bank's text", async () => {
+  const imported = { ...expense, postings: [], bank_text: { label: "SHOP FAKE", extra: "CARD ****1234" } };
+  stubApi({ entries: [], more: false }, imported);
+  renderAt("/journal/8");
+  expect(await screen.findByText(/From the bank: SHOP FAKE/)).toBeTruthy();
+  expect(screen.getByText("CARD ****1234")).toBeTruthy();
+});
+
 test("in Spanish, the columns and system accounts are translated", async () => {
   await i18n.changeLanguage("es");
   stubApi({ entries: [], more: false }, crossCurrency);
