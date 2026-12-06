@@ -3,13 +3,15 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
+from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, parse_amount
 from fullscope.categories.models import Category
 from fullscope.entries.core import AccountRef, Form, Template, check_form, form_of, postings_for
-from fullscope.journal.chart import CATEGORY_PARENTS, Kind
+from fullscope.journal.chart import CATEGORY_PARENTS, Kind, system_account_of
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
@@ -127,6 +129,21 @@ def form_of_entry(entry: Entry) -> Form:
     return form_of(Template(entry.template), stored)
 
 
+def code_and_name(db: Session, posting: Posting) -> tuple[str, str | None]:
+    """The PGC code a posting shows (ADR-0016) and the user's own name for its target.
+
+    A user's account shows its system account's code, a category its parent's. System accounts
+    and default categories have no name here: the frontend translates them.
+    """
+    if posting.account_id is not None:
+        account = db.get_one(Account, posting.account_id)
+        return system_account_of(AccountType(account.type)).code, account.name
+    if posting.category_id is not None:
+        category = db.get_one(Category, posting.category_id)
+        return category.parent_code, category.name
+    return str(posting.system_code), None  # set: ck_posting_one_target
+
+
 def create_entry(db: Session, draft: Draft) -> Entry:
     postings = _postings(_form(db, draft))
     entry = Entry(
@@ -143,6 +160,33 @@ def create_entry(db: Session, draft: Draft) -> Entry:
 
 def get_entry(db: Session, entry_id: int) -> Entry:
     return _get(db, entry_id)
+
+
+PAGE = 100
+
+
+def list_entries(
+    db: Session,
+    account_id: int | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    offset: int = 0,
+) -> tuple[list[Entry], bool]:
+    """A page of entries, newest first, then last added first; True if older ones remain."""
+    # Postings in one query, not one per entry: each row is built from them.
+    query = (
+        select(Entry)
+        .options(selectinload(Entry.postings))
+        .order_by(Entry.date.desc(), Entry.id.desc())
+    )
+    if account_id is not None:
+        query = query.where(Entry.postings.any(Posting.account_id == account_id))
+    if start is not None:
+        query = query.where(Entry.date >= start)
+    if end is not None:
+        query = query.where(Entry.date <= end)
+    entries = list(db.scalars(query.offset(offset).limit(PAGE + 1)))
+    return entries[:PAGE], len(entries) > PAGE
 
 
 def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
