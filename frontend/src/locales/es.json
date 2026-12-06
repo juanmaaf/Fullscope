@@ -151,6 +151,31 @@
     "categoriesHint": "Tus nombres para ingresos y gastos.",
     "categoriesLink": "Gestionar categorías"
   },
+  "entry": {
+    "newTitle": "Nuevo movimiento",
+    "editTitle": "Editar movimiento",
+    "add": "Añadir un movimiento",
+    "what": "¿Qué ha pasado?",
+    "templates": {
+      "expense": "Gasto",
+      "income": "Ingreso",
+      "refund": "Devolución",
+      "transfer": "Traspaso"
+    },
+    "date": "Fecha",
+    "account": "Cuenta",
+    "from": "Desde",
+    "to": "Hacia",
+    "category": "Categoría",
+    "amount": "Importe en {{currency}}",
+    "amountSent": "Importe enviado, en {{currency}}",
+    "amountReceived": "Importe recibido, en {{currency}}",
+    "note": "Nota (opcional)",
+    "balanceOnDate": "{{account}} ya tiene un saldo el {{date}}. Ese saldo incluye este movimiento, así que el patrimonio neto de ese día no cambiará.",
+    "save": "Guardar movimiento",
+    "confirmDelete": "¿Eliminar este movimiento?",
+    "notFound": "No se encuentra el movimiento"
+  },
   "categories": {
     "title": "Categorías",
     "intro": "Tus nombres para ingresos y gastos. Cada una está en una línea de la cuenta de resultados, que decide dónde se cuenta.",

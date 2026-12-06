@@ -49,6 +49,11 @@ export function parseAmount(input: string, lang = i18n.language): Parsed {
   return { error: "amount.invalid" };
 }
 
+// The API's decimal string as the user types it back: parseAmount's input ("20,00" in Spanish).
+export function amountInput(value: string, lang = i18n.language): string {
+  return lang === "es" ? value.replace(".", ",") : value;
+}
+
 // A calendar date (YYYY-MM-DD) is built and shown in UTC, so no time zone can shift the day.
 export function formatDate(isoDate: string, lang = i18n.language): string {
   const [year, month, day] = isoDate.split("-").map(Number);

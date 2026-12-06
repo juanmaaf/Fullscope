@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { AccountHeader, Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
+import { EditEntry, EntryForm } from "./entries";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
@@ -73,6 +74,9 @@ export function Overview() {
         <section className="flex min-w-0 flex-col gap-6">
           <NetWorthHero summary={data.summary} />
           <NetWorthChart points={data.points} currency={data.summary.currency} />
+          <Link to="/entries/new" className="self-start text-accent hover:underline">
+            {t("entry.add")}
+          </Link>
         </section>
         <Allocation allocation={data.allocation} />
       </div>
@@ -100,6 +104,9 @@ export function AccountPage() {
     return (
       <div className="flex flex-col gap-10">
         <AccountHeader account={account} error={error} onChange={change} />
+        <Link to={`/entries/new?account=${account.id}`} className="self-start text-accent hover:underline">
+          {t("entry.add")}
+        </Link>
         <Balances account={account} />
       </div>
     );
@@ -171,6 +178,24 @@ export function CategoriesPage() {
       <Categories />
     </>
   );
+}
+
+// From an account page, the account comes in the URL: /entries/new?account=3.
+export function NewEntryPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const account = Number(params.get("account")) || undefined;
+  return (
+    <>
+      <h1 className="mb-6 text-2xl font-semibold">{t("entry.newTitle")}</h1>
+      <EntryForm accountId={account} />
+    </>
+  );
+}
+
+export function EditEntryPage() {
+  const { id = "" } = useParams();
+  return <EditEntry id={id} />;
 }
 
 export function NotFound() {
