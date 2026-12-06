@@ -5,6 +5,7 @@ import { AccountHeader, Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
+import { Categories } from "./categories";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
@@ -149,8 +150,25 @@ export function SettingsPage() {
             <p className="text-muted">{t("settings.baseFixed")}</p>
           </section>
         )}
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">{t("settings.categoriesTitle")}</h2>
+          <p className="text-muted">{t("settings.categoriesHint")}</p>
+          <Link to="/settings/categories" className="text-accent hover:underline">
+            {t("settings.categoriesLink")}
+          </Link>
+        </section>
         <Transfer />
       </div>
+    </>
+  );
+}
+
+export function CategoriesPage() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Title>{t("categories.title")}</Title>
+      <Categories />
     </>
   );
 }
