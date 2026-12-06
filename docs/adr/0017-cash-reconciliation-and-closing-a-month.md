@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-06
 decision-makers: Juanma
 ---
@@ -8,7 +8,7 @@ decision-makers: Juanma
 
 ## Context and Problem Statement
 
-[ADR-0015](0015-financial-model-hidden-double-entry-journal.md) already decides two things. A gap on a wallet becomes cash spending. A gap on a bank, broker-cash or loan account that its postings don't explain is flagged. What is left: how a cash count is recorded, how the user resolves a flag, and what closing a month does. Decided in [#89](https://github.com/juanmaaf/Fullscope/issues/89): withdrawals and deposits are transfers, and a closed month gets a soft lock.
+[ADR-0015](0015-financial-model-hidden-double-entry-journal.md) already decides two things. A gap on a wallet becomes cash spending. A gap on a bank, broker-cash or loan account that its postings don't explain is flagged. What is left: how a cash count is recorded, how the user resolves a flag, and what closing a month does. Decided in [#89](https://github.com/juanmaaf/Fullscope/issues/89): a closed month gets a soft lock.
 
 ## Considered Options
 
@@ -23,7 +23,7 @@ No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.m
 
 ## Decision Outcome
 
-Recommended option: "B. Flags resolved by the user, soft close", because the bank file's running balance already checks every row, so the only new state is one close date, and a soft lock protects checked months without blocking a late correction. Pending Juanma's decision.
+Chosen option: "B. Flags resolved by the user, soft close", because the bank file's running balance already checks every row, so the only new state is one close date, and a soft lock protects checked months without blocking a late correction.
 
 ### Consequences
 
@@ -32,8 +32,8 @@ Recommended option: "B. Flags resolved by the user, soft close", because the ban
 * Bad, because a soft lock relies on the user reading the warning.
 * **A cash count is a balance record on the wallet** (570, [ADR-0016](0016-chart-of-accounts-and-categories.md)). Balances are already one per account and date, so a second count on the same day replaces the first. ADR-0015 turns the gap into cash spending: a shortfall adds to it, a surplus reduces it.
 * **A flag is resolved by the user**, in one of two ways: add the missing entries (usually by importing the missing file), or record an explicit adjustment entry for the difference against an account the user picks, Unexplained changes by default. The adjustment is stored, dated and shown as one; nothing is booked automatically.
-* **Closing a month** stores one date: "closed through" the month's last day. Closing is refused while any account has a flag on or before that date.
-* **After closing**, creating, editing or deleting an entry or balance dated on or before the close date needs an explicit confirmation from the API and a warning in the UI. Reopening moves the date back.
+* **Closing a month** stores one date: "closed through" the month's last day. Closing is refused while any flagged gap begins on or before that date, even if it ends after it.
+* **After closing**, creating, editing or deleting an entry or balance whose old or new date is on or before the close date needs an explicit confirmation from the API and a warning in the UI. So does merging categories or changing a category's parent when that moves postings dated in a closed month. Reopening moves the date back.
 * Withdrawals and deposits are transfers between 572 and 570 and don't touch the income statement.
 
 ## More Information
