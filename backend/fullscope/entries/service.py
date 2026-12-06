@@ -14,7 +14,6 @@ from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 
-
 NOTE_MAX = 1000
 
 
