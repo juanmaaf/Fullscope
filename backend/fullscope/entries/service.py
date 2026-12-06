@@ -150,16 +150,16 @@ def code_and_name(db: Session, posting: Posting) -> tuple[str, str | None]:
     return str(posting.system_code), None  # set: ck_posting_one_target
 
 
-def create_entry(db: Session, draft: Draft) -> Entry:
-    postings = _postings(_form(db, draft))
-    entry = Entry(
-        date=draft.date,
-        template=draft.template,
-        note=clean_note(draft.note),
-        created_at=datetime.now(UTC),
-    )
-    entry.postings.extend(postings)
+def add_entry(db: Session, form: Form, on: date, note: str | None = None) -> Entry:
+    """Add the entry of a checked form to the session, without committing (imports, #135)."""
+    entry = Entry(date=on, template=form.template, note=note, created_at=datetime.now(UTC))
+    entry.postings.extend(_postings(form))
     db.add(entry)
+    return entry
+
+
+def create_entry(db: Session, draft: Draft) -> Entry:
+    entry = add_entry(db, _form(db, draft), draft.date, clean_note(draft.note))
     db.commit()
     return entry
 

@@ -22,6 +22,11 @@ class ImportBatch(Base):
     # ISO dates whose movements miss the file's running balance. Checked on the whole file
     # at upload: the rows already imported aren't stored again, so they can't be rechecked.
     balance_misses: Mapped[list[str]] = mapped_column(JSON)
+    # The file's last running balance, in minor units; None for batches from before #135.
+    closing_balance_minor: Mapped[int | None]
+    # The balance record this batch created, which undo removes. A balance the user had
+    # already entered, even if replaced from the file, isn't the batch's.
+    balance_id: Mapped[int | None] = mapped_column(ForeignKey("balance.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     rows: Mapped[list[ImportRow]] = relationship(
         cascade="all, delete-orphan", order_by="ImportRow.position"
@@ -50,3 +55,9 @@ class ImportRow(Base):
     conflict_with_id: Mapped[int | None] = mapped_column(
         ForeignKey("import_row.id", ondelete="SET NULL")
     )
+    # The entry confirmed from this row; deleting the entry returns the row to staged.
+    # The entry keeps the bank's text through this link.
+    entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entry.id", ondelete="SET NULL"), index=True
+    )
+    skipped: Mapped[bool] = mapped_column(default=False)  # not imported, kept so it won't return

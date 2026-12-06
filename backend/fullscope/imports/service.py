@@ -3,6 +3,7 @@
 The file is parsed in memory and never stored.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -10,16 +11,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fullscope.accounts.models import Account
+from fullscope.balances.models import Balance
+from fullscope.entries import service as entries
+from fullscope.entries.core import AccountRef, Template, check_form
 from fullscope.imports.caixabank import CAIXABANK
 from fullscope.imports.core import (
     InvalidImport,
     StagedRow,
     days_that_miss,
+    form_for,
     row_hashes,
     to_minor,
 )
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.read import read
+from fullscope.journal.core import InvalidEntry
+from fullscope.journal.models import Entry
 from fullscope.money.currencies import MINOR_UNITS
 
 SOURCES = {"caixabank": CAIXABANK}
@@ -96,6 +103,7 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
         first_date=rows[0].date,
         last_date=rows[-1].date,
         balance_misses=[day.isoformat() for day in days_that_miss(rows)],
+        closing_balance_minor=rows[-1].balance_minor,
         created_at=datetime.now(UTC),
     )
     for position, (row, digest) in enumerate(new):
@@ -131,3 +139,121 @@ def get_batch(db: Session, batch_id: int) -> ImportBatch:
     if batch is None:
         raise NotFound("No such import.")
     return batch
+
+
+# Review and confirm (#135)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What the user picked for a staged row."""
+
+    row_id: int
+    template: Template
+    category_id: int | None = None
+    to_account_id: int | None = None
+
+
+class BalanceConflict(Exception):
+    """A different balance is already recorded on the import's last date."""
+
+    def __init__(self, yours_minor: int, file_minor: int) -> None:
+        super().__init__("A different balance is already recorded on that date.")
+        self.yours_minor, self.file_minor = yours_minor, file_minor
+
+
+def _ref(db: Session, account_id: int) -> AccountRef:
+    return AccountRef(account_id, _account(db, account_id).currency)
+
+
+def _rows(batch: ImportBatch, row_ids: Sequence[int]) -> list[ImportRow]:
+    by_id = {row.id: row for row in batch.rows}
+    if len(set(row_ids)) != len(row_ids):
+        raise InvalidImport("A row is listed twice.")
+    missing = next((row_id for row_id in row_ids if row_id not in by_id), None)
+    if missing is not None:
+        raise InvalidImport(f"Row {missing} is not in this import.")
+    return [by_id[row_id] for row_id in row_ids]
+
+
+def _open(row: ImportRow) -> None:
+    if row.entry_id is not None or row.skipped:
+        raise InvalidImport(f"Row {row.id} is already confirmed or skipped.")
+
+
+def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatch:
+    """Each chosen row becomes an entry on its operation date.
+
+    All or none: on an error nothing is committed, and the request's session rolls back.
+    """
+    batch = get_batch(db, batch_id)
+    account = _ref(db, batch.account_id)
+    rows = _rows(batch, [choice.row_id for choice in choices])
+    for row, choice in zip(rows, choices, strict=True):
+        _open(row)
+        try:
+            to = None if choice.to_account_id is None else _ref(db, choice.to_account_id)
+            form = form_for(row.amount_minor, account, choice.template, choice.category_id, to)
+            check_form(form)
+            entries.check_category(db, form)
+            entry = entries.add_entry(db, form, row.date)
+        except (InvalidImport, InvalidEntry, NotFound) as e:
+            raise InvalidImport(f"Row {row.id}: {e}") from e
+        db.flush()  # gives the entry its id
+        row.entry_id = entry.id
+    db.commit()
+    return batch
+
+
+def skip(db: Session, batch_id: int, row_ids: Sequence[int], skipped: bool) -> ImportBatch:
+    """Skip rows that shouldn't become entries, or bring them back."""
+    batch = get_batch(db, batch_id)
+    for row in _rows(batch, row_ids):
+        if row.entry_id is not None:
+            raise InvalidImport(f"Row {row.id} is already confirmed.")
+        row.skipped = skipped
+    db.commit()
+    return batch
+
+
+def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance:
+    """The file's last balance becomes the account's balance on the import's last date."""
+    batch = get_batch(db, batch_id)
+    closing = batch.closing_balance_minor
+    if closing is None:
+        raise InvalidImport("This import is from before closing balances were kept.")
+    on = batch.last_date
+    balance = db.scalar(
+        select(Balance).where(Balance.account_id == batch.account_id, Balance.date == on)
+    )
+    if balance is None:
+        balance = Balance(
+            account_id=batch.account_id, date=on, amount_minor=closing, created_at=datetime.now(UTC)
+        )
+        db.add(balance)
+        db.flush()
+        batch.balance_id = balance.id
+    elif balance.amount_minor != closing:
+        if not replace:
+            raise BalanceConflict(balance.amount_minor, closing)
+        balance.amount_minor = closing
+    db.commit()
+    return balance
+
+
+def undo(db: Session, batch_id: int) -> None:
+    """Delete the batch with its entries and the balance record it created."""
+    batch = get_batch(db, batch_id)
+    for row in batch.rows:
+        if row.entry_id is not None:
+            db.delete(db.get_one(Entry, row.entry_id))
+    if batch.balance_id is not None:
+        db.delete(db.get_one(Balance, batch.balance_id))
+    db.delete(batch)
+    db.commit()
+
+
+def bank_text(db: Session, entry_id: int) -> tuple[str, str] | None:
+    """The bank's label and extra text of an entry confirmed from an import."""
+    row = db.scalar(select(ImportRow).where(ImportRow.entry_id == entry_id))
+    return None if row is None else (row.label, row.extra)

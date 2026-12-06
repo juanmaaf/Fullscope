@@ -202,6 +202,7 @@ def test_editing_replaces_the_postings_and_net_worth_follows(api: TestClient) ->
         "amount": "20.00",
         "to_amount": None,
         "postings": None,
+        "bank_text": None,
     }
     assert net_worth(api, "2026-03-05") == "1000.00"
     assert net_worth(api, "2026-03-06") == "980.00"

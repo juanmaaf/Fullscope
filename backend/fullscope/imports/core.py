@@ -9,6 +9,7 @@ from hashlib import sha256
 from itertools import groupby
 
 from fullscope.balances.core import MAX_MINOR
+from fullscope.entries.core import AccountRef, Form, Template
 
 
 class InvalidImport(ValueError):
@@ -35,6 +36,36 @@ def to_minor(amount: Decimal, minor_units: int) -> int:
     if abs(scaled) > MAX_MINOR:
         raise InvalidImport("The file has an amount too large.")
     return int(scaled)
+
+
+_MONEY_IN = {Template.INCOME, Template.REFUND}
+_MONEY_OUT = {Template.EXPENSE}
+
+
+def form_for(
+    amount_minor: int,
+    account: AccountRef,
+    template: Template,
+    category_id: int | None = None,
+    to: AccountRef | None = None,
+) -> Form:
+    """The entry form for a staged row of `account`; check_form still applies (#135).
+
+    The row's sign must fit the template. A transfer goes out to `to` when the row is
+    negative, and comes in from it when positive.
+    """
+    if amount_minor == 0:
+        raise InvalidImport("A row of 0 can't become an entry.")
+    money_in = amount_minor > 0
+    if (template in _MONEY_IN and not money_in) or (template in _MONEY_OUT and money_in):
+        side = "money in" if money_in else "money out"
+        raise InvalidImport(f"This row is {side}: choose another kind of entry.")
+    if template == Template.TRANSFER:
+        if to is None or to.currency != account.currency:
+            raise InvalidImport("Choose an account in the same currency to transfer with.")
+        source, target = (to, account) if money_in else (account, to)
+        return Form(template, source, abs(amount_minor), None, target)
+    return Form(template, account, abs(amount_minor), category_id)
 
 
 def _normal(text: str) -> str:

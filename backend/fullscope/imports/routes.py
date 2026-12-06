@@ -3,6 +3,7 @@
 Amounts travel as decimal strings, never JSON numbers (no floats).
 """
 
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from fullscope.auth.routes import require_session
 from fullscope.balances.core import format_amount
 from fullscope.db import get_db
+from fullscope.entries.core import Template
 from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
 from fullscope.imports.models import ImportBatch, ImportRow
@@ -44,6 +46,8 @@ class BatchOut(BaseModel):
     first_date: date
     last_date: date
     balance_misses: list[date]
+    closing_balance: str | None  # null for imports from before #135
+    balance_recorded: bool  # this import created the account's balance on last_date
     created_at: datetime
 
 
@@ -56,6 +60,8 @@ class RowOut(BaseModel):
     amount: str
     balance: str
     conflict_with_id: int | None
+    entry_id: int | None  # confirmed
+    skipped: bool
 
 
 class BatchDetail(BatchOut):
@@ -69,7 +75,12 @@ class UploadOut(BaseModel):
     conflicts: int
 
 
-def _batch(batch: ImportBatch) -> BatchOut:
+def _units(db: Session, batch: ImportBatch) -> int:
+    return MINOR_UNITS[service.currency_of(db, batch)]
+
+
+def _batch(db: Session, batch: ImportBatch) -> BatchOut:
+    closing = batch.closing_balance_minor
     return BatchOut(
         id=batch.id,
         account_id=batch.account_id,
@@ -77,6 +88,8 @@ def _batch(batch: ImportBatch) -> BatchOut:
         first_date=batch.first_date,
         last_date=batch.last_date,
         balance_misses=[date.fromisoformat(day) for day in batch.balance_misses],
+        closing_balance=None if closing is None else format_amount(closing, _units(db, batch)),
+        balance_recorded=batch.balance_id is not None,
         created_at=batch.created_at,
     )
 
@@ -91,6 +104,8 @@ def _row(row: ImportRow, units: int) -> RowOut:
         amount=format_amount(row.amount_minor, units),
         balance=format_amount(row.balance_minor, units),
         conflict_with_id=row.conflict_with_id,
+        entry_id=row.entry_id,
+        skipped=row.skipped,
     )
 
 
@@ -108,7 +123,7 @@ def upload(
     except (InvalidFile, InvalidImport) as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     return UploadOut(
-        batch=_batch(result.batch) if result.batch else None,
+        batch=_batch(db, result.batch) if result.batch else None,
         new=result.new,
         already_imported=result.already_imported,
         conflicts=result.conflicts,
@@ -117,14 +132,99 @@ def upload(
 
 @router.get("/api/imports")
 def list_batches(db: Db) -> list[BatchOut]:
-    return [_batch(batch) for batch in service.list_batches(db)]
+    return [_batch(db, batch) for batch in service.list_batches(db)]
 
 
 @router.get("/api/imports/{batch_id}")
 def get_batch(batch_id: int, db: Db) -> BatchDetail:
     try:
-        batch = service.get_batch(db, batch_id)
+        return _detail(db, service.get_batch(db, batch_id))
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
-    units = MINOR_UNITS[service.currency_of(db, batch)]
-    return BatchDetail(**_batch(batch).model_dump(), rows=[_row(row, units) for row in batch.rows])
+
+
+def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
+    units = _units(db, batch)
+    rows = [_row(row, units) for row in batch.rows]
+    return BatchDetail(**_batch(db, batch).model_dump(), rows=rows)
+
+
+# Review and confirm (#135)
+
+
+class ChoiceIn(BaseModel):
+    row_id: int
+    template: Template
+    category_id: int | None = None
+    to_account_id: int | None = None  # a transfer's other account
+
+
+class ConfirmIn(BaseModel):
+    rows: list[ChoiceIn]
+
+
+class RowIds(BaseModel):
+    row_ids: list[int]
+
+
+class ClosingBalanceIn(BaseModel):
+    replace: bool = False  # replace a different balance already recorded on that date
+
+
+class ClosingBalanceOut(BaseModel):
+    date: date
+    amount: str
+
+
+def _changed(db: Session, change: Callable[[], ImportBatch]) -> BatchDetail:
+    try:
+        return _detail(db, change())
+    except service.NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except InvalidImport as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@router.post("/api/imports/{batch_id}/confirm")
+def confirm(batch_id: int, form: ConfirmIn, db: Db) -> BatchDetail:
+    choices = [service.Choice(**choice.model_dump()) for choice in form.rows]
+    return _changed(db, lambda: service.confirm(db, batch_id, choices))
+
+
+@router.post("/api/imports/{batch_id}/skip")
+def skip(batch_id: int, form: RowIds, db: Db) -> BatchDetail:
+    return _changed(db, lambda: service.skip(db, batch_id, form.row_ids, skipped=True))
+
+
+@router.post("/api/imports/{batch_id}/unskip")
+def unskip(batch_id: int, form: RowIds, db: Db) -> BatchDetail:
+    return _changed(db, lambda: service.skip(db, batch_id, form.row_ids, skipped=False))
+
+
+@router.put("/api/imports/{batch_id}/closing-balance")
+def closing_balance(batch_id: int, form: ClosingBalanceIn, db: Db) -> ClosingBalanceOut:
+    try:
+        units = _units(db, service.get_batch(db, batch_id))
+    except service.NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    try:
+        balance = service.record_closing_balance(db, batch_id, form.replace)
+    except InvalidImport as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except service.BalanceConflict as e:
+        detail = {
+            "message": str(e),
+            "yours": format_amount(e.yours_minor, units),
+            "file": format_amount(e.file_minor, units),
+        }
+        raise HTTPException(status_code=409, detail=detail) from e
+    return ClosingBalanceOut(date=balance.date, amount=format_amount(balance.amount_minor, units))
+
+
+@router.delete("/api/imports/{batch_id}", status_code=204)
+def undo(batch_id: int, db: Db) -> None:
+    """Delete the import with its entries and the balance record it created."""
+    try:
+        service.undo(db, batch_id)
+    except service.NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
