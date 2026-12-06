@@ -45,7 +45,9 @@ def upgrade() -> None:
         sa.Column("system_code", sa.String(10), nullable=True),
         sa.Column("currency", sa.String(3), nullable=False),
         sa.Column("amount_minor", sa.Integer(), nullable=False),
-        sa.CheckConstraint("(account_id IS NULL) != (system_code IS NULL)"),
+        sa.CheckConstraint(
+            "(account_id IS NULL) != (system_code IS NULL)", name="ck_posting_one_target"
+        ),
     )
     op.create_index("ix_posting_entry_id", "posting", ["entry_id"])
     op.create_index("ix_posting_account_id", "posting", ["account_id"])

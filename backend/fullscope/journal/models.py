@@ -23,7 +23,12 @@ class Posting(Base):
     """Posts to a user's account or to a system account, never both."""
 
     __tablename__ = "posting"
-    __table_args__ = (CheckConstraint("(account_id IS NULL) != (system_code IS NULL)"),)
+    # Named: Alembic's batch mode on SQLite drops unnamed CHECK constraints.
+    __table_args__ = (
+        CheckConstraint(
+            "(account_id IS NULL) != (system_code IS NULL)", name="ck_posting_one_target"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # The database deletes an entry's postings with it.
