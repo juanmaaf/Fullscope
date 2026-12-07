@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { attempt, send, useList } from "./api";
@@ -92,6 +92,7 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
   const { items: categories } = useList<Category>("/api/categories");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const hint = useId();
   const choices = categories.filter((c) => !c.hidden || c.id === initial.category_id);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -122,10 +123,12 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
         </label>
         <label className={field}>
           {t("flags.amount", { currency: account.currency })}
-          <input name="amount" inputMode="decimal" defaultValue={amountInput(initial.amount)} required className={input} />
+          <input name="amount" inputMode="decimal" defaultValue={amountInput(initial.amount)} required aria-describedby={hint} className={input} />
         </label>
       </div>
-      <p className="text-sm text-muted">{t(owed ? "flags.hintOwed" : "flags.hintBalance")}</p>
+      <p id={hint} className="text-sm text-muted">
+        {t(owed ? "flags.hintOwed" : "flags.hintBalance")}
+      </p>
       <label className={field}>
         {t("flags.countsAs")}
         <select name="category_id" key={choices.length} defaultValue={initial.category_id ?? ""} className={input}>

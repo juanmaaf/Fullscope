@@ -106,6 +106,8 @@ export function AccountPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const { items: accounts, error, loaded, change } = useList<Account>("/api/accounts");
+  // A balance change can open, move or settle a gap: the flags load again (#138).
+  const [balanceChanges, setBalanceChanges] = useState(0);
   const account = accounts.find((a) => String(a.id) === id);
   if (account) {
     return (
@@ -117,8 +119,8 @@ export function AccountPage() {
         <Link to={`/journal?account=${account.id}`} className="self-start text-accent hover:underline">
           {t("journal.ofAccount")}
         </Link>
-        <Flags account={account} />
-        <Balances account={account} />
+        <Flags key={balanceChanges} account={account} />
+        <Balances account={account} onChange={() => setBalanceChanges((n) => n + 1)} />
       </div>
     );
   }

@@ -183,3 +183,11 @@ test("an adjustment says so and shows its sign", async () => {
   const line = (await screen.findByRole("link", { name: "Adjustment to Bank" })).closest("tr")!;
   expect(within(line).getByText("-€20.00")).toBeTruthy();
 });
+
+test("an adjustment that raises a debt reads as money out, like the card's expenses", async () => {
+  const adjustment = { ...row, id: 12, template: "adjustment", date: "2026-03-31", account_id: 2, amount: "20.00" };
+  stubApi({ entries: [adjustment], more: false });
+  renderAt("/journal");
+  const line = (await screen.findByRole("link", { name: "Adjustment to Card" })).closest("tr")!;
+  expect(within(line).getByText("-€20.00")).toBeTruthy();
+});
