@@ -32,4 +32,4 @@
 | [0021](0021-currency-translation-in-statements.md) | Currency translation in statements: balances at the date's rate, flows at their own date's rate, differences in equity | accepted |
 | [0022](0022-vehicle-depreciation-from-recorded-values.md) | Vehicle depreciation: a vehicle's recorded values, their fall as an expense | accepted |
 | [0023](0023-budgets-monthly-limits-valid-until-changed.md) | Budgets: monthly limits on expense categories or PGC parents, valid until changed | accepted |
-| [0024](0024-balances-with-people-person-accounts-and-split-entries.md) | Balances with people: a person account each, and a split entry for shared bills | proposed |
+| [0024](0024-balances-with-people-person-accounts-and-split-entries.md) | Balances with people: a person account each, and a split entry for shared bills | accepted |
