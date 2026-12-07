@@ -78,7 +78,7 @@ def _line(line: core.Line, base: str) -> LineOut:
 
 @router.get("")
 def month_statement(
-    db: Db, month: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
+    db: Db, month: Annotated[str, Query(pattern=r"^[1-9]\d{3}-(0[1-9]|1[0-2])$")]
 ) -> StatementOut:
     """One month's income and expenses by PGC line, each line with the rows behind it."""
     year, number = int(month[:4]), int(month[5:])

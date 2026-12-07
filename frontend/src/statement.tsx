@@ -6,6 +6,7 @@ import { categoryName, type Category } from "./categories";
 import { monthEnd, monthName } from "./close";
 import { formatAmount, formatDate } from "./format";
 import { systemName } from "./journal";
+import { useBase } from "./layout";
 
 // Statement API (backend/fullscope/statement/routes.py, #163): one month by PGC line. Income and
 // expenses are both shown positive; a line is the exact sum of its rows' base amounts.
@@ -42,7 +43,10 @@ export function StatementPage() {
   const { items: accounts } = useList<{ id: number; name: string }>("/api/accounts");
   const { items: categories } = useList<Category>("/api/categories");
 
+  // Waits for the base currency: until then the layout asks for it.
+  const base = useBase();
   useEffect(() => {
+    if (!base) return;
     fetch(`/api/statement?month=${month}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
       .then((body: Statement) => {
@@ -50,16 +54,17 @@ export function StatementPage() {
         setError("");
       })
       .catch(() => setError(unreachable()));
-  }, [month]);
+  }, [month, base]);
 
   const go = (offset: number) => setParams({ month: monthEnd(`${month}-01`, offset).slice(0, 7) });
   const name = monthName(`${month}-01`);
   const shown = data?.month === month ? data : null;
   // A category parent's line (602 Purchases), or a system account's (629.EF Cash spending).
   const lineLabel = (code: string) => (/^\d{3}$/.test(code) ? t(`categoryLines.${code}` as "categoryLines.602") : systemName(code));
-  const rowLabel = (row: Row) => {
+  // A row's category, or for a system line (cash spending, tax withheld) the line's own name.
+  const rowLabel = (row: Row, code: string) => {
     const category = categories.find((c) => c.id === row.category_id);
-    return category ? categoryName(category) : systemName("629.EF");
+    return category ? categoryName(category) : systemName(code);
   };
   const accountName = (id: number | null) => accounts.find((a) => a.id === id)?.name ?? "";
 
@@ -90,10 +95,10 @@ export function StatementPage() {
                     <td className="py-1 pr-4 pl-5 whitespace-nowrap">{formatDate(row.date)}</td>
                     <td className="py-1 pr-4 [overflow-wrap:anywhere]">
                       {row.entry_id === null ? (
-                        rowLabel(row)
+                        rowLabel(row, line.code)
                       ) : (
                         <Link to={`/journal/${row.entry_id}`} className="text-accent hover:underline">
-                          {row.note || rowLabel(row)}
+                          {row.note || rowLabel(row, line.code)}
                         </Link>
                       )}
                       <span className="block">{accountName(row.account_id)}</span>

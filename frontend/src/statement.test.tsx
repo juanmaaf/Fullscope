@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { StatementPage } from "./statement";
 
@@ -59,10 +59,15 @@ function stub() {
   return fetchMock;
 }
 
-function renderAt(path: string) {
+// The layout passes the base currency down; null: not chosen yet.
+function renderAt(path: string, base: string | null = "EUR") {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <StatementPage />
+      <Routes>
+        <Route element={<Outlet context={base ?? undefined} />}>
+          <Route path="statement" element={<StatementPage />} />
+        </Route>
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -120,4 +125,22 @@ test("spending more than came in says so in words", async () => {
   );
   renderAt("/statement?month=2026-03");
   expect(await screen.findByText("Spent €12.50 more than came in")).toBeTruthy();
+});
+
+test("a system line's rows carry the line's own name", async () => {
+  const tax = { code: "6300", total: "300.00", rows: [{ ...march.expenses[1].rows[0], entry_id: 12, account_id: 1 }] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/statement") ? { ...march, expenses: [tax] } : accounts)))),
+  );
+  renderAt("/statement?month=2026-03");
+  const [summary] = await screen.findAllByText("Income tax withheld");
+  const line = summary.closest("details")!;
+  expect(within(line).getByRole("link", { name: "Income tax withheld" })).toBeTruthy();
+});
+
+test("without a base currency it asks nothing yet", () => {
+  const fetchMock = stub();
+  renderAt("/statement?month=2026-03", null);
+  expect(fetchMock).not.toHaveBeenCalledWith("/api/statement?month=2026-03");
 });

@@ -72,8 +72,9 @@ def test_the_last_day_counts_in_its_month(book: Statement) -> None:
     assert book.lines("2026-04") == {"602": "8.00"}
 
 
-def test_a_month_that_does_not_exist_is_refused(book: Statement) -> None:
-    assert book.client.get("/api/statement", params={"month": "2026-13"}).status_code == 422
+@pytest.mark.parametrize("month", ["2026-13", "2026-00", "0000-01", "2026-3"])
+def test_a_month_that_does_not_exist_is_refused(book: Statement, month: str) -> None:
+    assert book.client.get("/api/statement", params={"month": month}).status_code == 422
 
 
 # 4. Transfers, direct or through money in transit, count nothing

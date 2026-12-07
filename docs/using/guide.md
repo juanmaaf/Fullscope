@@ -88,7 +88,7 @@ Once a month's gaps are explained, close it on the Month close page ([ADR-0017](
 
 ## Income statement
 
-Income statement shows one month: what came in, what went out and what you saved, one line per category group. Open a line to see the entries behind it.
+Income statement shows one month: what came in, what went out and what you saved, by the lines your categories sit on, plus lines Fullscope works out, such as cash spending. Open a line to see the entries behind it.
 
 - Transfers between your accounts, adjustments to Unexplained changes and changes in an investment's value don't count.
 - A wallet's cash spending counts in the month of the later count.
