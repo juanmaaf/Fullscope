@@ -63,25 +63,28 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
           >
             {t("nav.menu")}
           </button>
-          <ul id="nav-links" className={`${menuOpen ? "flex" : "hidden"} w-full flex-col gap-2 md:flex md:w-auto md:grow md:flex-row md:items-center md:gap-6`}>
+          {/* The links take their own row (order-last): nine don't fit beside the wordmark. */}
+          <ul id="nav-links" className={`${menuOpen ? "flex" : "hidden"} order-last w-full flex-col gap-2 md:flex md:flex-row md:flex-wrap md:gap-x-4 md:gap-y-1`}>
             {pages.map(([path, label]) => (
               <li key={path}>
                 <NavLink
                   to={path}
                   end={path === "/"}
                   onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) => (isActive ? "font-semibold text-text" : "text-muted hover:text-text")}
+                  className={({ isActive }) => `whitespace-nowrap ${isActive ? "font-semibold text-text" : "text-muted hover:text-text"}`}
                 >
                   {t(label)}
                 </NavLink>
               </li>
             ))}
-            <li className="md:ml-auto">
-              <button onClick={onSignOut} className="rounded border border-border px-3 py-1">
-                {t("app.signOut")}
-              </button>
-            </li>
           </ul>
+          {/* Below md it sits in the open menu, under the links. */}
+          <button
+            onClick={onSignOut}
+            className={`${menuOpen ? "block" : "hidden"} order-last self-start whitespace-nowrap rounded border border-border px-3 py-1 md:order-none md:ml-auto md:block`}
+          >
+            {t("app.signOut")}
+          </button>
         </nav>
       </header>
       <main id="content" tabIndex={-1} className="mx-auto max-w-5xl p-4 outline-none md:p-8">
