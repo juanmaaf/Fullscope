@@ -177,6 +177,19 @@ test("a different balance already there is shown, and the file's can replace it"
   expect(puts.map((c) => JSON.parse(c.body as string))).toEqual([{ replace: false }, { replace: true }]);
 });
 
+test("a closed month asks before recording the balance; Cancel changes nothing", async () => {
+  const calls = stubApi({
+    "PUT /api/imports/5/closing-balance": () => json({ detail: { code: "closed_month", closed_through: "2026-03-31" } }, 409),
+  });
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  renderAt("/imports/5");
+  fireEvent.click(await screen.findByRole("button", { name: "Record this balance" }));
+  expect(await screen.findByText("Nothing changed: that month is closed.")).toBeTruthy();
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Record this balance" })).toBeTruthy();
+});
+
 test("without a clear closing balance, it points to entering one by hand", async () => {
   stubApi({ "GET /api/imports/5": () => json({ ...detail, closing_balance: null }) });
   renderAt("/imports/5");

@@ -69,9 +69,14 @@ export function CloseMonth({ accounts }: Props) {
           </button>
         )}
         {closed && (
-          <button type="button" onClick={() => move(monthEnd(closed, -1))} className="text-sm text-muted hover:text-text">
-            {t("close.reopen", { month: monthName(closed) })}
-          </button>
+          <>
+            <button type="button" onClick={() => move(monthEnd(closed, -1))} className="text-sm text-muted hover:text-text">
+              {t("close.reopen", { month: monthName(closed) })}
+            </button>
+            <button type="button" onClick={() => move(null)} className="text-sm text-muted hover:text-text">
+              {t("close.reopenAll")}
+            </button>
+          </>
         )}
       </div>
       {blocking.length > 0 && (

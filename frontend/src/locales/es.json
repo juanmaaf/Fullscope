@@ -402,10 +402,11 @@
   },
   "close": {
     "title": "Cierre mensual",
-    "closedThrough": "Cerrado hasta el {{date}}. Los cambios anteriores piden confirmación.",
+    "closedThrough": "Cerrado hasta el {{date}}. Los cambios hasta esa fecha piden confirmación.",
     "nothingClosed": "Aún no hay ningún mes cerrado.",
     "close": "Cerrar {{month}}",
     "reopen": "Reabrir {{month}}",
+    "reopenAll": "Reabrir todos los meses",
     "blocked": "Explica estas diferencias antes de cerrar {{month}}:",
     "confirm": "Esto cambia un mes cerrado (cerrado hasta el {{date}}). ¿Cambiarlo igualmente?",
     "notChanged": "No se ha cambiado nada: ese mes está cerrado."

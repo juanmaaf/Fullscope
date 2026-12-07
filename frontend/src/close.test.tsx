@@ -45,13 +45,13 @@ test("month ends and names, across a year", () => {
 test("closed through March: closes April, reopens March", async () => {
   const fetchMock = stubApi("2026-03-31");
   renderClose();
-  expect(await screen.findByText("Closed through Mar 31, 2026. Changes before then ask first.")).toBeTruthy();
+  expect(await screen.findByText("Closed through Mar 31, 2026. Changes up to then ask first.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Close April 2026" }));
-  expect(await screen.findByText("Closed through Apr 30, 2026. Changes before then ask first.")).toBeTruthy();
+  expect(await screen.findByText("Closed through Apr 30, 2026. Changes up to then ask first.")).toBeTruthy();
   const [, init] = fetchMock.mock.calls[1];
   expect(JSON.parse(String(init?.body))).toEqual({ through: "2026-04-30" });
   fireEvent.click(screen.getByRole("button", { name: "Reopen April 2026" }));
-  expect(await screen.findByText("Closed through Mar 31, 2026. Changes before then ask first.")).toBeTruthy();
+  expect(await screen.findByText("Closed through Mar 31, 2026. Changes up to then ask first.")).toBeTruthy();
 });
 
 test("nothing closed: offers last month; a month not over yet can't be closed", async () => {
@@ -62,7 +62,7 @@ test("nothing closed: offers last month; a month not over yet can't be closed", 
   cleanup();
   stubApi("2026-04-30");
   renderClose();
-  await screen.findByText("Closed through Apr 30, 2026. Changes before then ask first.");
+  await screen.findByText("Closed through Apr 30, 2026. Changes up to then ask first.");
   expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
 });
 
@@ -74,5 +74,13 @@ test("the gaps that block closing are listed, each linked to its account", async
   expect(within(alert).getByText("Explain these gaps before closing April 2026:")).toBeTruthy();
   expect(within(alert).getByRole("link", { name: "Bank" }).getAttribute("href")).toBe("/accounts/1");
   expect(alert.textContent).toContain("Apr 2, 2026 to Apr 15, 2026");
-  expect(screen.getByText("Closed through Mar 31, 2026. Changes before then ask first.")).toBeTruthy();
+  expect(screen.getByText("Closed through Mar 31, 2026. Changes up to then ask first.")).toBeTruthy();
+});
+
+test("Reopen every month clears the date", async () => {
+  const fetchMock = stubApi("2026-03-31");
+  renderClose();
+  fireEvent.click(await screen.findByRole("button", { name: "Reopen every month" }));
+  expect(await screen.findByText("No month closed yet.")).toBeTruthy();
+  expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ through: null });
 });

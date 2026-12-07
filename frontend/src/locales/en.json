@@ -393,10 +393,11 @@
   },
   "close": {
     "title": "Monthly close",
-    "closedThrough": "Closed through {{date}}. Changes before then ask first.",
+    "closedThrough": "Closed through {{date}}. Changes up to then ask first.",
     "nothingClosed": "No month closed yet.",
     "close": "Close {{month}}",
     "reopen": "Reopen {{month}}",
+    "reopenAll": "Reopen every month",
     "blocked": "Explain these gaps before closing {{month}}:",
     "confirm": "This changes a closed month (closed through {{date}}). Change it anyway?",
     "notChanged": "Nothing changed: that month is closed."
