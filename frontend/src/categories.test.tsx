@@ -27,18 +27,31 @@ function stubApi(list: Category[], changeResponse: Response = new Response(null,
 }
 
 function row(name: string): HTMLElement {
-  return screen.getByText(name).closest("li")!;
+  return screen.getByText(name).closest("tr")!;
 }
 
-test("lists categories under their statement lines, expenses then income", async () => {
-  stubApi([groceries, eatingOut, pets, salary]);
+// The open edit form: the table row right below the category's.
+function editor(name: string): HTMLElement {
+  return row(name).nextElementSibling as HTMLElement;
+}
+
+test("lists expenses and income in two tables, in statement line order", async () => {
+  stubApi([eatingOut, salary, groceries, pets]);
   render(<Categories />);
   await screen.findByText("Groceries");
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Add a category", "Expenses", "Income"]);
-  expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Purchases", "Other services", "Salary"]);
-  expect(row("Groceries").textContent).toBe("Groceries12 entriesEdit");
-  expect(row("Pets").textContent).toBe("PetsHiddenEdit");
-  expect(row("Nómina ACME").textContent).toBe("Nómina ACME1 entryEdit");
+  const [expenses, income] = screen.getAllByRole("table");
+  const rows = (table: HTMLElement) => within(table).getAllByRole("row").map((r) => [...(r as HTMLTableRowElement).cells].map((c) => c.textContent));
+  expect(rows(expenses)).toEqual([
+    ["Category", "Statement line", "Edit"],
+    ["Groceries", "Purchases", "Edit"],
+    ["Eating out", "Other services", "Edit"],
+    ["PetsHidden", "Other services", "Edit"],
+  ]);
+  expect(rows(income)).toEqual([
+    ["Category", "Statement line", "Edit"],
+    ["Nómina ACME", "Salary", "Edit"],
+  ]);
 });
 
 test("adds a category on the chosen line", async () => {
@@ -67,10 +80,11 @@ test("an expense moves only to expense lines and merges only into expenses", asy
   stubApi([groceries, eatingOut, salary]);
   render(<Categories />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit Eating out" }));
-  const editing = row("Merge");
+  const editing = editor("Eating out");
   const options = (name: string) => [...within(editing).getByRole<HTMLSelectElement>("combobox", { name }).options].map((o) => o.text);
   expect(options("Income statement line")).toEqual(Object.values(en.categoryLines).slice(0, 12));
-  expect(options("Merge into")).toEqual(["Groceries"]);
+  expect(options("Merge into")).toEqual(["Merge into", "Groceries"]);
+  expect(within(editing).getByRole<HTMLSelectElement>("combobox", { name: "Merge into" }).value).toBe("");
 });
 
 test("merging says how many entries move, and asks first", async () => {
@@ -78,6 +92,7 @@ test("merging says how many entries move, and asks first", async () => {
   const fetchMock = stubApi([groceries, eatingOut]);
   render(<Categories />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit Eating out" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Merge into" }), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Merge" }));
   expect(confirm).toHaveBeenCalledWith("Move 3 entries from Eating out to Groceries, then delete Eating out?");
   expect(fetchMock).not.toHaveBeenCalledWith("/api/categories/2/merge", expect.anything());
@@ -93,7 +108,7 @@ test("only a category without entries offers Delete", async () => {
   stubApi([groceries, pets]);
   render(<Categories />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit Groceries" }));
-  expect(within(row("Merge")).queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(within(editor("Groceries")).queryByRole("button", { name: "Delete" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(screen.getByRole("button", { name: "Edit Pets" }));
   expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
@@ -116,7 +131,7 @@ test("a refused rename shows its reason under the row", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe("A category named 'Groceries' already exists.");
-  expect(alert.closest("li")).toBe(input.closest("li"));
+  expect(alert.closest("tr")).toBe(input.closest("tr"));
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(screen.getByRole("button", { name: "Edit Nómina ACME" }));
