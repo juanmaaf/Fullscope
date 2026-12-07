@@ -1,6 +1,7 @@
 """Import batches and their staged rows (ADR-0019). Rows become entries in #135."""
 
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,6 +29,10 @@ class ImportBatch(Base):
     # The balance record this batch created, or took over from another import by replacing
     # it; undo removes it. A balance the user had entered stays theirs, even if replaced.
     balance_id: Mapped[int | None] = mapped_column(ForeignKey("balance.id", ondelete="SET NULL"))
+    # Days before the last whose recorded balance differs from the file's single closing (#180):
+    # {"date": ISO, "recorded_minor", "file_minor", "status": "open" | "accepted" | "declined"}.
+    # An accepted one keeps the recorded amount, so undo can put it back.
+    balance_offers: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     rows: Mapped[list[ImportRow]] = relationship(
         cascade="all, delete-orphan", order_by="ImportRow.position"

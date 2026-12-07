@@ -6,6 +6,7 @@ The file is parsed in memory and never stored.
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -25,6 +26,7 @@ from fullscope.imports.core import (
     form_for,
     normal_text,
     row_hashes,
+    single_closings,
     to_minor,
 )
 from fullscope.imports.inversis import INVERSIS
@@ -114,6 +116,7 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
         last_date=rows[-1].date,
         balance_misses=[day.isoformat() for day in days_that_miss(rows)],
         closing_balance_minor=closing_balance(rows),
+        balance_offers=_offers(db, account_id, rows),
         created_at=datetime.now(UTC),
     )
     for position, (row, digest) in enumerate(new):
@@ -134,6 +137,57 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
     db.commit()
     conflicts = sum(row.conflict_with_id is not None for row in batch.rows)
     return Upload(batch, len(new), len(rows) - len(new), conflicts)
+
+
+def _offers(db: Session, account_id: int, rows: Sequence[StagedRow]) -> list[dict[str, Any]]:
+    """The file's balance on each day but the last where the user recorded another (#180).
+
+    Only days with a single possible closing: a miss or a choice offers nothing. The last day
+    is the closing-balance step's.
+    """
+    closings = single_closings(rows)
+    closings.pop(rows[-1].date, None)
+    recorded = db.scalars(
+        select(Balance)
+        .where(Balance.account_id == account_id, Balance.date.in_(closings))
+        .order_by(Balance.date)
+    )
+    return [
+        {
+            "date": balance.date.isoformat(),
+            "recorded_minor": balance.amount_minor,
+            "file_minor": closings[balance.date],
+            "status": "open",
+        }
+        for balance in recorded
+        if balance.amount_minor != closings[balance.date]
+    ]
+
+
+def _balance_on(db: Session, account_id: int, on: date) -> Balance | None:
+    return db.scalar(select(Balance).where(Balance.account_id == account_id, Balance.date == on))
+
+
+def answer_offer(
+    db: Session, batch_id: int, on: date, accept: bool, confirmed: bool = False
+) -> None:
+    """Accepting sets the day's balance to the file's; declining changes no figure (#180)."""
+    batch = get_batch(db, batch_id)
+    offers = [dict(offer) for offer in batch.balance_offers]
+    offer = next((o for o in offers if o["date"] == on.isoformat()), None)
+    if offer is None:
+        raise NotFound("No such balance offer.")
+    if offer["status"] != "open":
+        raise InvalidImport("This balance offer is already answered.")
+    if accept:
+        month_close.check_open(db, [on], confirmed)  # #139
+        balance = _balance_on(db, batch.account_id, on)
+        if balance is None or balance.amount_minor != offer["recorded_minor"]:
+            raise InvalidImport("The balance on that day changed since the import.")
+        balance.amount_minor = offer["file_minor"]
+    offer["status"] = "accepted" if accept else "declined"
+    batch.balance_offers = offers  # a new list: SQLAlchemy doesn't see changes inside JSON
+    db.commit()
 
 
 def currency_of(db: Session, batch: ImportBatch) -> str:
@@ -354,7 +408,8 @@ def record_closing_balance(
 
 
 def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
-    """Delete the batch with the entries its rows created and the balance record it created.
+    """Delete the batch with the entries its rows created and the balance record it created,
+    and put back the amounts its accepted balance offers replaced (#180).
 
     An entry a row only linked to stays (#137). An entry another import's row still links to
     stays too, and that row takes it over, so undoing that import later removes it. The two
@@ -386,14 +441,23 @@ def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
             db.delete(db.get_one(Entry, row.entry_id))
     if batch.balance_id is not None:
         db.delete(db.get_one(Balance, batch.balance_id))
+    for offer in _accepted(batch):
+        # Put back the user's amount, unless they changed the balance since (#180).
+        balance = _balance_on(db, batch.account_id, date.fromisoformat(offer["date"]))
+        if balance is not None and balance.amount_minor == offer["file_minor"]:
+            balance.amount_minor = offer["recorded_minor"]
     db.delete(batch)
     db.commit()
 
 
+def _accepted(batch: ImportBatch) -> list[dict[str, Any]]:
+    return [offer for offer in batch.balance_offers if offer["status"] == "accepted"]
+
+
 def _undo_dates(db: Session, batch: ImportBatch) -> list[date]:
     """The dates undo may change: each entry a row links to (both halves of money in transit),
-    and the balance the import recorded."""
-    dates: list[date] = []
+    the balance the import recorded, and the balances it set from the file (#180)."""
+    dates = [date.fromisoformat(offer["date"]) for offer in _accepted(batch)]
     for row in batch.rows:
         if row.entry_id is not None:
             entry = db.get_one(Entry, row.entry_id)

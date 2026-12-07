@@ -42,6 +42,15 @@ async def file_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
+class BalanceOfferOut(BaseModel):
+    """The file's balance on a day where the user recorded another (#180)."""
+
+    date: date
+    recorded: str
+    file: str
+    status: Literal["open", "accepted", "declined"]
+
+
 class BatchOut(BaseModel):
     id: int
     account_id: int
@@ -52,6 +61,7 @@ class BatchOut(BaseModel):
     balance_misses: list[date]
     closing_balance: str | None  # null when the last day doesn't tell one, or before #135
     balance_recorded: bool  # this import created the account's balance on last_date
+    balance_offers: list[BalanceOfferOut]  # days before last_date, oldest first
     row_count: int
     to_review: int  # rows neither confirmed nor skipped
     created_at: datetime
@@ -121,6 +131,15 @@ def _batch(db: Session, batch: ImportBatch) -> BatchOut:
         balance_misses=[date.fromisoformat(day) for day in batch.balance_misses],
         closing_balance=None if closing is None else format_amount(closing, MINOR_UNITS[currency]),
         balance_recorded=batch.balance_id is not None,
+        balance_offers=[
+            BalanceOfferOut(
+                date=date.fromisoformat(offer["date"]),
+                recorded=format_amount(offer["recorded_minor"], MINOR_UNITS[currency]),
+                file=format_amount(offer["file_minor"], MINOR_UNITS[currency]),
+                status=offer["status"],
+            )
+            for offer in batch.balance_offers
+        ],
         row_count=len(batch.rows),
         to_review=sum(row.entry_id is None and not row.skipped for row in batch.rows),
         created_at=batch.created_at,
@@ -290,6 +309,23 @@ def closing_balance(
         }
         raise HTTPException(status_code=409, detail=detail) from e
     return ClosingBalanceOut(date=balance.date, amount=format_amount(balance.amount_minor, units))
+
+
+class BalanceOfferIn(BaseModel):
+    accept: bool  # false: keep the recorded balance
+
+
+@router.put("/api/imports/{batch_id}/balance-offers/{on}", status_code=204)
+def balance_offer(
+    batch_id: int, on: date, form: BalanceOfferIn, db: Db, confirm_closed: bool = False
+) -> None:
+    """Answer an offer: accepting sets the day's balance to the file's (#180)."""
+    try:
+        service.answer_offer(db, batch_id, on, form.accept, confirm_closed)
+    except service.NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except InvalidImport as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.delete("/api/imports/{batch_id}", status_code=204)

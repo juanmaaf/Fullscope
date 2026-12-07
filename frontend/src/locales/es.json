@@ -375,6 +375,7 @@
     "confirm_many": "Confirmar {{count}} filas",
     "confirm_other": "Confirmar {{count}} filas",
     "skipSelected": "Omitir las seleccionadas",
+    "offers": "Saldos de días anteriores",
     "closing": "Saldo final",
     "fileEnds": "El fichero termina con {{amount}} el {{date}}.",
     "record": "Registrar este saldo",

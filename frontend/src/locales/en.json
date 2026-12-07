@@ -368,6 +368,7 @@
     "confirm_one": "Confirm {{count}} row",
     "confirm_other": "Confirm {{count}} rows",
     "skipSelected": "Skip selected",
+    "offers": "Balances on earlier days",
     "closing": "Closing balance",
     "fileEnds": "The file ends at {{amount}} on {{date}}.",
     "record": "Record this balance",

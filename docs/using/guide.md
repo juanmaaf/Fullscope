@@ -77,10 +77,12 @@ Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and
 2. Review each row: its kind of entry and category are suggested, with the reason. Confirm or skip it.
 3. Record the file's closing balance as the account's balance on its last day.
 
+- **Balances on earlier days:** where you recorded a balance on a day of the file and the file ends that day at another, review offers the file's. Balances are end of day, so this fixes one typed as the day's opening.
+
 - **Rules:** Settings → Rules sets the text a bank row must contain to get a category. The first matching rule wins.
 - **Own transfers:** an outflow and an inflow of the same amount between your accounts, 0 to 4 days apart, are suggested as one transfer, so nothing counts twice.
 - **Money in transit:** when the two days differ, the transfer becomes two entries through "Money in transit", which net worth shows as its own line until the money arrives.
-- **Undo:** undoing an import deletes the entries and the balance it created.
+- **Undo:** undoing an import deletes the entries and the balance it created, and puts back any balance of yours it replaced, unless you changed it since.
 
 ## Gaps to explain
 

@@ -25,6 +25,8 @@ type Batch = {
   balance_misses: string[]; // days whose movements don't add up to the file's balance
   closing_balance: string | null; // null: the file's last day doesn't tell one
   balance_recorded: boolean;
+  // Days before the last where you recorded another balance than the file's (#180).
+  balance_offers: { date: string; recorded: string; file: string; status: "open" | "accepted" | "declined" }[];
   row_count: number;
   to_review: number;
 };
@@ -425,6 +427,7 @@ export function ImportView({ id }: { id: string }) {
           </button>
         </div>
       )}
+      <BalanceOffers batch={batch} currency={currency} onChange={load} />
       <ClosingBalance batch={batch} currency={currency} onChange={load} />
     </div>
   );
@@ -582,6 +585,43 @@ function RuleOffer({ offer, category, onAdd, onDecline }: { offer: Offer; catego
         {t("imports.noThanks")}
       </button>
     </form>
+  );
+}
+
+// A balance you typed on a day of the file, often the day's opening, offered as the file's
+// end of day (#180). Undoing the import puts yours back.
+function BalanceOffers({ batch, currency, onChange }: { batch: Detail; currency: string; onChange: () => void }) {
+  const { t } = useTranslation();
+  const [error, setError] = useState("");
+  const open = batch.balance_offers.filter((offer) => offer.status === "open");
+  if (open.length === 0) return null;
+
+  async function answer(on: string, accept: boolean) {
+    const message = await attempt(send("PUT", `/api/imports/${batch.id}/balance-offers/${on}`, { accept }));
+    setError(message);
+    if (!message) onChange();
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t("imports.offers")}</h2>
+      {open.map((offer) => (
+        <div key={offer.date} className="flex flex-wrap items-center gap-4">
+          <p>{t("imports.different", { yours: formatAmount(offer.recorded, currency), file: formatAmount(offer.file, currency), date: formatDate(offer.date) })}</p>
+          <button type="button" onClick={() => answer(offer.date, false)} className="rounded border border-border px-3 py-1">
+            {t("imports.keepMine")}
+          </button>
+          <button type="button" onClick={() => answer(offer.date, true)} className={primary}>
+            {t("imports.useFile")}
+          </button>
+        </div>
+      ))}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
