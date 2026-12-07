@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from hashlib import sha256
@@ -10,6 +10,9 @@ from itertools import groupby
 
 from fullscope.balances.core import MAX_MINOR
 from fullscope.entries.core import AccountRef, Form, Template
+
+# A file has fewer identical rows than this; past it, a stored hash is not this row's.
+MAX_REPEAT = 100_000
 
 
 class InvalidImport(ValueError):
@@ -75,23 +78,40 @@ def normal_text(text: str) -> str:
     return " ".join(text.split())
 
 
+def row_hash(account_id: int, row: StagedRow, repeat: int) -> str:
+    """`repeat`: how many identical rows came before this one in its file."""
+    key = (
+        account_id,
+        row.date.isoformat(),
+        row.value_date.isoformat(),
+        normal_text(row.label),
+        normal_text(row.extra),
+        row.amount_minor,
+        row.balance_minor,
+        repeat,
+    )
+    return sha256("\x1f".join(map(str, key)).encode()).hexdigest()
+
+
 def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
     """One hash per row; identical rows in one file are told apart by a counter."""
-    seen: Counter[tuple[object, ...]] = Counter()
+    seen: Counter[StagedRow] = Counter()
     hashes: list[str] = []
     for row in rows:
-        key = (
-            account_id,
-            row.date.isoformat(),
-            row.value_date.isoformat(),
-            normal_text(row.label),
-            normal_text(row.extra),
-            row.amount_minor,
-            row.balance_minor,
-        )
-        hashes.append(sha256("\x1f".join(map(str, (*key, seen[key]))).encode()).hexdigest())
-        seen[key] += 1
+        same = replace(row, label=normal_text(row.label), extra=normal_text(row.extra))
+        hashes.append(row_hash(account_id, row, seen[same]))
+        seen[same] += 1
     return hashes
+
+
+def repeat_of(account_id: int, row: StagedRow, stored_hash: str) -> int:
+    """The counter a stored row was hashed with, which only its hash keeps (#155)."""
+    repeat = 0
+    while row_hash(account_id, row, repeat) != stored_hash:
+        repeat += 1
+        if repeat > MAX_REPEAT:
+            raise ValueError("This row's hash doesn't match the row.")
+    return repeat
 
 
 def _day_closings(rows: Sequence[StagedRow]) -> Iterator[tuple[date, set[int]]]:

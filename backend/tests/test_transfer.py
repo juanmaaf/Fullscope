@@ -51,12 +51,15 @@ def test_empty_install_exports_nothing(signed_in: TestClient) -> None:
     data = export(signed_in)
     assert without_time(data) == {
         "format": "fullscope",
-        "version": 2,
+        "version": 3,
         "base_currency": None,
         "accounts": [],
         "rates": [],
         "categories": [],
         "entries": [],
+        "imports": [],
+        "rules": [],
+        "closed_through": None,
     }
 
 
@@ -163,7 +166,7 @@ def test_a_bad_item_is_named_and_nothing_is_written(signed_in: TestClient, chang
     ("data", "message"),
     [
         (
-            {"format": "fullscope", "version": 3},
+            {"format": "fullscope", "version": 4},
             "This file was made by a newer Fullscope. Upgrade first.",
         ),
         ({"version": 1, "accounts": []}, "Not a Fullscope export file."),
@@ -177,10 +180,10 @@ def test_a_bad_item_is_named_and_nothing_is_written(signed_in: TestClient, chang
                 "accounts": [],
                 "rates": [],
             },
-            "version: Input should be 1 or 2",
+            "version: Input should be 1, 2 or 3",
         ),
-        ({"format": "fullscope", "version": 1.0}, "version: Input should be 1 or 2"),
-        ({"format": "fullscope"}, "version: Input should be 1 or 2"),
+        ({"format": "fullscope", "version": 1.0}, "version: Input should be 1, 2 or 3"),
+        ({"format": "fullscope"}, "version: Input should be 1, 2 or 3"),
     ],
 )
 def test_wrong_file_is_rejected(signed_in: TestClient, data: object, message: str) -> None:

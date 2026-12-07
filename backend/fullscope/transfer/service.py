@@ -10,8 +10,9 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, ValidationError
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from fullscope.accounts import service as accounts_service
@@ -21,6 +22,9 @@ from fullscope.balances.core import InvalidAmount, format_amount, parse_amount
 from fullscope.balances.models import Balance
 from fullscope.categories import service as categories_service
 from fullscope.categories.models import Category
+from fullscope.closing import core as closing_core
+from fullscope.closing import service as closing_service
+from fullscope.closing.models import MonthClose
 from fullscope.entries import service as entries_service
 from fullscope.entries.core import (
     TRANSIT_TEMPLATES,
@@ -29,14 +33,21 @@ from fullscope.entries.core import (
     form_of,
     postings_for,
 )
+from fullscope.imports.core import StagedRow, repeat_of, row_hash
+from fullscope.imports.models import ImportBatch, ImportRow
+from fullscope.imports.service import SOURCES
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 from fullscope.rates.core import InvalidRate, check_rate
 from fullscope.rates.models import BaseCurrency, ExchangeRate
+from fullscope.rules import service as rules_service
+from fullscope.rules.models import CategoryRule
 
 FORMAT = "fullscope"
-VERSION = 2  # 2 adds categories and entries (#121); 1 still imports
+# 3 adds imports, rules and the closed date (#155); 2 categories and entries (#121).
+# Versions 1 and 2 still import.
+VERSION = 3
 
 
 class _Strict(BaseModel):
@@ -94,15 +105,52 @@ class EntryItem(_Strict):
     transit_of: int | None = None
 
 
+class RuleItem(_Strict):
+    text: str
+    category: CategoryRef
+
+
+class RowItem(_Strict):
+    date: date
+    value_date: date
+    label: str  # masked at upload (#133)
+    extra: str
+    amount: str
+    balance: str
+    entry: int | None  # the index in `entries` of the entry it made or was linked to
+    linked: bool
+    skipped: bool
+    conflict_with: tuple[int, int] | None  # [import, row] indexes of an earlier row
+    # How many identical rows came before it in its file: part of its identity (#155).
+    repeat: NonNegativeInt
+
+
+class ImportItem(_Strict):
+    """Row hashes aren't exported: they include the account's id, which a restore changes."""
+
+    account: str
+    source: str
+    first_date: date
+    last_date: date
+    balance_misses: list[date]
+    closing_balance: str | None
+    balance_date: date | None  # the account's balance this import recorded or took over
+    created_at: datetime
+    rows: list[RowItem]
+
+
 class ExportFile(_Strict):
     format: Literal["fullscope"]
-    version: Literal[1, 2]
+    version: Literal[1, 2, 3]
     exported_at: datetime
     base_currency: str | None
     accounts: list[AccountItem]
     rates: list[RateItem]
     categories: list[CategoryItem] | None = None  # version 2 only
-    entries: list[EntryItem] | None = None  # version 2 only, by date then the order added
+    entries: list[EntryItem] | None = None  # version 2 on, by date then the order added
+    imports: list[ImportItem] | None = None  # version 3 on, oldest first
+    rules: list[RuleItem] | None = None  # version 3 on, in order
+    closed_through: date | None = None  # version 3 on, where it's required even when null
 
 
 class InvalidImport(ValueError):
@@ -119,6 +167,7 @@ def export(db: Session) -> ExportFile:
         account = db.get_one(Account, b.account_id)
         amount = format_amount(b.amount_minor, MINOR_UNITS[account.currency])
         balances.setdefault(b.account_id, []).append(BalanceItem(date=b.date, amount=amount))
+    entries, index = _entry_items(db)
     return ExportFile(
         format=FORMAT,
         version=VERSION,
@@ -145,11 +194,18 @@ def export(db: Session) -> ExportFile:
             )
             for c in db.scalars(select(Category).order_by(Category.id))
         ],
-        entries=_entry_items(db),
+        entries=entries,
+        imports=_import_items(db, index),
+        rules=[
+            RuleItem(text=r.text, category=_category_ref(db.get_one(Category, r.category_id)))
+            for r in rules_service.list_rules(db)
+        ],
+        closed_through=closing_service.closed_through(db),
     )
 
 
-def _entry_items(db: Session) -> list[EntryItem]:
+def _entry_items(db: Session) -> tuple[list[EntryItem], dict[int, int]]:
+    """The entries, and each one's index among them by id."""
     entries = list(
         db.scalars(
             select(Entry).options(selectinload(Entry.postings)).order_by(Entry.date, Entry.id)
@@ -157,7 +213,7 @@ def _entry_items(db: Session) -> list[EntryItem]:
     )
     # The earlier half of money in transit comes first: its date is earlier.
     index = {e.id: i for i, e in enumerate(entries)}
-    return [
+    items = [
         EntryItem(
             date=e.date,
             template=Template(e.template),
@@ -167,6 +223,63 @@ def _entry_items(db: Session) -> list[EntryItem]:
         )
         for e in entries
     ]
+    return items, index
+
+
+def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
+    batches = list(
+        db.scalars(
+            select(ImportBatch)
+            .options(selectinload(ImportBatch.rows))
+            .order_by(ImportBatch.created_at, ImportBatch.id)
+        )
+    )
+    # A conflict points to an earlier row, by [import, row] index.
+    where = {row.id: (i, j) for i, b in enumerate(batches) for j, row in enumerate(b.rows)}
+    items: list[ImportItem] = []
+    for b in batches:
+        account = db.get_one(Account, b.account_id)
+        units = MINOR_UNITS[account.currency]
+        balance = None if b.balance_id is None else db.get_one(Balance, b.balance_id)
+        closing = b.closing_balance_minor
+        rows = [
+            RowItem(
+                date=r.date,
+                value_date=r.value_date,
+                label=r.label,
+                extra=r.extra,
+                amount=format_amount(r.amount_minor, units),
+                balance=format_amount(r.balance_minor, units),
+                repeat=repeat_of(b.account_id, _staged(r), r.hash),
+                entry=None if r.entry_id is None else entry_index[r.entry_id],
+                linked=r.linked,
+                skipped=r.skipped,
+                conflict_with=None if r.conflict_with_id is None else where[r.conflict_with_id],
+            )
+            for r in b.rows
+        ]
+        items.append(
+            ImportItem(
+                account=account.name,
+                source=b.source,
+                first_date=b.first_date,
+                last_date=b.last_date,
+                balance_misses=[date.fromisoformat(d) for d in b.balance_misses],
+                closing_balance=None if closing is None else format_amount(closing, units),
+                balance_date=None if balance is None else balance.date,
+                created_at=b.created_at,
+                rows=rows,
+            )
+        )
+    return items
+
+
+def _staged(r: ImportRow) -> StagedRow:
+    return StagedRow(r.date, r.value_date, r.label, r.extra, r.amount_minor, r.balance_minor)
+
+
+def _category_ref(c: Category) -> CategoryRef:
+    return CategoryRef(default_key=c.default_key) if c.default_key else CategoryRef(name=c.name)
 
 
 def _posting_item(db: Session, p: Posting) -> PostingItem:
@@ -178,10 +291,7 @@ def _posting_item(db: Session, p: Posting) -> PostingItem:
     if p.account_id is not None:
         item.account = db.get_one(Account, p.account_id).name
     if p.category_id is not None:
-        c = db.get_one(Category, p.category_id)
-        item.category = (
-            CategoryRef(default_key=c.default_key) if c.default_key else CategoryRef(name=c.name)
-        )
+        item.category = _category_ref(db.get_one(Category, p.category_id))
     return item
 
 
@@ -193,7 +303,7 @@ def parse(data: Any) -> ExportFile:
     version = fields.get("version")
     # type() and not isinstance(): true is an int in Python, and Pydantic takes true or 1.0 as 1.
     if type(version) is not int:
-        raise InvalidImport("version: Input should be 1 or 2")
+        raise InvalidImport("version: Input should be 1, 2 or 3")
     if version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
@@ -207,8 +317,19 @@ def parse(data: Any) -> ExportFile:
     has_journal = (file.categories is not None, file.entries is not None)
     if file.version == 1 and any(has_journal):
         raise InvalidImport("version: a version 1 file has no categories or entries.")
-    if file.version == 2 and not all(has_journal):
-        raise InvalidImport("version: a version 2 file needs categories and entries.")
+    if file.version >= 2 and not all(has_journal):
+        raise InvalidImport(f"version: a version {file.version} file needs categories and entries.")
+    has_imports = (
+        file.imports is not None,
+        file.rules is not None,
+        "closed_through" in file.model_fields_set,
+    )
+    if file.version < 3 and any(has_imports):
+        raise InvalidImport(
+            f"version: a version {file.version} file has no imports, rules or closed_through."
+        )
+    if file.version == 3 and not all(has_imports):
+        raise InvalidImport("version: a version 3 file needs imports, rules and closed_through.")
     return file
 
 
@@ -292,6 +413,118 @@ def _write(db: Session, data: ExportFile) -> None:
         if entry.template in TRANSIT_TEMPLATES and entry.transit_of_id is None:
             if entry.id not in linked:
                 raise InvalidImport(f"entries.{i}: half of money in transit without the other.")
+
+    _write_imports(db, data.imports or [], written)
+    _write_rules(db, data.rules or [], now)
+    # The file is the whole state: a closed date left on this install goes.
+    db.execute(delete(MonthClose))
+    if data.closed_through is not None:
+        if not closing_core.is_month_end(data.closed_through):
+            raise InvalidImport("closed_through: must be the last day of a month.")
+        db.add(MonthClose(id=1, closed_through=data.closed_through))
+
+
+def _amount(text: str, currency: str, where: str) -> int:
+    try:
+        return parse_amount(text, MINOR_UNITS[currency])
+    except InvalidAmount as e:
+        raise InvalidImport(f"{where}: {e}") from e
+
+
+def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -> None:
+    """Hashes are made again with the new account ids and each row's `repeat`, so a file
+    already imported stays imported (#155)."""
+    written: list[list[ImportRow]] = []
+    for i, item in enumerate(items):
+        where = f"imports.{i}"
+        account = db.scalar(select(Account).where(Account.name == item.account))
+        if account is None:
+            raise InvalidImport(f"{where}: no account named {item.account!r}.")
+        if item.source not in SOURCES:
+            raise InvalidImport(f"{where}.source: unknown source {item.source!r}.")
+        balance_id = None
+        if item.balance_date is not None:
+            balance_id = db.scalar(
+                select(Balance.id).where(
+                    Balance.account_id == account.id, Balance.date == item.balance_date
+                )
+            )
+            if balance_id is None:
+                raise InvalidImport(f"{where}.balance_date: no balance on {item.balance_date}.")
+        currency = account.currency
+        staged = [
+            StagedRow(
+                date=r.date,
+                value_date=r.value_date,
+                label=r.label,
+                extra=r.extra,
+                amount_minor=_amount(r.amount, currency, f"{where}.rows.{j}.amount"),
+                balance_minor=_amount(r.balance, currency, f"{where}.rows.{j}.balance"),
+            )
+            for j, r in enumerate(item.rows)
+        ]
+        closing = item.closing_balance
+        batch = ImportBatch(
+            account_id=account.id,
+            source=item.source,
+            first_date=item.first_date,
+            last_date=item.last_date,
+            balance_misses=[d.isoformat() for d in item.balance_misses],
+            closing_balance_minor=None
+            if closing is None
+            else _amount(closing, currency, f"{where}.closing_balance"),
+            balance_id=balance_id,
+            created_at=item.created_at,
+        )
+        for j, (r, row) in enumerate(zip(item.rows, staged, strict=True)):
+            entry = None
+            if r.entry is not None:
+                entry = entries[r.entry] if 0 <= r.entry < len(entries) else None
+                # Undo deletes the entry a row made: it must be one on this account.
+                if entry is None or all(p.account_id != account.id for p in entry.postings):
+                    raise InvalidImport(
+                        f"{where}.rows.{j}.entry: not an entry on {account.name!r}."
+                    )
+            batch.rows.append(
+                ImportRow(
+                    position=j,
+                    date=row.date,
+                    value_date=row.value_date,
+                    label=row.label,
+                    extra=row.extra,
+                    amount_minor=row.amount_minor,
+                    balance_minor=row.balance_minor,
+                    hash=row_hash(account.id, row, r.repeat),
+                    entry_id=None if entry is None else entry.id,
+                    linked=r.linked,
+                    skipped=r.skipped,
+                )
+            )
+        db.add(batch)
+        try:
+            db.flush()  # gives the rows their ids, for the conflicts below
+        except IntegrityError as e:
+            raise InvalidImport(f"{where}: a row another import already has.") from e
+        written.append(batch.rows)
+        for j, r in enumerate(item.rows):
+            if r.conflict_with is not None:
+                a, b = r.conflict_with
+                if not (0 <= a < i and 0 <= b < len(written[a])) and not (a == i and 0 <= b < j):
+                    raise InvalidImport(f"{where}.rows.{j}.conflict_with: not an earlier row.")
+                batch.rows[j].conflict_with_id = written[a][b].id
+
+
+def _write_rules(db: Session, items: list[RuleItem], now: datetime) -> None:
+    db.execute(delete(CategoryRule))  # the file is the whole state
+    for i, item in enumerate(items):
+        where = f"rules.{i}"
+        category_id = _category_id(db, item.category, where)
+        try:
+            # A hidden category is fine: it was chosen before it was hidden.
+            text = rules_service.check_rule(db, item.text, category_id, category_id)
+        except rules_service.InvalidRule as e:
+            raise InvalidImport(f"{where}: {e}") from e
+        db.add(CategoryRule(position=i, text=text, category_id=category_id, created_at=now))
 
 
 def _earlier_half(entry: Entry, index: int, written: list[Entry], where: str) -> Entry:
