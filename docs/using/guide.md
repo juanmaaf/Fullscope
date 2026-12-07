@@ -48,7 +48,7 @@ Settings → Categories holds the names for your income and expenses: 24 default
 
 They follow the Spanish chart of accounts, the Plan General de Contabilidad (PGC), because Fullscope is built for Spain first and its statements use the lines a Spanish accountant would read ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)).
 
-## Imports and rules (Unreleased)
+## Imports and rules
 
 Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and-broker-files.md)). Today it reads the CaixaBank detailed period export (`.xls`).
 
@@ -61,7 +61,7 @@ Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and
 - **Money in transit:** when the two days differ, the transfer becomes two entries through "Money in transit", which net worth shows as its own line until the money arrives.
 - **Undo:** undoing an import deletes the entries and the balance it created.
 
-## Gaps to explain (Unreleased)
+## Gaps to explain
 
 When an account's balance changes by more or less than the entries between two balances, its page shows the dates and the amount missing. Bank, card and debt accounts are checked; investments and property aren't, since their value changes on its own ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)). Settle a gap in one of two ways:
 
@@ -70,9 +70,16 @@ When an account's balance changes by more or less than the entries between two b
 
 Nothing is adjusted for you. The overview counts the gaps and links to their accounts.
 
+## Monthly close
+
+Once a month's gaps are explained, close it on the overview ([ADR-0017](../adr/0017-cash-reconciliation-and-closing-a-month.md)). Closing is refused while gaps remain on or before the month's last day, and lists them.
+
+- Anything dated in a closed month asks before it's saved: entries, balances, imports, category merges and moves, and deleting or retyping an account.
+- Reopen the last closed month, or every month, from the same place. Exchange rates aren't locked.
+
 ## Export and restore
 
-Settings → Export saves all your data to one JSON file. Import loads such a file into an empty Fullscope. Format: [export format](export-format.md).
+Settings → Export saves all your data to one JSON file, imports, rules and the closed month included. Import loads such a file into an empty Fullscope. Format: [export format](export-format.md).
 
 ## Terms
 
