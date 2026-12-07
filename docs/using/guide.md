@@ -1,0 +1,89 @@
+# How Fullscope works
+
+What each part of Fullscope does, in the order you meet it, and the terms it uses. Install it first: [self-hosting](self-hosting.md). How it's built: the diagram in the [README](../../README.md#how-it-is-built).
+
+## Accounts
+
+An account is anything you own or owe, in one currency.
+
+| Type | Side |
+|---|---|
+| `cash`, `investment`, `property`, `pension`, `other_asset` | Asset: what you own |
+| `loan`, `mortgage`, `credit_card`, `other_liability` | Liability: what you owe |
+
+Accounts lists each one with its latest balance. An account's page holds its balances and links to its entries.
+
+## Balances
+
+A balance is what an account held, or what you owed on it, at the end of a day. Record one from the account's page whenever you check your bank or a statement. A liability's balance is the amount owed, as a positive number.
+
+## Entries
+
+An entry records money moving on a date: an expense, an income, a refund or a transfer between your accounts. Add one from the overview or an account's page.
+
+- An expense or income has a category; a refund goes back to an expense category.
+- A transfer between two currencies asks for the amount sent and the amount received.
+- An entry on the same day as a balance is already inside that balance.
+
+## Net worth and allocation
+
+The overview answers what you own and owe, and how that changed.
+
+- **Net worth on a date:** each account's latest balance on or before that date, plus the entries dated after that balance, up to the date. Assets minus liabilities.
+- **Over time:** the chart recalculates net worth on every date a balance, an entry or a rate starts to apply.
+- **Allocation:** the same figures grouped by account type, as shares of assets and of liabilities.
+- **How it's calculated:** one line per account, with the balance, the entries and the rate behind each figure.
+
+## Exchange rates
+
+Totals are shown in one base currency, chosen on first use; it can't be changed later. For any other currency, enter dated rates under Exchange rates: a date uses the latest rate on or before it. Fullscope never fetches rates ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). Without a rate, the figure says which currency is missing.
+
+## Journal
+
+The journal lists every entry, newest first, filtered by account and dates. Opening one shows its postings: each account or category it touched, with its code, debit and credit. Edit and delete from there.
+
+## Categories
+
+Settings → Categories holds the names for your income and expenses: 24 defaults to start with. Each sits on a line of the income statement. Rename, add, hide, move to another line, merge or delete them.
+
+They follow the Spanish chart of accounts, the Plan General de Contabilidad (PGC), because Fullscope is built for Spain first and its statements use the lines a Spanish accountant would read ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)).
+
+## Imports and rules (Unreleased)
+
+Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and-broker-files.md)). Today it reads the CaixaBank detailed period export (`.xls`).
+
+1. Under Imports, choose the account and the file. Rows imported before are skipped; the file itself isn't kept.
+2. Review each row: its kind of entry and category are suggested, with the reason. Confirm or skip it.
+3. Record the file's closing balance as the account's balance on its last day.
+
+- **Rules:** Settings → Rules sets the text a bank row must contain to get a category. The first matching rule wins.
+- **Own transfers:** an outflow and an inflow of the same amount between your accounts, 0 to 4 days apart, are suggested as one transfer, so nothing counts twice.
+- **Money in transit:** when the two days differ, the transfer becomes two entries through "Money in transit", which net worth shows as its own line until the money arrives.
+- **Undo:** undoing an import deletes the entries and the balance it created.
+
+## Gaps to explain (Unreleased)
+
+When an account's balance changes by more or less than the entries between two balances, its page shows the dates and the amount missing. Bank, card and debt accounts are checked; investments and property aren't, since their value changes on its own ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)). Settle a gap in one of two ways:
+
+- import the file with the missing movements;
+- add an adjustment: an entry for the missing amount, against Unexplained changes or a category you pick.
+
+Nothing is adjusted for you. The overview counts the gaps and links to their accounts.
+
+## Export and restore
+
+Settings → Export saves all your data to one JSON file. Import loads such a file into an empty Fullscope. Format: [export format](export-format.md).
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Balance | What an account held, or what you owed on it, at the end of a day. |
+| Entry | Money moving on a date: an expense, income, refund, transfer or adjustment. |
+| Posting | One side of an entry: the amount it adds to or takes from one account or category. An entry's postings add up to zero. |
+| Journal | The list of every entry with its postings. Fullscope keeps it as double-entry bookkeeping without asking you to ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)). |
+| PGC code | The number of a line in the Spanish chart of accounts, such as `572` for bank cash or `629` for other services. |
+| Unexplained changes | Code `117`: where an adjustment goes when you can't say what caused a gap. |
+| Gap | A change between two balances that the entries in between don't explain. Shown as a flag until settled. |
+| Adjustment | An entry you add to settle a gap. |
+| Money in transit | Code `572.TR`: a transfer that left one of your accounts and hasn't reached the other yet. |
