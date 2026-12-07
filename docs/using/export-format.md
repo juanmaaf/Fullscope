@@ -5,7 +5,7 @@
 ```json
 {
   "format": "fullscope",
-  "version": 3,
+  "version": 4,
   "exported_at": "2026-11-28T20:00:00Z",
   "base_currency": "EUR",
   "accounts": [
@@ -49,13 +49,14 @@
     }
   ],
   "rules": [{ "text": "MARKET", "category": { "default_key": "groceries", "name": null } }],
-  "closed_through": "2026-01-31"
+  "closed_through": "2026-01-31",
+  "budget_limits": [{ "category": { "default_key": "groceries", "name": null }, "line": null, "month": "2026-01", "amount": "300.00" }]
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `format`, `version` | Always `"fullscope"`; `3` for this layout. A newer version is refused, never guessed. |
+| `format`, `version` | Always `"fullscope"`; `4` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
 | `accounts[].type` | `cash`, `wallet`, `investment`, `property`, `vehicle`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
@@ -70,6 +71,7 @@
 | `imports[].balance_offers[]` | Earlier days where your recorded balance (`recorded`) differed from the file's (`file`), and your answer: `status` is `open`, `accepted` (the balance became the file's; undo puts `recorded` back) or `declined`. Optional: missing means none. |
 | `rules[]` | Category rules in order, the first match wins: the `text` a row must contain, and its `category` as in postings. |
 | `closed_through` | The last day of the last closed month, or `null`. |
+| `budget_limits[]` | Budget limits by target, then month ([ADR-0023](../adr/0023-budgets-monthly-limits-valid-until-changed.md)): a `category` as in postings, or a `line` (a PGC 6 line code or `629.EF`, cash spending), the `month` (`YYYY-MM`) it applies from, and the `amount` in the base currency, or `null` where it was removed. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
 On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here. Rules and the closed month are replaced too, even by a version 1 or 2 file, which has none.
@@ -78,4 +80,4 @@ Import checks everything with the same rules as the app and writes nothing if an
 
 ## Earlier versions
 
-Files from Fullscope 0.3.0 have `"version": 2` and no `imports`, `rules` or `closed_through`. Files from 0.2.0 and earlier have `"version": 1`, and no `categories` or `entries` either; the default categories stay as they are. Both still import.
+Files from Fullscope 0.4.0 and 0.5.0 have `"version": 3` and no `budget_limits`. Files from 0.3.0 have `"version": 2` and no `imports`, `rules` or `closed_through`. Files from 0.2.0 and earlier have `"version": 1`, and no `categories` or `entries` either; the default categories stay as they are. All still import.
