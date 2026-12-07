@@ -112,7 +112,8 @@ def fake_data(seed: int) -> tuple[list[AccountData], Rates]:
     """One account per type in EUR, USD and JPY; 60 balances and 12 rates over 2 years."""
     rng = random.Random(seed)  # noqa: S311 (fake data, not security)
     start = date(2025, 1, 1)
-    types = [t for t in AccountType if t != AccountType.WALLET]  # v0.2.0's types, as golden
+    new = (AccountType.WALLET, AccountType.VEHICLE)
+    types = [t for t in AccountType if t not in new]  # v0.2.0's types, as golden
     currencies = ["EUR", "USD", "JPY"] * 3
     balances: dict[int, dict[date, int]] = defaultdict(dict)
     for i in range(60):

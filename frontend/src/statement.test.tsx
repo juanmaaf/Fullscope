@@ -144,3 +144,13 @@ test("without a base currency it asks nothing yet", () => {
   renderAt("/statement?month=2026-03", null);
   expect(fetchMock).not.toHaveBeenCalledWith("/api/statement?month=2026-03");
 });
+
+test("a vehicle's depreciation is a line of its own", async () => {
+  const depreciation = { code: "681", total: "600.00", rows: [{ ...march.expenses[1].rows[0], account_id: 3 }] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/statement") ? { ...march, expenses: [depreciation] } : accounts)))),
+  );
+  renderAt("/statement?month=2026-03");
+  expect((await screen.findAllByText("Vehicle depreciation")).length).toBe(2); // the line and its row
+});

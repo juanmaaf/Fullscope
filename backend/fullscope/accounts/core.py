@@ -14,6 +14,7 @@ class AccountType(StrEnum):
     INVESTMENT = "investment"
     PROPERTY = "property"
     PENSION = "pension"
+    VEHICLE = "vehicle"
     OTHER_ASSET = "other_asset"
     LOAN = "loan"
     MORTGAGE = "mortgage"

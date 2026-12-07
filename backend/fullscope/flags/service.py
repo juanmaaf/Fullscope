@@ -1,4 +1,4 @@
-"""Load each flagged or wallet account's balances and postings, then apply core (never stored)."""
+"""Load each flagged, wallet or vehicle account's balances and postings, then apply core."""
 
 from collections import defaultdict
 from datetime import date
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.core import AccountType, Kind, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
-from fullscope.flags.core import Flag, cash_spending, gaps
+from fullscope.flags.core import Flag, cash_spending, depreciation, gaps
 from fullscope.journal.chart import Role, system_account_of
 from fullscope.journal.models import Entry, Posting
 
@@ -24,9 +24,17 @@ def wallet_spending(db: Session, account_id: int | None = None) -> list[tuple[Fl
     return _periods(db, Role.WALLET, account_id)
 
 
+def vehicle_depreciation(db: Session, account_id: int | None = None) -> list[tuple[Flag, str]]:
+    """Each vehicle's depreciation between two values, as open_flags orders it (#165)."""
+    return _periods(db, Role.DEPRECIATION, account_id)
+
+
+_FIND = {Role.FLAGGED: gaps, Role.WALLET: cash_spending, Role.DEPRECIATION: depreciation}
+
+
 def _periods(db: Session, role: Role, account_id: int | None) -> list[tuple[Flag, str]]:
     """The accounts with this role, each period between two balances that the entries miss."""
-    find = gaps if role == Role.FLAGGED else cash_spending
+    find = _FIND[role]
     query = select(Account)
     if account_id is not None:
         query = query.where(Account.id == account_id)

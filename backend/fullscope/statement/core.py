@@ -1,14 +1,14 @@
 """A month's income statement (#163), pure.
 
 1. A line per PGC parent of a category, and per income or expense system account (7632, 6300,
-   629.EF), with any amount in the period. Transfers, money in transit and equity
+   629.EF, 681), with any amount in the period. Transfers, money in transit and equity
    (opening net worth, unexplained changes, unrealised gains, exchange differences) never count.
 2. Income is shown positive when credited, expenses when debited; a refund lowers its line.
 3. Each amount is translated at the latest rate on or before its own date, rounded once, half
    away from zero (ADR-0020, ADR-0021). A line is the sum of its rounded rows, and the totals
    the sum of their lines. An amount with no rate is left out and named in `missing`.
-4. A wallet's cash spending is dated on its later count (ADR-0021), so a period between two
-   counts lands wholly in the later count's month.
+4. A wallet's cash spending and a vehicle's depreciation are dated on the later count or value
+   (ADR-0021), so a period between two lands wholly in the later one's month.
 """
 
 from collections import defaultdict
@@ -28,7 +28,7 @@ class Item:
     date: date
     currency: str
     minor: int  # as shown on its line: positive raises it
-    entry_id: int | None  # None: a wallet's cash spending, worked out from its counts
+    entry_id: int | None  # None: worked out from balances (cash spending, depreciation)
     note: str | None
     account_id: int | None  # the user's account it moved through
     category_id: int | None

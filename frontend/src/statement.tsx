@@ -11,7 +11,7 @@ import { useBase } from "./layout";
 // Statement API (backend/fullscope/statement/routes.py, #163): one month by PGC line. Income and
 // expenses are both shown positive; a line is the exact sum of its rows' base amounts.
 type Row = {
-  entry_id: number | null; // null: a wallet's cash spending, worked out from its counts
+  entry_id: number | null; // null: worked out from balances (cash spending, depreciation)
   date: string;
   note: string | null;
   account_id: number | null;
@@ -60,7 +60,7 @@ export function StatementPage() {
   const name = monthName(`${month}-01`);
   const shown = data?.month === month ? data : null;
   // A category parent's line (602 Purchases), or a system account's (629.EF Cash spending).
-  const lineLabel = (code: string) => (/^\d{3}$/.test(code) ? t(`categoryLines.${code}` as "categoryLines.602") : systemName(code));
+  const lineLabel = (code: string) => t(`categoryLines.${code}` as "categoryLines.602", { defaultValue: systemName(code) });
   // A row's category, or for a system line (cash spending, tax withheld) the line's own name.
   const rowLabel = (row: Row, code: string) => {
     const category = categories.find((c) => c.id === row.category_id);

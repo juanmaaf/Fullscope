@@ -15,7 +15,7 @@ type ListedAccount = Account & { latest_balance: { date: string; amount: string 
 type AccountType = keyof typeof en.accountType;
 
 const types: Record<Kind, AccountType[]> = {
-  asset: ["cash", "wallet", "investment", "property", "pension", "other_asset"],
+  asset: ["cash", "wallet", "investment", "property", "vehicle", "pension", "other_asset"],
   liability: ["loan", "mortgage", "credit_card", "other_liability"],
 };
 

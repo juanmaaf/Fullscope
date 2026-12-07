@@ -8,7 +8,7 @@ An account is anything you own or owe, in one currency.
 
 | Type | Side |
 |---|---|
-| `cash` (a bank account), `wallet` (physical cash), `investment`, `property`, `pension`, `other_asset` | Asset: what you own |
+| `cash` (a bank account), `wallet` (physical cash), `investment`, `property`, `vehicle`, `pension`, `other_asset` | Asset: what you own |
 | `loan`, `mortgage`, `credit_card`, `other_liability` | Liability: what you owe |
 
 Accounts lists each one with its latest balance. An account's page holds its balances and links to its entries.
@@ -25,6 +25,14 @@ A wallet is the cash you carry. Count it now and then and save the count as its 
 - A withdrawal from the bank is a transfer to the wallet, so it isn't spending.
 - Cash you receive, such as a gift, is an income entry on the wallet; otherwise the next count reads it as less spending.
 - A bank account used for cash until now can become a wallet: edit its type. Its gaps turn into cash spending.
+
+## Vehicle
+
+Record a vehicle's value now and then, as a balance ([ADR-0022](../adr/0022-vehicle-depreciation-from-recorded-values.md)).
+
+- What the value fell between two values is depreciation, an expense on the income statement; a rise lowers it.
+- Buying or selling it is a transfer with your bank, followed by a value (zero once sold), so only the fall counts.
+- A car recorded as Other asset until now can become a vehicle: edit its type. Its past falls turn into depreciation.
 
 ## Entries
 
@@ -91,7 +99,7 @@ Once a month's gaps are explained, close it on the Month close page ([ADR-0017](
 Income statement shows one month: what came in, what went out and what you saved, by the lines your categories sit on, plus lines Fullscope works out, such as cash spending. Open a line to see the entries behind it.
 
 - Transfers between your accounts, adjustments to Unexplained changes and changes in an investment's value don't count.
-- A wallet's cash spending counts in the month of the later count.
+- A wallet's cash spending and a vehicle's depreciation count in the month of the later count or value.
 - Each foreign amount uses the rate on its own date; one with no rate yet is left out and named.
 
 ## Export and restore

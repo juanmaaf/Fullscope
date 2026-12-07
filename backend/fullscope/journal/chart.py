@@ -20,6 +20,7 @@ class Role(StrEnum):
     """How ADR-0015 explains a gap between two balances of a user's account."""
 
     WALLET = "wallet"  # cash spending
+    DEPRECIATION = "depreciation"  # vehicle depreciation, from the first value (ADR-0022)
     VALUATION = "valuation"  # unrealised gains
     FLAGGED = "flagged"  # shown to the user
 
@@ -38,7 +39,7 @@ SYSTEM_ACCOUNTS = (
     SystemAccount("250", Kind.ASSET, Role.VALUATION),  # Funds, shares and ETFs
     SystemAccount("257", Kind.ASSET, Role.VALUATION),  # Pension plans
     SystemAccount("211", Kind.ASSET, Role.VALUATION),  # Home
-    SystemAccount("218", Kind.ASSET, Role.VALUATION),  # Vehicles
+    SystemAccount("218", Kind.ASSET, Role.DEPRECIATION),  # Vehicles
     SystemAccount("219", Kind.ASSET, Role.VALUATION),  # Other assets
     SystemAccount("170", Kind.LIABILITY, Role.FLAGGED),  # Mortgage and loans
     SystemAccount("520.TC", Kind.LIABILITY, Role.FLAGGED),  # Credit cards
@@ -53,6 +54,7 @@ SYSTEM_ACCOUNTS = (
     SystemAccount("7632", Kind.INCOME),  # Realised gains
     SystemAccount("6300", Kind.EXPENSE),  # Income tax withheld
     SystemAccount("629.EF", Kind.EXPENSE),  # Cash spending
+    SystemAccount("681", Kind.EXPENSE),  # Vehicle depreciation (ADR-0022)
 )
 _BY_CODE = {account.code: account for account in SYSTEM_ACCOUNTS}
 
@@ -92,6 +94,7 @@ _BY_TYPE = {
     AccountType.INVESTMENT: "250",
     AccountType.PENSION: "257",
     AccountType.PROPERTY: "211",
+    AccountType.VEHICLE: "218",
     AccountType.OTHER_ASSET: "219",
     AccountType.LOAN: "170",
     AccountType.MORTGAGE: "170",
