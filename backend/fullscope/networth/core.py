@@ -185,11 +185,11 @@ def share(value_minor: int, total_minor: int) -> Decimal | None:
 
 def _groups(lines: list[Line], kind: Kind) -> list[Group]:
     by_type: dict[AccountType, int] = defaultdict(int)
-    names: dict[AccountType, list[str | None]] = defaultdict(list)
+    names: dict[AccountType, set[str | None]] = defaultdict(set)  # money in transit once
     for line in lines:
         if line.kind == kind and line.value_minor is not None:
             by_type[line.type] += line.value_minor
-            names[line.type].append(line.name)
+            names[line.type].add(line.name)
     total = sum(by_type.values())
     largest_first = sorted(by_type.items(), key=lambda item: (-item[1], item[0]))
     return [

@@ -97,3 +97,12 @@ def test_sides_add_up_to_net_worth() -> None:
     totals = net_worth(ON, "EUR", accounts, rates)
     assert sum(g.value_minor for g in result.assets) == totals.assets_minor
     assert sum(g.value_minor for g in result.liabilities) == totals.liabilities_minor
+
+
+def test_money_in_transit_in_two_currencies_is_named_once() -> None:
+    def transit(currency: str) -> AccountData:
+        return AccountData(None, None, T.CASH, currency, [], [(ON, 5000)])
+
+    rates = {"USD": [(ON, "0.90")]}
+    [cash], _ = groups([account(1, T.CASH, 1000), transit("EUR"), transit("USD")], rates)
+    assert (cash.value_minor, cash.accounts) == (1000 + 5000 + 4500, ["Account 1", None])

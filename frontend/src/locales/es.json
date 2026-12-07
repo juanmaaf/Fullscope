@@ -170,7 +170,7 @@
       "refund": "Devolución",
       "transfer": "Traspaso",
       "transit_out": "Traspaso enviado, en tránsito",
-      "transit_in": "Traspaso recibido, en tránsito"
+      "transit_in": "Traspaso recibido, desde tránsito"
     },
     "date": "Fecha",
     "account": "Cuenta",
