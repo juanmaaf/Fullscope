@@ -11,19 +11,27 @@ from sqlalchemy import delete
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.categories.models import Category
+from fullscope.closing.models import MonthClose
 from fullscope.db import SessionLocal
+from fullscope.imports.models import ImportBatch
 from fullscope.journal.models import Entry
 from fullscope.rates.models import BaseCurrency, ExchangeRate
+from fullscope.rules.models import CategoryRule
 
 # A few of the migration's defaults: enough to stand for a fresh install.
 DEFAULTS = [("groceries", "602"), ("rent", "621"), ("utilities", "628"), ("salary", "705")]
+# Version 3 adds these (#155).
+V3 = ("imports", "rules", "closed_through")
 DATES = ["2026-02-28", "2026-03-01", "2026-03-05", "2026-03-06", "2026-03-07", "2026-03-08"]
 
 
 def fresh_install() -> None:
     """No financial data, and the default categories untouched; keeps the signed-in user."""
     with SessionLocal() as db:
-        for model in (Entry, Balance, Account, ExchangeRate, BaseCurrency, Category):
+        for model in (
+            *(CategoryRule, ImportBatch, MonthClose, Entry, Balance, Account),
+            *(ExchangeRate, BaseCurrency, Category),
+        ):
             db.execute(delete(model))
         now = datetime.now(UTC)
         for key, parent in DEFAULTS:
@@ -111,7 +119,7 @@ def test_export_then_import_restores_entries_categories_and_net_worth(
 ) -> None:
     fill(signed_in)
     before, worth = export(signed_in), net_worths(signed_in)
-    assert before["version"] == 2
+    assert before["version"] == 3
     assert restore(signed_in, before).status_code == 204
     assert export(signed_in) == before
     assert net_worths(signed_in) == worth
@@ -167,7 +175,7 @@ def test_a_version_1_file_still_imports_and_keeps_the_defaults(signed_in: TestCl
     bank = signed_in.post("/api/accounts", json=form).json()["id"]
     signed_in.put(f"/api/accounts/{bank}/balances/2026-02-28", json={"amount": "1000"})
     before = export(signed_in)
-    version_1 = {k: v for k, v in before.items() if k not in ("categories", "entries")}
+    version_1 = {k: v for k, v in before.items() if k not in ("categories", "entries", *V3)}
     assert restore(signed_in, {**version_1, "version": 1}).status_code == 204
     assert export(signed_in) == before
     assert len(signed_in.get("/api/categories").json()) == len(DEFAULTS)
