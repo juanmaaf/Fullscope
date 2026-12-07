@@ -3,7 +3,8 @@ import { typeLabel } from "./accounts";
 import { formatAmount, formatPercent } from "./format";
 
 // Allocation API (backend/fullscope/networth/routes.py): the same values as net worth, by type.
-type Group = { type: string; value: string; share: string | null; accounts: string[] };
+// accounts: the names summed; null is money in transit (#138).
+type Group = { type: string; value: string; share: string | null; accounts: (string | null)[] };
 export type Allocation = { date: string; currency: string; incomplete: string[]; assets: Group[]; liabilities: Group[] };
 
 
@@ -21,6 +22,7 @@ export function Allocation({ allocation }: { allocation: Allocation }) {
 type SideProps = { title: string; groups: Group[]; currency: string; kind: "asset" | "liability" };
 
 function Side({ title, groups, currency, kind }: SideProps) {
+  const { t } = useTranslation();
   if (groups.length === 0) return null;
   // Assets in ink, liabilities in their own colour; every row also has its label (docs/design/design.md).
   const bar = kind === "liability" ? "bg-liability" : "bg-text";
@@ -40,7 +42,7 @@ function Side({ title, groups, currency, kind }: SideProps) {
             <div aria-hidden="true" className="h-2 rounded-full bg-track">
               <div className={`h-2 rounded-full ${bar}`} style={{ width: `${Math.min(100, Math.max(0, Number(group.share ?? 0)))}%` }} />
             </div>
-            <p className="text-sm text-muted">{group.accounts.join(", ")}</p>
+            <p className="text-sm text-muted">{group.accounts.map((name) => name ?? t("systemNames.572_TR")).join(", ")}</p>
           </li>
         ))}
       </ul>

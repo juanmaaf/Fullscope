@@ -94,6 +94,9 @@
     "noBalance_one": "Aún sin saldo: {{amount}} de {{count}} movimiento",
     "noBalance_many": "Aún sin saldo: {{amount}} de {{count}} movimientos",
     "noBalance_other": "Aún sin saldo: {{amount}} de {{count}} movimientos",
+    "inTransit_one": "{{amount}} de {{count}} movimiento",
+    "inTransit_many": "{{amount}} de {{count}} movimientos",
+    "inTransit_other": "{{amount}} de {{count}} movimientos",
     "rate": "× {{rate}} (tipo del {{date}})",
     "noRate": "sin tipo",
     "chartLabel": "Patrimonio neto a lo largo del tiempo",
@@ -165,7 +168,9 @@
       "expense": "Gasto",
       "income": "Ingreso",
       "refund": "Devolución",
-      "transfer": "Traspaso"
+      "transfer": "Traspaso",
+      "transit_out": "Traspaso enviado, en tránsito",
+      "transit_in": "Traspaso recibido, en tránsito"
     },
     "date": "Fecha",
     "account": "Cuenta",
@@ -179,6 +184,7 @@
     "balanceOnDate": "{{account}} ya tiene un saldo el {{date}}. Ese saldo incluye este movimiento, así que el patrimonio neto de ese día no cambiará.",
     "save": "Guardar movimiento",
     "confirmDelete": "¿Eliminar este movimiento?",
+    "confirmDeleteTransit": "¿Eliminar las dos mitades de este traspaso? Sus filas importadas vuelven a revisión.",
     "notFound": "No se encuentra el movimiento",
     "noAccounts": "Añade una cuenta antes de registrar movimientos."
   },
@@ -293,7 +299,9 @@
       "expense": "{{category}}, desde {{account}}",
       "income": "{{category}}, en {{account}}",
       "refund": "Devolución de {{category}}, en {{account}}",
-      "transfer": "De {{account}} a {{to}}"
+      "transfer": "De {{account}} a {{to}}",
+      "transit_out": "De {{account}} a dinero en tránsito",
+      "transit_in": "De dinero en tránsito a {{account}}"
     },
     "bankText": "Del banco"
   },
@@ -394,6 +402,7 @@
     "135": "Diferencias de cambio, {{currency}}",
     "7632": "Plusvalías realizadas",
     "6300": "Retenciones de IRPF",
-    "629_EF": "Gastos en efectivo"
+    "629_EF": "Gastos en efectivo",
+    "572_TR": "Dinero en tránsito"
   }
 }

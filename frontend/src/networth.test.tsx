@@ -141,3 +141,10 @@ test("a liability shows the opposite sign, once", () => {
   expect(owed("-50.00")).toBe("50.00");
   expect(owed("0.00")).toBe("0.00");
 });
+
+test("money in transit is its own line, named here", () => {
+  const transit = { ...brokerage, account_id: null, name: null, currency: "EUR", balance: null, balance_date: null, postings: "50.00", postings_count: 1, rate: null, rate_date: null, value: "50.00" };
+  render(<Breakdown summary={{ ...summary, lines: [brokerage, transit] }} />);
+  const cells = within(screen.getAllByRole("row")[2]).getAllByRole("cell").map((td) => td.textContent);
+  expect(cells).toEqual(["Money in transit", "+€50.00 from 1 entry", "", "€50.00"]);
+});

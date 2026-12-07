@@ -43,11 +43,14 @@ function describe(entry: Entry, accounts: Account[], categories: Category[]): st
   });
 }
 
+// The halves of an own transfer on two dates (#138): edited only by deleting them.
+export const inTransit = (entry: Entry) => entry.template === "transit_out" || entry.template === "transit_in";
+
 // Spending shows its minus, money in its plus; a transfer only moves money, so it has no sign.
 function amountOf(entry: Entry, accounts: Account[]): string {
   const currency = accounts.find((a) => a.id === entry.account_id)?.currency ?? "";
   if (entry.template === "expense") return formatChange(`-${entry.amount}`, currency);
-  if (entry.template === "transfer") return formatAmount(entry.amount, currency);
+  if (entry.template === "transfer" || inTransit(entry)) return formatAmount(entry.amount, currency);
   return formatChange(entry.amount, currency);
 }
 
@@ -206,7 +209,8 @@ export function JournalEntry({ id }: { id: string }) {
   }, [id]);
 
   async function remove() {
-    if (!window.confirm(t("entry.confirmDelete"))) return;
+    const question = entry && entry !== "missing" && inTransit(entry) ? "entry.confirmDeleteTransit" : "entry.confirmDelete";
+    if (!window.confirm(t(question))) return;
     const message = await attempt(send("DELETE", `/api/entries/${id}`));
     setError(message);
     if (!message) navigate("/journal");
@@ -275,9 +279,11 @@ export function JournalEntry({ id }: { id: string }) {
             </tbody>
           </table>
           <div className="flex flex-wrap items-center gap-4">
-            <Link to={`/entries/${entry.id}`} className="text-accent hover:underline">
-              {t("journal.edit")}
-            </Link>
+            {!inTransit(entry) && (
+              <Link to={`/entries/${entry.id}`} className="text-accent hover:underline">
+                {t("journal.edit")}
+              </Link>
+            )}
             <button type="button" onClick={remove} className="text-sm text-muted hover:text-text">
               {t("common.delete")}
             </button>
