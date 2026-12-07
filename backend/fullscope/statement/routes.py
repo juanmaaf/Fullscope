@@ -58,32 +58,37 @@ def _money(minor: int, currency: str) -> str:
     return format_amount(minor, MINOR_UNITS[currency])
 
 
+def row_out(r: core.Row, base: str) -> RowOut:
+    return RowOut(
+        entry_id=r.item.entry_id,
+        date=r.item.date,
+        note=r.item.note,
+        account_id=r.item.account_id,
+        category_id=r.item.category_id,
+        currency=r.item.currency,
+        amount=_money(r.item.minor, r.item.currency),
+        rate=r.rate,
+        base_amount=_money(r.base_minor, base),
+    )
+
+
 def _line(line: core.Line, base: str) -> LineOut:
-    rows = [
-        RowOut(
-            entry_id=r.item.entry_id,
-            date=r.item.date,
-            note=r.item.note,
-            account_id=r.item.account_id,
-            category_id=r.item.category_id,
-            currency=r.item.currency,
-            amount=_money(r.item.minor, r.item.currency),
-            rate=r.rate,
-            base_amount=_money(r.base_minor, base),
-        )
-        for r in line.rows
-    ]
+    rows = [row_out(r, base) for r in line.rows]
     return LineOut(code=line.code, total=_money(line.total_minor, base), rows=rows)
 
 
+Month = Annotated[str, Query(pattern=r"^[1-9]\d{3}-(0[1-9]|1[0-2])$")]  # YYYY-MM
+
+
+def first_day(month: str) -> date:
+    return date(int(month[:4]), int(month[5:]), 1)
+
+
 @router.get("")
-def month_statement(
-    db: Db, month: Annotated[str, Query(pattern=r"^[1-9]\d{3}-(0[1-9]|1[0-2])$")]
-) -> StatementOut:
+def month_statement(db: Db, month: Month) -> StatementOut:
     """One month's income and expenses by PGC line, each line with the rows behind it."""
-    year, number = int(month[:4]), int(month[5:])
-    start = date(year, number, 1)
-    end = date(year, number, calendar.monthrange(year, number)[1])
+    start = first_day(month)
+    end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
     try:
         result = service.month(db, start, end)
     except service.NoBaseCurrency as e:

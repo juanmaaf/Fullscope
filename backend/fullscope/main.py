@@ -13,6 +13,7 @@ from fullscope.accounts import routes as accounts
 from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
 from fullscope.balances import routes as balances
+from fullscope.budgets import routes as budgets
 from fullscope.categories import routes as categories
 from fullscope.closing import routes as closing
 from fullscope.closing.core import ClosedMonth
@@ -55,6 +56,7 @@ app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(closing.router)
 app.include_router(balances.router)
+app.include_router(budgets.router)
 app.include_router(categories.router)
 app.include_router(entries.router)
 app.include_router(flags.router)
