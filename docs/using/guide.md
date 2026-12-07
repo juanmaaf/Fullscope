@@ -21,7 +21,7 @@ A balance is what an account held, or what you owed on it, at the end of a day. 
 
 A wallet is the cash you carry. Count it now and then and save the count as its balance; you don't record each coffee.
 
-- What the counts went down by, less the money that came in between, is cash spending. Fullscope works it out; a wallet never shows gaps to explain.
+- What the counts went down by, plus the money that came in between, is cash spending. Fullscope works it out; a wallet never shows gaps to explain.
 - A withdrawal from the bank is a transfer to the wallet, so it isn't spending.
 - Cash you receive, such as a gift, is an income entry on the wallet; otherwise the next count reads it as less spending.
 - A bank account used for cash until now can become a wallet: edit its type. Its gaps turn into cash spending.

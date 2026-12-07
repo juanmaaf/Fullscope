@@ -395,7 +395,7 @@
   },
   "cashSpending": {
     "title": "Cash spending",
-    "why": "How much the counts went down, less the money that came in between. A surplus lowers it.",
+    "why": "How much the counts went down, plus the money that came in between. A surplus lowers it.",
     "between": "Count {{before}}, then {{after}}"
   },
   "close": {
