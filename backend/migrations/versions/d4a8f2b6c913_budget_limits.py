@@ -1,7 +1,7 @@
 """budget limits
 
 Revision ID: d4a8f2b6c913
-Revises: a7d3e5f91c42
+Revises: b5e1d7c3a920
 Create Date: 2026-12-07 21:00:00.000000
 
 Monthly limits on expense categories, PGC 6 parents or cash spending (ADR-0023, #181).
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d4a8f2b6c913"
-down_revision: str | Sequence[str] | None = "a7d3e5f91c42"
+down_revision: str | Sequence[str] | None = "b5e1d7c3a920"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
