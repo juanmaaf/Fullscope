@@ -4,11 +4,13 @@ import { Link, useNavigate } from "react-router";
 import type { Account } from "./accounts";
 import { attempt, send, today, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
+import { AdjustmentForm, type AdjustmentValues } from "./flags";
 import { amountInput, formatDate, parseAmount } from "./format";
 
 // Entries API (backend/fullscope/entries/routes.py). Amounts are decimal strings.
 // transit_out and transit_in: the halves of an own transfer on two dates (#138), made by imports only.
-export type Template = "expense" | "income" | "refund" | "transfer" | "transit_out" | "transit_in";
+// adjustment: settles a flag (#138); its amount is signed, the change to the account's amount.
+export type Template = "expense" | "income" | "refund" | "transfer" | "transit_out" | "transit_in" | "adjustment";
 const TEMPLATES: Template[] = ["expense", "income", "refund", "transfer"];
 
 export type Entry = {
@@ -226,6 +228,21 @@ export function EntryForm({ entry, accountId }: FormProps) {
   );
 }
 
+// An adjustment has its own form (flags.tsx); back to its account's page once saved.
+function EditAdjustment({ entry }: { entry: Entry }) {
+  const navigate = useNavigate();
+  const { items: accounts } = useList<Account>("/api/accounts");
+  const account = accounts.find((a) => a.id === entry.account_id);
+  if (!account) return null;
+  const back = `/accounts/${account.id}`;
+  async function save(values: AdjustmentValues): Promise<string> {
+    const message = await attempt(send("PUT", `/api/entries/${entry.id}`, { template: "adjustment", account_id: entry.account_id, ...values }));
+    if (!message) navigate(back);
+    return message;
+  }
+  return <AdjustmentForm account={account} initial={entry} onSave={save} onCancel={() => navigate(back)} />;
+}
+
 // Loads the entry to edit, then shows its form.
 export function EditEntry({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -251,7 +268,7 @@ export function EditEntry({ id }: { id: string }) {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">{t("entry.editTitle")}</h1>
-      <EntryForm entry={entry} />
+      {entry.template === "adjustment" ? <EditAdjustment entry={entry} /> : <EntryForm entry={entry} />}
     </>
   );
 }

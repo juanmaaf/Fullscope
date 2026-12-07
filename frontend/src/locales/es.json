@@ -170,7 +170,8 @@
       "refund": "Devolución",
       "transfer": "Traspaso",
       "transit_out": "Traspaso enviado, en tránsito",
-      "transit_in": "Traspaso recibido, desde tránsito"
+      "transit_in": "Traspaso recibido, desde tránsito",
+      "adjustment": "Ajuste"
     },
     "date": "Fecha",
     "account": "Cuenta",
@@ -301,7 +302,8 @@
       "refund": "Devolución de {{category}}, en {{account}}",
       "transfer": "De {{account}} a {{to}}",
       "transit_out": "De {{account}} a dinero en tránsito",
-      "transit_in": "De dinero en tránsito a {{account}}"
+      "transit_in": "De dinero en tránsito a {{account}}",
+      "adjustment": "Ajuste en {{account}}"
     },
     "bankText": "Del banco"
   },
@@ -381,6 +383,22 @@
     "addRule": "Añadir regla",
     "noThanks": "No, gracias",
     "ruleAdded": "Regla añadida para «{{text}}»."
+  },
+  "flags": {
+    "title": "Diferencias por explicar",
+    "why": "Los saldos cambiaron más o menos de lo que suman los movimientos entre ellos.",
+    "dates": "Del {{from}} al {{to}}",
+    "between": "Saldo de {{before}} y luego de {{after}}",
+    "adjust": "Añadir un ajuste",
+    "import": "Importar el archivo que falta",
+    "amount": "Ajuste ({{currency}})",
+    "hintBalance": "Un importe negativo baja el saldo; uno positivo lo sube.",
+    "hintOwed": "Un importe positivo sube lo que debes; uno negativo lo baja.",
+    "countsAs": "Se anota como",
+    "save": "Guardar ajuste",
+    "toExplain_one": "{{count}} diferencia por explicar:",
+    "toExplain_many": "{{count}} diferencias por explicar:",
+    "toExplain_other": "{{count}} diferencias por explicar:"
   },
   "systemNames": {
     "570": "Cartera",

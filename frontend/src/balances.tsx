@@ -8,7 +8,8 @@ type Balance = { date: string; amount: string };
 export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string };
 
 
-export function Balances({ account }: { account: BalanceAccount }) {
+// onChange: called after a balance is saved or deleted.
+export function Balances({ account, onChange }: { account: BalanceAccount; onChange?: () => void }) {
   const { t } = useTranslation();
   const path = `/api/accounts/${account.id}/balances`;
   const { items: balances, error, loaded, change } = useList<Balance>(path);
@@ -23,11 +24,13 @@ export function Balances({ account }: { account: BalanceAccount }) {
     if ("error" in amount) return;
     if (await change(send("PUT", `${path}/${data.get("date")}`, { amount: amount.value }))) {
       form.reset();
+      onChange?.();
     }
   }
 
-  function remove(balance: Balance) {
-    if (window.confirm(t("balances.confirmDelete", { date: formatDate(balance.date) }))) change(send("DELETE", `${path}/${balance.date}`));
+  async function remove(balance: Balance) {
+    if (!window.confirm(t("balances.confirmDelete", { date: formatDate(balance.date) }))) return;
+    if (await change(send("DELETE", `${path}/${balance.date}`))) onChange?.();
   }
 
   const liability = account.kind === "liability";

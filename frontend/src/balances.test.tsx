@@ -126,3 +126,15 @@ test("deletes a balance only after confirmation", async () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/accounts/1/balances/2026-01-31", { method: "DELETE" }),
   );
 });
+
+test("saving or deleting a balance tells the page, so the gaps load again", async () => {
+  stubApi([{ date: "2026-01-31", amount: "1000.00" }]);
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const onChange = vi.fn();
+  render(<Balances account={savings} onChange={onChange} />);
+  fireEvent.change(screen.getByLabelText("Balance (EUR)"), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save balance" }));
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+});

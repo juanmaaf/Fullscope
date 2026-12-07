@@ -7,6 +7,7 @@ import { categoryName, type Category } from "./categories";
 import type { Entry } from "./entries";
 import { formatAmount, formatChange, formatDate } from "./format";
 import i18n from "./i18n";
+import { owed } from "./networth";
 
 // The journal (#120): every entry, and each one's postings with their PGC codes (ADR-0016).
 // API: backend/fullscope/entries/routes.py.
@@ -48,8 +49,11 @@ export const inTransit = (entry: Entry) => entry.template === "transit_out" || e
 
 // Spending shows its minus, money in its plus; a transfer only moves money, so it has no sign.
 function amountOf(entry: Entry, accounts: Account[]): string {
-  const currency = accounts.find((a) => a.id === entry.account_id)?.currency ?? "";
+  const account = accounts.find((a) => a.id === entry.account_id);
+  const currency = account?.currency ?? "";
   if (entry.template === "expense") return formatChange(`-${entry.amount}`, currency);
+  // An adjustment's amount is the change to what the account holds or owes; a debt it raises reads as money out.
+  if (entry.template === "adjustment") return formatChange(account?.kind === "liability" ? owed(entry.amount) : entry.amount, currency);
   if (entry.template === "transfer" || inTransit(entry)) return formatAmount(entry.amount, currency);
   return formatChange(entry.amount, currency);
 }
