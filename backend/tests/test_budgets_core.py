@@ -109,7 +109,12 @@ def test_a_month_with_no_postings_still_shows_the_bar() -> None:
 # 8. Over the limit
 def test_spent_past_the_limit_is_over_by_the_difference() -> None:
     [bar] = march(spend("2026-03-02", 12000))(limit(GROCERIES, "2026-03", 10000))
-    assert bar.over_minor == 2000
+    assert (bar.over_minor, bar.left_minor) == (2000, 0)
+
+
+def test_within_the_limit_the_rest_is_left() -> None:
+    [bar] = march(spend("2026-03-02", 4250))(limit(GROCERIES, "2026-03", 10000))
+    assert (bar.over_minor, bar.left_minor) == (0, 5750)
 
 
 # 9. Pace

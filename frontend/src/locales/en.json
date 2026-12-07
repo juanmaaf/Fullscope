@@ -25,7 +25,8 @@
     "journal": "Journal",
     "imports": "Imports",
     "close": "Month close",
-    "statement": "Income statement"
+    "statement": "Income statement",
+    "budgets": "Budgets"
   },
   "notFound": {
     "title": "Page not found",
@@ -213,6 +214,8 @@
     "confirmMerge_zero": "Delete {{from}}? It has no entries to move to {{into}}.",
     "confirmMerge_one": "Move {{count}} entry from {{from}} to {{into}}, then delete {{from}}?",
     "confirmMerge_other": "Move {{count}} entries from {{from}} to {{into}}, then delete {{from}}?",
+    "mergeLimits_one": "Its budget limit is deleted too.",
+    "mergeLimits_other": "Its {{count}} budget limits are deleted too.",
     "confirmDelete": "Delete {{name}}?"
   },
   "rules": {
@@ -431,6 +434,29 @@
     "expenses": "Expenses",
     "totalIncome": "Total income",
     "totalExpenses": "Total expenses"
+  },
+  "budgets": {
+    "title": "Budgets",
+    "within_one": "Within budget on {{within}} of {{count}} limit",
+    "within_other": "Within budget on {{within}} of {{count}} limits",
+    "empty": "No limits in {{month}}.",
+    "spentOf": "{{spent}} of {{limit}}",
+    "left": "{{amount}} left",
+    "over": "Over by {{amount}}",
+    "pace": "Pace for today: {{amount}}",
+    "noRows": "Nothing spent this month.",
+    "setTitle": "Set a limit",
+    "target": "On",
+    "choose": "Choose a line or category",
+    "lines": "Lines",
+    "categories": "Categories",
+    "from": "From",
+    "amount": "Monthly limit",
+    "save": "Save limit",
+    "remove": "Remove from this month",
+    "hint": "A limit holds every month until you change or remove it.",
+    "saved": "Limit saved from {{month}}.",
+    "removed": "Limit removed from {{month}}."
   },
   "close": {
     "title": "Month close",

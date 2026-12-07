@@ -99,6 +99,9 @@ function fillFromSuggestions(review: Review, rows: Row[]): Review {
 }
 
 const input = "rounded border border-border bg-surface px-2 py-1";
+// A select is as wide as its longest option: capped, so one long name can't widen every row
+// of the review table (#192). The open list still shows full names.
+const rowSelect = `${input} max-w-60`;
 const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
 
 // The kinds of entry a row can become: its sign says whether money came in or went out.
@@ -456,7 +459,7 @@ function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoos
           ))}
         </select>
         {template === "transfer" ? (
-          <select aria-label={t("imports.otherAccount")} value={choice?.to_account_id ?? ""} onChange={(e) => onChoose({ template, to_account_id: Number(e.target.value) })} className={input}>
+          <select aria-label={t("imports.otherAccount")} value={choice?.to_account_id ?? ""} onChange={(e) => onChoose({ template, to_account_id: Number(e.target.value) })} className={rowSelect}>
             <option value="" disabled>
               {t("imports.chooseAccount")}
             </option>
@@ -467,7 +470,7 @@ function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoos
             ))}
           </select>
         ) : (
-          <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={input}>
+          <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={rowSelect}>
             <option value="" disabled>
               {t("imports.chooseCategory")}
             </option>
@@ -552,7 +555,7 @@ function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
     );
   const chosenKey = chosen ? pairKey(chosen) : "";
   return (
-    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={input}>
+    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={rowSelect}>
       <option value="" disabled>
         {t("imports.choosePair")}
       </option>

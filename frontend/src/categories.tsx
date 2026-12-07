@@ -18,8 +18,8 @@ type Line = keyof typeof en.categoryLines;
 type DefaultKey = keyof typeof en.categoryNames;
 
 // The statement lines a category can sit on (journal/chart.py CATEGORY_PARENTS), in order.
-const LINES = Object.keys(en.categoryLines) as Line[];
-const isExpense = (line: string) => line.startsWith("6");
+export const LINES = Object.keys(en.categoryLines) as Line[];
+export const isExpense = (line: string) => line.startsWith("6");
 
 export function categoryName(category: Category): string {
   return category.name ?? i18n.t(`categoryNames.${category.default_key as DefaultKey}`, { defaultValue: category.default_key ?? "" });
@@ -90,7 +90,13 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
     const into = Number(new FormData(event.currentTarget).get("into"));
     const target = others.find((c) => c.id === into);
     if (!target) return;
-    const question = t("categories.confirmMerge", { count: category.posting_count, from: name, into: categoryName(target) });
+    let question = t("categories.confirmMerge", { count: category.posting_count, from: name, into: categoryName(target) });
+    // Its budget limits go with it (#181).
+    const limits: { category_id: number | null; amount: string | null }[] = await fetch("/api/budgets/limits")
+      .then((response) => (response.ok ? response.json() : []))
+      .catch(() => []);
+    const lost = limits.filter((limit) => limit.category_id === category.id && limit.amount !== null).length;
+    if (lost > 0) question += ` ${t("categories.mergeLimits", { count: lost })}`;
     if (window.confirm(question)) await onChange(send("POST", `${path}/merge`, { into }));
   }
 
