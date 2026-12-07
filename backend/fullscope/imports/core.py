@@ -137,9 +137,11 @@ def days_that_miss(rows: Sequence[StagedRow]) -> list[date]:
     return [day for day, closings in _day_closings(rows) if not closings]
 
 
+def single_closings(rows: Sequence[StagedRow]) -> dict[date, int]:
+    """Each day with exactly one possible closing balance, with it; rows oldest first."""
+    return {day: next(iter(c)) for day, c in _day_closings(rows) if len(c) == 1}
+
+
 def closing_balance(rows: Sequence[StagedRow]) -> int | None:
     """The file's closing balance; None when its last day doesn't tell a single one (#135)."""
-    last = None
-    for _day, closings in _day_closings(rows):
-        last = closings
-    return next(iter(last)) if last is not None and len(last) == 1 else None
+    return single_closings(rows).get(rows[-1].date) if rows else None

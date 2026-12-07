@@ -32,6 +32,7 @@ const batch = {
   balance_misses: ["2026-03-02"],
   closing_balance: "1087.50",
   balance_recorded: false,
+  balance_offers: [],
   row_count: 3,
   to_review: 2,
 };
@@ -228,6 +229,32 @@ test("a closed month asks before recording the balance; Cancel changes nothing",
   expect(ask).toHaveBeenCalledTimes(1);
   expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   expect(screen.getByRole("button", { name: "Record this balance" })).toBeTruthy();
+});
+
+test("an open balance offer asks; using the file's sends it and reloads", async () => {
+  const offers = [
+    { date: "2026-03-01", recorded: "1000.00", file: "1100.00", status: "open" },
+    { date: "2026-03-02", recorded: "1.00", file: "1087.50", status: "declined" },
+  ];
+  const calls = stubApi({ "GET /api/imports/5": () => json({ ...detail, balance_offers: offers }) });
+  renderAt("/imports/5");
+  expect(await screen.findByText("Balances on earlier days")).toBeTruthy();
+  expect(screen.getByText("You recorded €1,000.00 for Mar 1, 2026. The file says €1,100.00.")).toBeTruthy();
+  expect(screen.queryByText(/The file says €1,087.50/)).toBeNull(); // answered
+  fireEvent.click(screen.getByRole("button", { name: "Use the file's" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const put = calls.find((c) => c.method === "PUT")!;
+  expect([put.path, JSON.parse(put.body as string)]).toEqual(["/api/imports/5/balance-offers/2026-03-01", { accept: true }]);
+  expect(calls.filter((c) => c.path === "/api/imports/5" && c.method === "GET")).toHaveLength(2);
+});
+
+test("keeping mine declines the offer", async () => {
+  const offers = [{ date: "2026-03-01", recorded: "1000.00", file: "1100.00", status: "open" }];
+  const calls = stubApi({ "GET /api/imports/5": () => json({ ...detail, balance_offers: offers }) });
+  renderAt("/imports/5");
+  fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(JSON.parse(calls.find((c) => c.method === "PUT")!.body as string)).toEqual({ accept: false });
 });
 
 test("without a clear closing balance, it points to entering one by hand", async () => {

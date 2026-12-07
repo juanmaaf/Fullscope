@@ -329,6 +329,7 @@ def test_upgrading_keeps_earlier_batches_and_their_rows(tmp_path: Path) -> None:
             None,
             None,
         )
+        assert batch["balance_offers"] == "[]"  # #180
         row = connection.execute(text("SELECT * FROM import_row")).mappings().one()
         assert (row["amount_minor"], row["hash"], row["entry_id"], row["skipped"]) == (
             -1250,

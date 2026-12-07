@@ -44,7 +44,8 @@
       "created_at": "2026-02-04T09:00:00Z",
       "rows": [
         { "date": "2026-02-03", "value_date": "2026-02-03", "label": "MARKET", "extra": "", "amount": "-12.34", "balance": "1222.22", "entry": 0, "linked": false, "skipped": false, "conflict_with": null, "repeat": 0 }
-      ]
+      ],
+      "balance_offers": []
     }
   ],
   "rules": [{ "text": "MARKET", "category": { "default_key": "groceries", "name": null } }],
@@ -66,6 +67,7 @@
 | `entries[].transit_of` | Only on the later half of money in transit: the position in `entries` (from 0) of its earlier half. Each half needs the other. |
 | `imports[]` | Every imported bank file, oldest first: the `account` it went to (by name), its `source`, its period, the dates whose running balance didn't add up (`balance_misses`), its `closing_balance`, and `balance_date`, the date of the account's balance it recorded, if any. The file itself isn't kept. |
 | `imports[].rows[]` | The rows it brought, oldest first, with the bank's text masked as at upload. `entry` is the position in `entries` (from 0) of the entry the row made or was linked to (`linked`: a transfer the other account's row made); `skipped` rows were left out; `conflict_with` is `[import, row]`, the positions of an earlier row it looked like; `repeat` counts the identical rows before it in its file, so each stays told apart. |
+| `imports[].balance_offers[]` | Earlier days where your recorded balance (`recorded`) differed from the file's (`file`), and your answer: `status` is `open`, `accepted` (the balance became the file's; undo puts `recorded` back) or `declined`. Optional: missing means none. |
 | `rules[]` | Category rules in order, the first match wins: the `text` a row must contain, and its `category` as in postings. |
 | `closed_through` | The last day of the last closed month, or `null`. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |

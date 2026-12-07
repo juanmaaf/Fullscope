@@ -125,6 +125,13 @@ class RowItem(_Strict):
     repeat: NonNegativeInt
 
 
+class BalanceOfferItem(_Strict):
+    date: date
+    recorded: str
+    file: str
+    status: Literal["open", "accepted", "declined"]
+
+
 class ImportItem(_Strict):
     """Row hashes aren't exported: they include the account's id, which a restore changes."""
 
@@ -137,6 +144,7 @@ class ImportItem(_Strict):
     balance_date: date | None  # the account's balance this import recorded or took over
     created_at: datetime
     rows: list[RowItem]
+    balance_offers: list[BalanceOfferItem] = []  # #180; missing from older version 3 files
 
 
 class ExportFile(_Strict):
@@ -269,6 +277,15 @@ def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
                 balance_date=None if balance is None else balance.date,
                 created_at=b.created_at,
                 rows=rows,
+                balance_offers=[
+                    BalanceOfferItem(
+                        date=date.fromisoformat(o["date"]),
+                        recorded=format_amount(o["recorded_minor"], units),
+                        file=format_amount(o["file_minor"], units),
+                        status=o["status"],
+                    )
+                    for o in b.balance_offers
+                ],
             )
         )
     return items
@@ -474,6 +491,15 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
             if closing is None
             else _amount(closing, currency, f"{where}.closing_balance"),
             balance_id=balance_id,
+            balance_offers=[
+                {
+                    "date": o.date.isoformat(),
+                    "recorded_minor": _amount(o.recorded, currency, f"{where}.balance_offers.{k}"),
+                    "file_minor": _amount(o.file, currency, f"{where}.balance_offers.{k}"),
+                    "status": o.status,
+                }
+                for k, o in enumerate(item.balance_offers)
+            ],
             created_at=item.created_at,
         )
         for j, (r, row) in enumerate(zip(item.rows, staged, strict=True)):
