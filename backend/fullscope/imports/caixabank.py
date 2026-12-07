@@ -31,15 +31,17 @@ def _signed(cells: Cells, plus: str, minus: str) -> Decimal:
     return value if column == plus else -value
 
 
-def _row(cells: Cells) -> Row:
-    return Row(
-        date=cells.dmy_date(OPERATION_DATE),
-        value_date=cells.dmy_date(VALUE_DATE),
-        label=cells.text(CONCEPTS[0]),
-        extra=" · ".join(text for column in CONCEPTS[1:] if (text := cells.text(column))),
-        amount=_signed(cells, INCOME, EXPENSE),
-        balance=_signed(cells, BALANCE_PLUS, BALANCE_MINUS),
-    )
+def _rows(cells: Cells) -> list[Row]:
+    return [
+        Row(
+            date=cells.dmy_date(OPERATION_DATE),
+            value_date=cells.dmy_date(VALUE_DATE),
+            label=cells.text(CONCEPTS[0]),
+            extra=" · ".join(text for column in CONCEPTS[1:] if (text := cells.text(column))),
+            amount=_signed(cells, INCOME, EXPENSE),
+            balance=_signed(cells, BALANCE_PLUS, BALANCE_MINUS),
+        )
+    ]
 
 
 CAIXABANK = Profile(
@@ -50,5 +52,5 @@ CAIXABANK = Profile(
     ),
     currency_column=CURRENCY,
     newest_first=True,
-    row=_row,
+    rows=_rows,
 )

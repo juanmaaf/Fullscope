@@ -323,11 +323,13 @@
     "import": "Importar",
     "format": {
       "caixabank": "CaixaBank, exportación detallada por periodo (.xls).",
-      "inversis": "inversis.com, Cuentas > Corriente > Movimientos, exportado a Excel (.xls)."
+      "inversis": "inversis.com, Cuentas > Corriente > Movimientos, exportado a Excel (.xls).",
+      "revolut": "Revolut, extracto de la cuenta en inglés (.csv), desde la app o la web."
     },
     "sources": {
       "caixabank": "CaixaBank",
-      "inversis": "MyInvestor (Inversis)"
+      "inversis": "MyInvestor (Inversis)",
+      "revolut": "Revolut"
     },
     "noAccounts": "Primero añade la cuenta a la que pertenece el fichero.",
     "addAccount": "Añadir una cuenta",

@@ -10,7 +10,7 @@ def read(data: bytes, profile: Profile) -> Statement:
         None,
     )
     if header is None:
-        raise InvalidFile("No row has the expected column names.")
+        raise InvalidFile(profile.no_header)
     position: dict[str, int] = {}
     for i, name in enumerate(sheet[header]):
         position.setdefault(str(name).strip(), i)
@@ -32,14 +32,12 @@ def read(data: bytes, profile: Profile) -> Statement:
             if not row_currency or currency not in ("", row_currency):
                 raise cells.error(profile.currency_column, "every row needs the same currency")
             currency = row_currency
-        row = profile.row(cells)
-        if row is None:
-            continue
-        if rows:
-            older, newer = (row, rows[-1]) if profile.newest_first else (rows[-1], row)
-            if older.date > newer.date:
-                raise InvalidFile("rows are not in date order", number)
-        rows.append(row)
+        for row in profile.rows(cells):
+            if rows:
+                older, newer = (row, rows[-1]) if profile.newest_first else (rows[-1], row)
+                if older.date > newer.date:
+                    raise InvalidFile("rows are not in date order", number)
+            rows.append(row)
 
     if not rows:
         raise InvalidFile("The file has no movements.")

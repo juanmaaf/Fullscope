@@ -17,18 +17,20 @@ AMOUNT, BALANCE = "Importe", "Saldo"  # "Importe": the second column under "Carg
 _DATE = re.compile(r"\d{2}/\d{2}/\d{4}")
 
 
-def _row(cells: Cells) -> Row | None:
+def _rows(cells: Cells) -> list[Row]:
     # The opening and closing lines carry their label ("Saldo Inicio") where a value date goes.
     if _DATE.fullmatch(cells.text(VALUE_DATE)) is None:
-        return None
-    return Row(
-        date=cells.dmy_date(OPERATION_DATE),
-        value_date=cells.dmy_date(VALUE_DATE),
-        label=cells.text(KIND),
-        extra=cells.text(CONCEPT),
-        amount=cells.spanish_number(AMOUNT),
-        balance=cells.spanish_number(BALANCE),
-    )
+        return []
+    return [
+        Row(
+            date=cells.dmy_date(OPERATION_DATE),
+            value_date=cells.dmy_date(VALUE_DATE),
+            label=cells.text(KIND),
+            extra=cells.text(CONCEPT),
+            amount=cells.spanish_number(AMOUNT),
+            balance=cells.spanish_number(BALANCE),
+        )
+    ]
 
 
 INVERSIS = Profile(
@@ -36,5 +38,5 @@ INVERSIS = Profile(
     columns=frozenset({OPERATION_DATE, VALUE_DATE, KIND, CONCEPT, AMOUNT, BALANCE}),
     currency_column=None,
     newest_first=False,
-    row=_row,
+    rows=_rows,
 )

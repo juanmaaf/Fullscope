@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 BUILT_IN = (
     ("NOMINA", "salary"),
     ("COMISION", "bank_fees"),
+    ("FEE", "bank_fees"),  # Revolut's fee rows (#179)
     ("INTERESES", "interest"),
     ("IBI", "local_taxes"),
 )

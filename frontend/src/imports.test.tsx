@@ -120,6 +120,20 @@ test("picking MyInvestor (Inversis) shows its export and sends its source", asyn
   expect(calls.find((c) => c.method === "POST")!.path).toBe("/api/accounts/1/imports?source=inversis");
 });
 
+test("picking Revolut shows its export and sends its source", async () => {
+  const calls = stubApi({
+    "POST /api/accounts/1/imports?source=revolut": () => json({ batch: null, new: 0, already_imported: 2, conflicts: 0 }, 201),
+  });
+  renderAt("/imports");
+  await screen.findByRole("option", { name: "Bank (EUR)" });
+  fireEvent.change(screen.getByLabelText("Source"), { target: { value: "revolut" } });
+  expect(screen.getByText("Revolut, account statement in English (.csv), from the app or the web.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["fake"], "statement.csv")] } });
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  await screen.findByText("Nothing new: every row was already imported.");
+  expect(calls.find((c) => c.method === "POST")!.path).toBe("/api/accounts/1/imports?source=revolut");
+});
+
 test("the source starts as the account's latest import's", async () => {
   stubApi({ "GET /api/imports": () => json([{ ...batch, id: 6, account_id: 2, source: "inversis" }, batch]) });
   renderAt("/imports");

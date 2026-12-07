@@ -13,7 +13,7 @@ import { TEXT_MAX } from "./rules";
 // balance, undo. API: backend/fullscope/imports/routes.py.
 
 // The banks and brokers whose files Fullscope reads (backend: SOURCES in imports/service.py).
-const SOURCES = ["caixabank", "inversis"] as const;
+const SOURCES = ["caixabank", "inversis", "revolut"] as const;
 type Source = (typeof SOURCES)[number];
 type Batch = {
   id: number;
@@ -176,7 +176,7 @@ export function Imports() {
           </label>
           <label className="flex flex-col gap-1">
             {t("imports.file")}
-            <input type="file" accept=".xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+            <input type="file" accept=".xls,.xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
           </label>
           <button type="submit" disabled={sending || file === null || accounts.length === 0} className={primary}>
             {t("imports.import")}
