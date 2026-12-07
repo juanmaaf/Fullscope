@@ -98,85 +98,105 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
     if (window.confirm(t("categories.confirmDelete", { name }))) await onChange(send("DELETE", path));
   }
 
-  if (!editing) {
-    return (
-      <li className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-2 last:border-0">
-        <span className="grow break-words">{name}</span>
-        {category.hidden && <span className="text-sm text-muted">{t("categories.hidden")}</span>}
-        {category.posting_count > 0 && <span className="text-sm text-muted">{t("categories.entries", { count: category.posting_count })}</span>}
-        <button onClick={() => edit(true)} className="text-sm text-muted hover:text-text" aria-label={`${t("common.edit")} ${name}`}>
-          {t("common.edit")}
-        </button>
-      </li>
-    );
-  }
-
+  const toggle = (
+    <button onClick={() => edit(!editing)} aria-expanded={editing} className="text-sm text-muted hover:text-text" aria-label={`${t("common.edit")} ${name}`}>
+      {t("common.edit")}
+    </button>
+  );
   return (
-    <li className="flex flex-col gap-3 border-b border-border py-3 last:border-0">
-      <form onSubmit={save} className="flex flex-wrap items-center gap-2">
-        <input name="name" aria-label={t("categories.name")} defaultValue={name} required maxLength={100} className="rounded border border-border bg-surface px-2 py-1" />
-        <LineSelect lines={LINES.filter((line) => isExpense(line) === expense)} value={category.parent_code} />
-        <label className="flex items-center gap-2">
-          <input name="hidden" type="checkbox" defaultChecked={category.hidden} />
-          {t("categories.hide")}
-        </label>
-        <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
-          {t("common.save")}
-        </button>
-        <button type="button" onClick={() => edit(false)} className="px-3 py-1">
-          {t("common.cancel")}
-        </button>
-      </form>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        {others.length > 0 && (
-          <form onSubmit={merge} className="flex flex-wrap items-center gap-2">
-            <select name="into" aria-label={t("categories.mergeInto")} className="rounded border border-border bg-surface px-2 py-1">
-              {others.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {categoryName(c)}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="rounded border border-border px-3 py-1">
-              {t("categories.merge")}
-            </button>
-          </form>
-        )}
-        {/* With entries, merging is the way out: the server refuses the delete (ADR-0016). */}
-        {category.posting_count === 0 && (
-          <button onClick={remove} className="text-muted hover:text-text">
-            {t("common.delete")}
-          </button>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
+    <>
+      <tr className="border-t border-border">
+        <td className="py-2 pr-4 break-words">
+          {name}
+          {category.hidden && <span className="ml-3 text-sm text-muted">{t("categories.hidden")}</span>}
+        </td>
+        <td className="py-2 pr-4 text-sm text-muted">{t(`categoryLines.${category.parent_code as Line}`)}</td>
+        <td className="py-2 text-right">{toggle}</td>
+      </tr>
+      {editing && (
+        <tr>
+          <td colSpan={3} className="pb-4">
+            <div className="flex flex-col gap-4">
+              <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+                <input name="name" aria-label={t("categories.name")} defaultValue={name} required maxLength={100} className="rounded border border-border bg-surface px-2 py-1" />
+                <LineSelect lines={LINES.filter((line) => isExpense(line) === expense)} value={category.parent_code} />
+                <label className="flex items-center gap-2">
+                  <input name="hidden" type="checkbox" defaultChecked={category.hidden} />
+                  {t("categories.hide")}
+                </label>
+                <button type="submit" className="rounded bg-accent px-3 py-1 font-semibold text-bg">
+                  {t("common.save")}
+                </button>
+                <button type="button" onClick={() => edit(false)} className="px-3 py-1">
+                  {t("common.cancel")}
+                </button>
+              </form>
+              {/* Merge and Delete remove this category: set apart from Save. */}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-3 text-sm">
+                {others.length > 0 && (
+                  <form onSubmit={merge} className="flex flex-wrap items-center gap-2">
+                    <select name="into" aria-label={t("categories.mergeInto")} defaultValue="" required className="rounded border border-border bg-surface px-2 py-1">
+                      <option value="" disabled>
+                        {t("categories.mergeInto")}
+                      </option>
+                      {others.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {categoryName(c)}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit" className="rounded border border-border px-3 py-1">
+                      {t("categories.merge")}
+                    </button>
+                  </form>
+                )}
+                {/* With entries, merging is the way out: the server refuses the delete (ADR-0016). */}
+                {category.posting_count === 0 && (
+                  <button onClick={remove} className="text-muted hover:text-text">
+                    {t("common.delete")}
+                  </button>
+                )}
+              </div>
+              {error && (
+                <p role="alert" className="text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+          </td>
+        </tr>
       )}
-    </li>
+    </>
   );
 }
 
+// One table: Expenses or Income, in statement line order.
 function Side({ title, lines, categories, reload }: { title: string; lines: Line[]; categories: Category[]; reload: () => void }) {
   const { t } = useTranslation();
-  const used = lines.filter((line) => categories.some((c) => c.parent_code === line));
+  const rows = categories.filter((c) => lines.includes(c.parent_code as Line)).sort((a, b) => lines.indexOf(a.parent_code as Line) - lines.indexOf(b.parent_code as Line));
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex min-w-0 flex-col gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {used.length === 0 && <p className="text-muted">{t("categories.none")}</p>}
-      {used.map((line) => (
-        <div key={line} className="flex flex-col gap-1">
-          <h3 className="font-semibold">{t(`categoryLines.${line}`)}</h3>
-          <ul>
-            {categories
-              .filter((c) => c.parent_code === line)
-              .map((category) => (
-                <CategoryRow key={category.id} category={category} all={categories} reload={reload} />
-              ))}
-          </ul>
-        </div>
-      ))}
+      {rows.length === 0 ? (
+        <p className="text-muted">{t("categories.none")}</p>
+      ) : (
+        <table className="w-full">
+          <thead className="text-left text-sm text-muted">
+            <tr>
+              <th className="py-2 pr-4 font-normal">{t("categories.category")}</th>
+              <th className="py-2 pr-4 font-normal">{t("categories.lineColumn")}</th>
+              <th className="py-2 font-normal">
+                <span className="sr-only">{t("common.edit")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((category) => (
+              <CategoryRow key={category.id} category={category} all={categories} reload={reload} />
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }
@@ -211,10 +231,10 @@ export function Categories() {
         )}
       </section>
       {loaded && (
-        <>
+        <div className="grid gap-12 lg:grid-cols-2">
           <Side title={t("categories.expenses")} lines={LINES.filter(isExpense)} categories={categories} reload={reload} />
           <Side title={t("categories.income")} lines={LINES.filter((line) => !isExpense(line))} categories={categories} reload={reload} />
-        </>
+        </div>
       )}
     </div>
   );
