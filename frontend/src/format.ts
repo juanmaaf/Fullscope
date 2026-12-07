@@ -59,3 +59,18 @@ export function formatDate(isoDate: string, lang = i18n.language): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeZone: "UTC" }).format(Date.UTC(year, month - 1, day));
 }
+
+// Adds decimal strings exactly, as whole numbers of their smallest digit (ADR-0004), never through Number.
+// The total keeps the most decimals any value has ("0.125" + "0.005" = "0.130").
+export function addAmounts(values: string[]): string {
+  const decimals = Math.max(0, ...values.map((value) => value.split(".")[1]?.length ?? 0));
+  const scale = 10n ** BigInt(decimals);
+  const total = values.reduce((sum, value) => {
+    const [whole, fraction = ""] = value.replace("-", "").split(".");
+    const units = BigInt(whole) * scale + BigInt(fraction.padEnd(decimals, "0") || "0");
+    return sum + (value.startsWith("-") ? -units : units);
+  }, 0n);
+  const size = total < 0n ? -total : total;
+  const fraction = decimals ? `.${(size % scale).toString().padStart(decimals, "0")}` : "";
+  return `${total < 0n ? "-" : ""}${size / scale}${fraction}`;
+}

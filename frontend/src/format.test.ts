@@ -1,5 +1,19 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { amountInput, formatAmount, formatChange, formatDate, formatNumber, formatPercent, parseAmount } from "./format";
+import { addAmounts, amountInput, formatAmount, formatChange, formatDate, formatNumber, formatPercent, parseAmount } from "./format";
+
+// Gap totals on the Month close page (#159): exact, whatever the currency's decimals.
+test.each([
+  [["-150.00", "-34.20"], "-184.20"],
+  [["10.00", "-10.00"], "0.00"],
+  [["1200", "-200"], "1000"], // JPY, no decimals
+  [["0.125", "0.005"], "0.130"], // KWD, 3 decimals kept
+  [["9007199254740.99", "0.01"], "9007199254741.00"], // past what a float holds exactly
+  [["-0.05", "0.10"], "0.05"],
+  [["-0.10", "0.05"], "-0.05"],
+  [["12.45"], "12.45"],
+])("adds %j to %s", (values, total) => {
+  expect(addAmounts(values)).toBe(total);
+});
 
 // Exchange rates (#43 addendum): plain decimals, exactly the API's digits.
 test.each([

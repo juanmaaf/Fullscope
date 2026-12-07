@@ -68,14 +68,14 @@ When an account's balance changes by more or less than the entries between two b
 - import the file with the missing movements;
 - add an adjustment: an entry for the missing amount, against Unexplained changes or a category you pick.
 
-Nothing is adjusted for you. The overview counts the gaps and links to their accounts.
+Nothing is adjusted for you. The overview counts the gaps; the Month close page lists them by account.
 
 ## Monthly close
 
-Once a month's gaps are explained, close it on the overview ([ADR-0017](../adr/0017-cash-reconciliation-and-closing-a-month.md)). Closing is refused while gaps remain on or before the month's last day, and lists them.
+Once a month's gaps are explained, close it on the Month close page ([ADR-0017](../adr/0017-cash-reconciliation-and-closing-a-month.md)). The page groups the gaps by account; its close button stays disabled while any starts on or before the month's last day.
 
 - Anything dated in a closed month asks before it's saved: entries, balances, imports, category merges and moves, and deleting or retyping an account.
-- Reopen the last closed month, or every month, from the same place. Exchange rates aren't locked.
+- Reopen the last closed month, or every month, from the same page. Exchange rates aren't locked.
 
 ## Export and restore
 

@@ -104,6 +104,7 @@ function signedInAt(url: string, lines: unknown[] = [line]) {
     "/api/net-worth/history": [],
     "/api/allocation": { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] },
     "/api/accounts": [{ id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR" }],
+    "/api/close": { closed_through: null },
   };
   const fetchMock = vi.fn((path: string) => Promise.resolve(json(responses[path.split("?")[0]] ?? [])));
   vi.stubGlobal("fetch", fetchMock);

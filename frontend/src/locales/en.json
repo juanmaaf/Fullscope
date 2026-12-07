@@ -23,7 +23,8 @@
     "menu": "Menu",
     "skip": "Skip to content",
     "journal": "Journal",
-    "imports": "Imports"
+    "imports": "Imports",
+    "close": "Month close"
   },
   "notFound": {
     "title": "Page not found",
@@ -387,20 +388,30 @@
     "hintBalance": "A negative amount lowers the balance; a positive one raises it.",
     "hintOwed": "A positive amount raises what you owe; a negative one lowers it.",
     "countsAs": "Counts as",
-    "save": "Save adjustment",
-    "toExplain_one": "{{count}} gap to explain:",
-    "toExplain_other": "{{count}} gaps to explain:"
+    "save": "Save adjustment"
   },
   "close": {
-    "title": "Monthly close",
+    "title": "Month close",
     "closedThrough": "Closed through {{date}}. Changes up to then ask first.",
     "nothingClosed": "No month closed yet.",
     "close": "Close {{month}}",
     "reopen": "Reopen {{month}}",
     "reopenAll": "Reopen every month",
-    "blocked": "Explain these gaps before closing {{month}}:",
     "confirm": "This changes a closed month (closed through {{date}}). Change it anyway?",
-    "notChanged": "Nothing changed: that month is closed."
+    "notChanged": "Nothing changed: that month is closed.",
+    "closedOn": "Closed through {{date}}.",
+    "gaps_one": "{{count}} gap to explain.",
+    "gaps_other": "{{count}} gaps to explain.",
+    "notOver": "{{month}} can be closed once it has ended.",
+    "blockedBy_one": "{{count}} gap starts on or before {{date}}. Explain it first.",
+    "blockedBy_other": "{{count}} gaps start on or before {{date}}. Explain them first.",
+    "later_one": "{{count}} gap starts after {{month}}, so it doesn't block this close.",
+    "later_other": "{{count}} gaps start after {{month}}, so they don't block this close.",
+    "noGaps": "No gaps to explain.",
+    "account": "Account",
+    "count": "Gaps",
+    "dates": "Dates",
+    "total": "Total"
   },
   "systemNames": {
     "570": "Wallet",

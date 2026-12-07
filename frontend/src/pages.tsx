@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AccountHeader, Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
-import { CloseMonth } from "./close";
+import { CloseLine } from "./close";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
 import { EditEntry, EntryForm } from "./entries";
-import { Flags, GapsToExplain, type Flag } from "./flags";
+import { Flags, type Flag } from "./flags";
 import { ImportView } from "./imports";
 import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
@@ -30,7 +30,7 @@ async function getJson<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-type OverviewData = { summary: Summary; points: Point[]; allocation: Allocation; flags: Flag[]; accounts: Account[] };
+type OverviewData = { summary: Summary; points: Point[]; allocation: Allocation; flags: Flag[] };
 
 // Net worth today, how it changed, how it is distributed, and the records behind it (#48).
 // Waits for the base currency: until then the layout asks for it.
@@ -48,9 +48,8 @@ export function Overview() {
       getJson<Point[]>(`/api/net-worth/history?until=${day}`),
       getJson<Allocation>(`/api/allocation?on=${day}`),
       getJson<Flag[]>("/api/flags"),
-      getJson<Account[]>("/api/accounts"),
     ])
-      .then(([summary, points, allocation, flags, accounts]) => setData({ summary, points, allocation, flags, accounts }))
+      .then(([summary, points, allocation, flags]) => setData({ summary, points, allocation, flags }))
       .catch(() => setError(unreachable()));
   }, [base]);
 
@@ -80,15 +79,14 @@ export function Overview() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-14">
         <section className="flex min-w-0 flex-col gap-6">
           <NetWorthHero summary={data.summary} />
-          <GapsToExplain flags={data.flags} accounts={data.accounts} />
+          <CloseLine gaps={data.flags.length} />
           <NetWorthChart points={data.points} currency={data.summary.currency} />
           <Link to="/entries/new" className="self-start text-accent hover:underline">
             {t("entry.add")}
           </Link>
         </section>
-        <div className="flex min-w-0 flex-col gap-12">
+        <div className="min-w-0">
           <Allocation allocation={data.allocation} />
-          <CloseMonth accounts={data.accounts} />
         </div>
       </div>
       <Breakdown summary={data.summary} />

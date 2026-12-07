@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
+import { ClosePage } from "./close";
 import { Layout } from "./layout";
 import { Wordmark } from "./logo";
 import { Imports } from "./imports";
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="journal/:id" element={<JournalEntryPage />} />
             <Route path="imports" element={<Imports />} />
             <Route path="imports/:id" element={<ImportPage />} />
+            <Route path="close" element={<ClosePage />} />
             <Route path="rates" element={<RatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/categories" element={<CategoriesPage />} />

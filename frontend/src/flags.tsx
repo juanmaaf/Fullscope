@@ -5,10 +5,18 @@ import { attempt, send, useList } from "./api";
 import type { BalanceAccount } from "./balances";
 import { categoryName, type Category } from "./categories";
 import { amountInput, formatAmount, formatChange, formatDate, parseAmount } from "./format";
+import i18n from "./i18n";
 
 // Flags API (backend/fullscope/flags/routes.py): gaps between two balances that the entries
 // don't explain (#138, ADR-0015). Worked out on each request; amounts in the account's currency.
 export type Flag = { account_id: number; currency: string; from: string; to: string; amount: string; before: string; after: string };
+
+// "Apr 2, 2026 to Apr 15, 2026", or one date when they are the same day.
+// Lines break between the dates, never inside one (no-break spaces).
+export function gapDates(from: string, to: string): string {
+  const day = (iso: string) => formatDate(iso).replaceAll(" ", " ");
+  return from === to ? day(from) : i18n.t("flags.dates", { from: day(from), to: day(to) });
+}
 
 // What an adjustment saves: `amount` is the signed change to the account's amount; no category means Unexplained changes (117).
 export type AdjustmentValues = { date: string; amount: string; category_id: number | null; note: string | null };
@@ -48,7 +56,7 @@ export function Flags({ account }: { account: BalanceAccount }) {
           <li key={flag.to} className="flex flex-col gap-3 border-b border-border py-3 last:border-0">
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
               <span className="grow">
-                {t("flags.dates", { from: formatDate(flag.from), to: formatDate(flag.to) })}
+                {gapDates(flag.from, flag.to)}
                 <span className="block text-sm text-muted">
                   {t("flags.between", { before: formatAmount(flag.before, flag.currency), after: formatAmount(flag.after, flag.currency) })}
                 </span>
@@ -158,25 +166,5 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
         </button>
       </div>
     </form>
-  );
-}
-
-// The overview's one line: how many gaps wait, and the accounts that have them.
-export function GapsToExplain({ flags, accounts }: { flags: Flag[]; accounts: { id: number; name: string }[] }) {
-  const { t } = useTranslation();
-  if (flags.length === 0) return null;
-  const flagged = accounts.filter((a) => flags.some((f) => f.account_id === a.id));
-  return (
-    <p className="text-sm text-muted">
-      {t("flags.toExplain", { count: flags.length })}{" "}
-      {flagged.map((a, i) => (
-        <span key={a.id}>
-          {i > 0 && ", "}
-          <Link to={`/accounts/${a.id}`} className="text-accent hover:underline">
-            {a.name}
-          </Link>
-        </span>
-      ))}
-    </p>
   );
 }
