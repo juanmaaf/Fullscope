@@ -16,6 +16,7 @@ from fullscope.rates.models import ExchangeRate
 from fullscope.statement import core
 
 CASH_SPENDING = "629.EF"
+DEPRECIATION = "681"
 
 
 class NoBaseCurrency(Exception):
@@ -56,11 +57,13 @@ def _items(db: Session, start: date, end: date) -> list[core.Item]:
                     category_id=p.category_id,
                 )
             )
-    for spent, currency in flags.wallet_spending(db):
-        if start <= spent.end <= end:  # dated on the later count (ADR-0021)
+    computed = [(CASH_SPENDING, p) for p in flags.wallet_spending(db)]
+    computed += [(DEPRECIATION, p) for p in flags.vehicle_depreciation(db)]
+    for code, (spent, currency) in computed:
+        if start <= spent.end <= end:  # dated on the later count or value (ADR-0021)
             items.append(
                 core.Item(
-                    line=CASH_SPENDING,
+                    line=code,
                     kind=Kind.EXPENSE,
                     date=spent.end,
                     currency=currency,

@@ -61,3 +61,19 @@ def list_cash_spending(db: Db, account_id: int | None = None) -> list[FlagOut]:
     Same fields as a flag; `amount` is what was spent, negative for a surplus.
     """
     return [flag_out(flag, currency) for flag, currency in service.wallet_spending(db, account_id)]
+
+
+vehicle_router = APIRouter(
+    prefix="/api/depreciation", tags=["flags"], dependencies=[Depends(require_session)]
+)
+
+
+@vehicle_router.get("")
+def list_depreciation(db: Db, account_id: int | None = None) -> list[FlagOut]:
+    """Each vehicle's fall in value between two values, oldest first (#165, ADR-0022).
+
+    Same fields as a flag; `amount` is the fall, negative for a rise.
+    """
+    return [
+        flag_out(flag, currency) for flag, currency in service.vehicle_depreciation(db, account_id)
+    ]

@@ -6,8 +6,8 @@ so changes on d1 are already in B1. Amounts are the account's own (a liability's
 owed), in exact minor units: no tolerance, no rate.
 
 ADR-0015's rows, first match wins: the first balance isn't flagged; nor is a gap while no
-change is dated on or before d2; a wallet reads them as cash spending; valuation accounts are
-left out by the caller.
+change is dated on or before d2; a wallet reads them as cash spending; a vehicle reads every
+gap as depreciation (ADR-0022); valuation accounts are left out by the caller.
 """
 
 from dataclasses import dataclass, replace
@@ -25,14 +25,21 @@ class Flag:
 
 
 def gaps(
-    account_id: int, balances: list[tuple[date, int]], changes: list[tuple[date, int]]
+    account_id: int,
+    balances: list[tuple[date, int]],
+    changes: list[tuple[date, int]],
+    before_entries: bool = False,
 ) -> list[Flag]:
-    """The account's flags, oldest first. `changes`: each posting as it changes the amount."""
+    """The account's flags, oldest first. `changes`: each posting as it changes the amount.
+
+    `before_entries`: also the gaps before the first change, which ADR-0015's second row
+    otherwise leaves to unexplained changes (a vehicle's, ADR-0022).
+    """
     ordered = sorted(balances)
     first_change = min((day for day, _ in changes), default=None)
     flags: list[Flag] = []
     for (d1, b1), (d2, b2) in zip(ordered, ordered[1:], strict=False):
-        if first_change is None or first_change > d2:
+        if not before_entries and (first_change is None or first_change > d2):
             continue
         explained = sum(minor for day, minor in changes if d1 < day <= d2)
         gap = b2 - b1 - explained
@@ -50,3 +57,15 @@ def cash_spending(
     A positive amount is money spent; a negative one, a surplus that reduces it.
     """
     return [replace(f, amount_minor=-f.amount_minor) for f in gaps(account_id, balances, changes)]
+
+
+def depreciation(
+    account_id: int, balances: list[tuple[date, int]], changes: list[tuple[date, int]]
+) -> list[Flag]:
+    """A vehicle's depreciation between two values (ADR-0022): each gap with the opposite sign.
+
+    From the first value on: a car usually has no entries, so no gap waits for one.
+    A positive amount is a fall in value; a negative one, a rise that reduces it.
+    """
+    found = gaps(account_id, balances, changes, before_entries=True)
+    return [replace(f, amount_minor=-f.amount_minor) for f in found]
