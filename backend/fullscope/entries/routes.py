@@ -133,9 +133,9 @@ def _draft(form: EntryIn) -> service.Draft:
 
 
 @router.post("", status_code=201)
-def create_entry(form: EntryIn, db: Db) -> EntryOut:
+def create_entry(form: EntryIn, db: Db, confirm_closed: bool = False) -> EntryOut:
     try:
-        return _out(db, service.create_entry(db, _draft(form)))
+        return _out(db, service.create_entry(db, _draft(form), confirm_closed))
     except InvalidEntry as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
@@ -162,9 +162,9 @@ def get_entry(entry_id: int, db: Db) -> EntryOut:
 
 
 @router.put("/{entry_id}")
-def replace_entry(entry_id: int, form: EntryIn, db: Db) -> EntryOut:
+def replace_entry(entry_id: int, form: EntryIn, db: Db, confirm_closed: bool = False) -> EntryOut:
     try:
-        return _out(db, service.replace_entry(db, entry_id, _draft(form)))
+        return _out(db, service.replace_entry(db, entry_id, _draft(form), confirm_closed))
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail="No such entry.") from e
     except InvalidEntry as e:
@@ -172,8 +172,8 @@ def replace_entry(entry_id: int, form: EntryIn, db: Db) -> EntryOut:
 
 
 @router.delete("/{entry_id}", status_code=204)
-def delete_entry(entry_id: int, db: Db) -> None:
+def delete_entry(entry_id: int, db: Db, confirm_closed: bool = False) -> None:
     try:
-        service.delete_entry(db, entry_id)
+        service.delete_entry(db, entry_id, confirm_closed)
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail="No such entry.") from e

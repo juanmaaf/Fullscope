@@ -11,6 +11,7 @@ from fullscope.accounts.core import Kind as AccountKind
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, parse_amount
 from fullscope.categories.models import Category
+from fullscope.closing import service as closing
 from fullscope.entries.core import (
     TRANSIT_TEMPLATES,
     AccountRef,
@@ -185,8 +186,11 @@ def add_entry(db: Session, form: Form, on: date, note: str | None = None) -> Ent
     return entry
 
 
-def create_entry(db: Session, draft: Draft) -> Entry:
-    entry = add_entry(db, _form(db, draft), draft.date, clean_note(draft.note))
+def create_entry(db: Session, draft: Draft, confirmed: bool = False) -> Entry:
+    """`confirmed`: the user agreed to change a closed month (#139)."""
+    form = _form(db, draft)
+    closing.check_open(db, [draft.date], confirmed)
+    entry = add_entry(db, form, draft.date, clean_note(draft.note))
     db.commit()
     return entry
 
@@ -222,14 +226,16 @@ def list_entries(
     return entries[:PAGE], len(entries) > PAGE
 
 
-def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
-    """Replace the date, note and postings; the template stays (#119)."""
+def replace_entry(db: Session, entry_id: int, draft: Draft, confirmed: bool = False) -> Entry:
+    """Replace the date, note and postings; the template stays (#119). Moving an entry into or
+    out of a closed month changes it, so both dates are checked (#139)."""
     entry = _get(db, entry_id)
     if entry.template in TRANSIT_TEMPLATES:
         raise InvalidEntry(HALF)
     if draft.template != entry.template:
         raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
     postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
+    closing.check_open(db, [entry.date, draft.date], confirmed)
     entry.date, entry.note = draft.date, clean_note(draft.note)
     entry.postings.clear()
     entry.postings.extend(postings)
@@ -256,7 +262,9 @@ def delete_halves(db: Session, entry: Entry) -> None:
         db.flush()
 
 
-def delete_entry(db: Session, entry_id: int) -> None:
+def delete_entry(db: Session, entry_id: int, confirmed: bool = False) -> None:
     """Delete the entry, with its other half: a half alone would leave money in transit."""
-    delete_halves(db, _get(db, entry_id))
+    entry = _get(db, entry_id)
+    closing.check_open(db, [half.date for half in halves(db, entry)], confirmed)
+    delete_halves(db, entry)
     db.commit()

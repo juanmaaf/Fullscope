@@ -95,16 +95,20 @@ def create_account(form: AccountIn, db: Db) -> AccountOut:
 
 
 @router.patch("/{account_id}")
-def update_account(account_id: int, change: AccountChange, db: Db) -> AccountOut:
+def update_account(
+    account_id: int, change: AccountChange, db: Db, confirm_closed: bool = False
+) -> AccountOut:
     try:
-        return _out(service.update_account(db, account_id, change.name, change.type))
+        return _out(
+            service.update_account(db, account_id, change.name, change.type, confirm_closed)
+        )
     except (service.InvalidAccount, service.DuplicateName, service.NotFound) as e:
         raise _http_error(e) from e
 
 
 @router.delete("/{account_id}", status_code=204)
-def delete_account(account_id: int, db: Db) -> None:
+def delete_account(account_id: int, db: Db, confirm_closed: bool = False) -> None:
     try:
-        service.delete_account(db, account_id)
+        service.delete_account(db, account_id, confirm_closed)
     except (service.NotFound, service.HasEntries) as e:
         raise _http_error(e) from e

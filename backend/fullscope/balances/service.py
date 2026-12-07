@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.models import Account
 from fullscope.balances.core import parse_amount
 from fullscope.balances.models import Balance
+from fullscope.closing import service as closing
 from fullscope.money.currencies import MINOR_UNITS
 
 
@@ -33,10 +34,13 @@ def _find(db: Session, account_id: int, on: date) -> Balance | None:
     return db.scalar(select(Balance).where(Balance.account_id == account_id, Balance.date == on))
 
 
-def record_balance(db: Session, account_id: int, on: date, amount: str) -> Balance:
+def record_balance(
+    db: Session, account_id: int, on: date, amount: str, confirmed: bool = False
+) -> Balance:
     """Create the balance on that date, or replace the one already there."""
     account = get_account(db, account_id)
     minor = parse_amount(amount, MINOR_UNITS[account.currency])
+    closing.check_open(db, [on], confirmed)  # #139
     balance = _find(db, account_id, on)
     if balance is None:
         balance = Balance(account_id=account_id, date=on, created_at=datetime.now(UTC))
@@ -46,9 +50,10 @@ def record_balance(db: Session, account_id: int, on: date, amount: str) -> Balan
     return balance
 
 
-def delete_balance(db: Session, account_id: int, on: date) -> None:
+def delete_balance(db: Session, account_id: int, on: date, confirmed: bool = False) -> None:
     balance = _find(db, account_id, on)
     if balance is None:
         raise NotFound("No balance on that date.")
+    closing.check_open(db, [on], confirmed)  # #139
     db.delete(balance)
     db.commit()
