@@ -24,7 +24,8 @@
     "skip": "Saltar al contenido",
     "journal": "Diario",
     "imports": "Importaciones",
-    "close": "Cierre de mes"
+    "close": "Cierre de mes",
+    "statement": "Cuenta de resultados"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -404,6 +405,20 @@
     "title": "Gasto en efectivo",
     "why": "Lo que bajaron los recuentos, más el dinero que entró entre ellos. Un sobrante lo reduce.",
     "between": "Recuento {{before}}, luego {{after}}"
+  },
+  "statement": {
+    "title": "Cuenta de resultados",
+    "previous": "Mes anterior",
+    "next": "Mes siguiente",
+    "saved": "Ahorrado: {{amount}}",
+    "overspent": "Gastaste {{amount}} más de lo que entró",
+    "summary": "Ingresos {{income}}, gastos {{expenses}}.",
+    "missing": "Fuera del cálculo, sin tipo de cambio aún: {{list}}.",
+    "empty": "Ni ingresos ni gastos en {{month}}.",
+    "income": "Ingresos",
+    "expenses": "Gastos",
+    "totalIncome": "Total de ingresos",
+    "totalExpenses": "Total de gastos"
   },
   "close": {
     "title": "Cierre de mes",

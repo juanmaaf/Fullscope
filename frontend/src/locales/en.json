@@ -24,7 +24,8 @@
     "skip": "Skip to content",
     "journal": "Journal",
     "imports": "Imports",
-    "close": "Month close"
+    "close": "Month close",
+    "statement": "Income statement"
   },
   "notFound": {
     "title": "Page not found",
@@ -397,6 +398,20 @@
     "title": "Cash spending",
     "why": "How much the counts went down, plus the money that came in between. A surplus lowers it.",
     "between": "Count {{before}}, then {{after}}"
+  },
+  "statement": {
+    "title": "Income statement",
+    "previous": "Previous month",
+    "next": "Next month",
+    "saved": "Saved {{amount}}",
+    "overspent": "Spent {{amount}} more than came in",
+    "summary": "Income {{income}}, expenses {{expenses}}.",
+    "missing": "Left out, no exchange rate yet: {{list}}.",
+    "empty": "No income or expenses in {{month}}.",
+    "income": "Income",
+    "expenses": "Expenses",
+    "totalIncome": "Total income",
+    "totalExpenses": "Total expenses"
   },
   "close": {
     "title": "Month close",
