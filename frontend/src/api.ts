@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatDate } from "./format";
 import i18n from "./i18n";
 
 // Calls to the Fullscope API under /api.
@@ -8,13 +9,31 @@ export const unreachable = () => i18n.t("common.unreachable");
 // Today as YYYY-MM-DD in the user's time zone (en-CA formats dates that way).
 export const today = () => new Date().toLocaleDateString("en-CA");
 
-export function send(method: string, path: string, body?: unknown): Promise<Response> {
+function request(method: string, path: string, body?: unknown): Promise<Response> {
   if (body === undefined) return fetch(path, { method });
   return fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+type ClosedMonth = { code: "closed_month"; closed_through: string };
+
+async function closedMonth(response: Response): Promise<ClosedMonth | null> {
+  if (response.status !== 409) return null;
+  const body: unknown = await response.clone().json().catch(() => null);
+  const detail = (body as { detail?: { code?: unknown } } | null)?.detail;
+  return detail?.code === "closed_month" ? (detail as ClosedMonth) : null;
+}
+
+// Every change goes through here. A change to a closed month (#139) asks first: OK sends it
+// again with the confirmation, Cancel keeps the refusal, so nothing changes.
+export async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const response = await request(method, path, body);
+  const closed = await closedMonth(response);
+  if (!closed || !window.confirm(i18n.t("close.confirm", { date: formatDate(closed.closed_through) }))) return response;
+  return request(method, `${path}${path.includes("?") ? "&" : "?"}confirm_closed=true`, body);
 }
 
 export function post(path: string, body: unknown = {}): Promise<Response> {
@@ -25,7 +44,9 @@ async function errorMessage(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
   const detail = (body as { detail?: unknown } | null)?.detail;
   // The server's messages are in English for now.
-  return typeof detail === "string" ? detail : i18n.t("common.genericError");
+  if (typeof detail === "string") return detail;
+  if ((detail as { code?: unknown } | null)?.code === "closed_month") return i18n.t("close.notChanged");
+  return i18n.t("common.genericError");
 }
 
 // Waits for a change; returns the message to show, or "" when it worked.

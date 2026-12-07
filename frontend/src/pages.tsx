@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AccountHeader, Accounts, type Account } from "./accounts";
 import { Allocation } from "./allocation";
+import { CloseMonth } from "./close";
 import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
@@ -85,7 +86,10 @@ export function Overview() {
             {t("entry.add")}
           </Link>
         </section>
-        <Allocation allocation={data.allocation} />
+        <div className="flex min-w-0 flex-col gap-12">
+          <Allocation allocation={data.allocation} />
+          <CloseMonth accounts={data.accounts} />
+        </div>
       </div>
       <Breakdown summary={data.summary} />
     </div>

@@ -572,8 +572,10 @@ function ClosingBalance({ batch, currency, onChange }: { batch: Detail; currency
     const response = await send("PUT", `/api/imports/${batch.id}/closing-balance`, { replace }).catch(() => null);
     if (response === null) return setError(unreachable());
     if (response.status === 409) {
-      const body: { detail: Conflict } = await response.json();
-      return setConflict(body.detail);
+      // A different balance on that date; a closed month (#139) answers 409 too, without one.
+      const body: { detail: Partial<Conflict> } = await response.clone().json();
+      const { yours, file } = body.detail;
+      if (yours !== undefined && file !== undefined) return setConflict({ yours, file });
     }
     if (!response.ok) return setError(await attempt(Promise.resolve(response)));
     setConflict(null);
