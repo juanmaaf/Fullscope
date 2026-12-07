@@ -52,7 +52,8 @@
     "loan": "Loan",
     "mortgage": "Mortgage",
     "credit_card": "Credit card",
-    "other_liability": "Other liability"
+    "other_liability": "Other liability",
+    "person": "Person"
   },
   "accounts": {
     "name": "Name",
@@ -69,7 +70,12 @@
     "noLiabilities": "No liabilities yet.",
     "addTitle": "Add an account",
     "notFound": "Account not found",
-    "toAccounts": "Go to Accounts"
+    "toAccounts": "Go to Accounts",
+    "people": "Balances with people",
+    "noPeople": "No one yet. Add a person to track what you lend and owe.",
+    "owesYouOn": "owes you, {{date}}",
+    "youOweOn": "you owe, {{date}}",
+    "settledOn": "settled, {{date}}"
   },
   "balances": {
     "balance": "Balance",
@@ -85,7 +91,8 @@
     "value": "Value",
     "valuesTitle": "Values",
     "countsTitle": "Counts",
-    "notCounted": "Not counted yet"
+    "notCounted": "Not counted yet",
+    "personHint": "Positive: they owe you. Negative, with a minus sign: you owe them."
   },
   "amount": {
     "wrongSeparator": "Use a point for decimals, e.g. 1234.56.",

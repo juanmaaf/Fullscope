@@ -77,4 +77,8 @@ def test_amount_over_the_balance_limit_is_rejected() -> None:
 def test_each_account_type_maps_to_a_system_account_of_the_same_kind(
     account_type: AccountType,
 ) -> None:
+    if account_type == AccountType.PERSON:  # 552 is two-way: an asset or a liability by sign
+        assert system_account_of(account_type).code == "552"
+        assert system_account_of(account_type).kind == "two_way"
+        return
     assert system_account_of(account_type).kind == kind_of(account_type)

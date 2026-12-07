@@ -12,6 +12,8 @@
 4. Net worth = assets - liabilities (liabilities are amounts owed).
 5. Money in transit (572.TR, #138) counts as an asset line per currency, from its postings
    alone, while it isn't zero.
+6. A person's account (552, ADR-0024) holds a signed amount: positive, they owe you, an asset;
+   negative, you owe them, a liability of the amount owed.
 
 Allocation (#11) groups the same lines by account type, so the two always agree.
 """
@@ -101,6 +103,14 @@ def amount_on(account: AccountData, on: date) -> tuple[tuple[date, int] | None, 
     return balance, postings
 
 
+def side(account_type: AccountType, minor: int) -> Kind:
+    """Where an account counts. A person (552, ADR-0024) by sign: positive, they owe you (an
+    asset); negative, you owe them (a liability, counted as the amount owed)."""
+    if account_type == AccountType.PERSON:
+        return Kind.LIABILITY if minor < 0 else Kind.ASSET
+    return kind_of(account_type)
+
+
 def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | None:
     found_amount = amount_on(account, on)
     if found_amount is None:
@@ -110,6 +120,7 @@ def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | Non
     minor = (balance_minor or 0) + sum(postings)
     if account.id is None and minor == 0:
         return None  # nothing in transit on this date
+    kind = side(account.type, minor)
     rate, rate_date, value = None, None, minor
     if account.currency != base:
         found = latest_on_or_before(rates.get(account.currency, []), on)
@@ -118,11 +129,13 @@ def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | Non
         else:
             rate_date, rate = found
             value = convert(minor, account.currency, rate, base)
+    if account.type == AccountType.PERSON and value is not None:
+        value = abs(value)  # what they owe you, or what you owe them
     return Line(
         account.id,
         account.name,
         account.type,
-        kind_of(account.type),
+        kind,
         account.currency,
         balance_date,
         balance_minor,

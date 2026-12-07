@@ -52,7 +52,8 @@
     "loan": "Préstamo",
     "mortgage": "Hipoteca",
     "credit_card": "Tarjeta de crédito",
-    "other_liability": "Otro pasivo"
+    "other_liability": "Otro pasivo",
+    "person": "Persona"
   },
   "accounts": {
     "name": "Nombre",
@@ -69,7 +70,12 @@
     "noLiabilities": "Aún no hay pasivos.",
     "addTitle": "Añadir una cuenta",
     "notFound": "No se encuentra la cuenta",
-    "toAccounts": "Ir a Cuentas"
+    "toAccounts": "Ir a Cuentas",
+    "people": "Saldos con personas",
+    "noPeople": "Aún nadie. Añade una persona para llevar lo que prestas y debes.",
+    "owesYouOn": "te debe, {{date}}",
+    "youOweOn": "le debes, {{date}}",
+    "settledOn": "en paz, {{date}}"
   },
   "balances": {
     "balance": "Saldo",
@@ -85,7 +91,8 @@
     "value": "Valor",
     "valuesTitle": "Valores",
     "countsTitle": "Recuentos",
-    "notCounted": "Aún no se incluye"
+    "notCounted": "Aún no se incluye",
+    "personHint": "En positivo: te debe. En negativo, con un signo menos: le debes."
   },
   "amount": {
     "wrongSeparator": "Usa una coma para los decimales, p. ej. 1234,56.",
