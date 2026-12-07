@@ -1,4 +1,4 @@
-"""Load the month's postings, the wallets' cash spending and the rates, then apply core."""
+"""Load a month's postings, cash spending, depreciation and rates, then apply core."""
 
 from collections import defaultdict
 from datetime import date

@@ -21,7 +21,7 @@ Db = Annotated[Session, Depends(get_db)]
 
 
 class RowOut(BaseModel):
-    entry_id: int | None  # None: a wallet's cash spending, worked out from its counts
+    entry_id: int | None  # None: worked out from balances (cash spending, depreciation)
     date: date
     note: str | None
     account_id: int | None
@@ -33,7 +33,7 @@ class RowOut(BaseModel):
 
 
 class LineOut(BaseModel):
-    code: str  # the PGC parent, or 7632, 6300, 629.EF
+    code: str  # the PGC parent, or 7632, 6300, 629.EF, 681
     total: str
     rows: list[RowOut]
 

@@ -11,7 +11,7 @@ import { useBase } from "./layout";
 // Statement API (backend/fullscope/statement/routes.py, #163): one month by PGC line. Income and
 // expenses are both shown positive; a line is the exact sum of its rows' base amounts.
 type Row = {
-  entry_id: number | null; // null: a wallet's cash spending, worked out from its counts
+  entry_id: number | null; // null: worked out from balances (cash spending, depreciation)
   date: string;
   note: string | null;
   account_id: number | null;

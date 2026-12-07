@@ -28,7 +28,7 @@ class Item:
     date: date
     currency: str
     minor: int  # as shown on its line: positive raises it
-    entry_id: int | None  # None: a wallet's cash spending, worked out from its counts
+    entry_id: int | None  # None: worked out from balances (cash spending, depreciation)
     note: str | None
     account_id: int | None  # the user's account it moved through
     category_id: int | None
