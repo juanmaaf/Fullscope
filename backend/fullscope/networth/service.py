@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
+from fullscope.journal.chart import TRANSIT
 from fullscope.journal.models import Entry, Posting
 from fullscope.networth import core
 from fullscope.rates import service as rates_service
@@ -27,10 +28,21 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
     for b in db.scalars(select(Balance)):
         balances[b.account_id].append((b.date, b.amount_minor))
     postings: dict[int, list[tuple[date, int]]] = defaultdict(list)
-    rows = db.execute(select(Posting.account_id, Entry.date, Posting.amount_minor).join(Entry))
-    for account_id, day, amount_minor in rows:
-        if account_id is not None:  # postings to system accounts don't count here
+    transit: dict[str, list[tuple[date, int]]] = defaultdict(list)  # by currency
+    rows = db.execute(
+        select(
+            Posting.account_id,
+            Posting.system_code,
+            Posting.currency,
+            Entry.date,
+            Posting.amount_minor,
+        ).join(Entry)
+    )
+    for account_id, system_code, currency, day, amount_minor in rows:
+        if account_id is not None:
             postings[account_id].append((day, amount_minor))
+        elif system_code == TRANSIT:  # other system accounts don't count here
+            transit[currency].append((day, amount_minor))
     accounts = [
         core.AccountData(
             id=a.id,
@@ -41,6 +53,11 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
             postings=postings[a.id],
         )
         for a in db.scalars(select(Account).order_by(Account.name_key))
+    ]
+    # Money in transit (#138): one line per currency, with no account and no balances.
+    accounts += [
+        core.AccountData(None, None, AccountType.CASH, currency, [], transit[currency])
+        for currency in sorted(transit)
     ]
     rates: core.Rates = defaultdict(list)
     for r in db.scalars(select(ExchangeRate)):

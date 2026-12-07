@@ -187,7 +187,7 @@ def test_a_pair_already_taken_in_the_wrong_account_or_amount_is_refused(s: Setup
     third = account(s.client, "Cash")
     # Newest first, as the bank exports it; rows come back oldest first.
     bank = Import(s.client, s.bank, out("04/03/2026", 50), out("03/03/2026", 20, label="OTHER"))
-    savings = Import(s.client, s.savings, into("05/03/2026", 50))
+    savings = Import(s.client, s.savings, into("04/03/2026", 50))
     received, other, sent = savings.row(), bank.row(0), bank.row(1)
     wrong_amount = transfer(received, s.bank, pair_row_id=other["id"])
     wrong_account = transfer(received, third, pair_row_id=sent["id"])
@@ -195,7 +195,7 @@ def test_a_pair_already_taken_in_the_wrong_account_or_amount_is_refused(s: Setup
     for choice in (wrong_amount, wrong_account, not_transfer):
         assert savings.confirm(choice).status_code == 422
     assert savings.confirm(transfer(received, s.bank, pair_row_id=sent["id"])).status_code == 200
-    late = Import(s.client, third, into("05/03/2026", 50, label="LATE"))
+    late = Import(s.client, third, into("04/03/2026", 50, label="LATE"))
     taken = transfer(late.row(), s.bank, pair_row_id=sent["id"])
     assert late.confirm(taken).status_code == 422
     assert len(entries(s.client)) == 1
@@ -218,7 +218,7 @@ def test_undo_deletes_the_entry_its_rows_created(s: Setup) -> None:
 
 def test_undo_keeps_a_shared_entry_and_the_other_import_takes_it_over(s: Setup) -> None:
     bank = Import(s.client, s.bank, out("04/03/2026", 50))
-    savings = Import(s.client, s.savings, into("05/03/2026", 50))
+    savings = Import(s.client, s.savings, into("04/03/2026", 50))
     bank.confirm(transfer(bank.row(), s.savings, pair_row_id=savings.row()["id"]))
     [made] = entries(s.client)
     bank.undo()

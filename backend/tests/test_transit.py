@@ -142,9 +142,27 @@ def test_the_receiving_account_has_nothing_before_the_money_arrives(s: Setup) ->
 @pytest.mark.parametrize("undone", ["bank", "savings"])
 def test_undoing_either_import_deletes_both_halves(s: Setup, undone: str) -> None:
     fees = s.client.post("/api/categories", json={"name": "Fees", "parent_code": "626"})
-    bank = Import(s.client, s.bank, out("31/03/2026", 50), out("30/03/2026", 2, label="FEE"))
-    savings = Import(s.client, s.savings, into("02/04/2026", 50), out("01/04/2026", 2, "FEE"))
-    for batch, other in ((bank, savings), (savings, bank)):
+
+    def fee_file_row(day: str, balance: int, amount: int) -> list[object]:
+        income, expense = (amount, None) if amount > 0 else (None, -amount)
+        return movement(
+            day, value_day=day, income=income, expense=expense, balance=balance, label="FEE"
+        )
+
+    # Newest first, with a running balance that adds up, so the closing balance is clear.
+    bank = Import(
+        s.client,
+        s.bank,
+        fee_file_row("31/03/2026", 948, -50),
+        fee_file_row("30/03/2026", 998, -2),
+    )
+    savings = Import(
+        s.client,
+        s.savings,
+        fee_file_row("02/04/2026", 1048, 50),
+        fee_file_row("01/04/2026", 998, -2),
+    )
+    for batch in (bank, savings):
         fee, _ = batch.rows()
         assert batch.confirm(
             {"row_id": fee["id"], "template": "expense", "category_id": fees.json()["id"]}
@@ -205,3 +223,15 @@ def test_a_restored_half_without_its_other_half_is_refused(s: Setup) -> None:
     data["entries"] = [e for e in data["entries"] if e["template"] != "transit_in"]
     response = restore(s.client, data)
     assert response.status_code == 422
+
+
+# Same as last time: a half is suggested as the transfer it is
+def test_a_later_row_with_the_same_label_is_suggested_as_a_transfer(s: Setup) -> None:
+    split(s)
+    again = Import(s.client, s.bank, out("30/04/2026", 70))
+    suggestion = again.row()["suggestion"]
+    assert (suggestion["template"], suggestion["to_account_id"], suggestion["source"]) == (
+        "transfer",
+        s.savings,
+        "last_time",
+    )

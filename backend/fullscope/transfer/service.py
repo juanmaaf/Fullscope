@@ -22,7 +22,13 @@ from fullscope.balances.models import Balance
 from fullscope.categories import service as categories_service
 from fullscope.categories.models import Category
 from fullscope.entries import service as entries_service
-from fullscope.entries.core import Template, check_form, form_of, postings_for
+from fullscope.entries.core import (
+    TRANSIT_TEMPLATES,
+    Template,
+    check_form,
+    form_of,
+    postings_for,
+)
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
@@ -84,6 +90,8 @@ class EntryItem(_Strict):
     template: Template
     note: str | None
     postings: list[PostingItem]
+    # The later half of money in transit: the index of its earlier half in `entries` (#138).
+    transit_of: int | None = None
 
 
 class ExportFile(_Strict):
@@ -137,18 +145,28 @@ def export(db: Session) -> ExportFile:
             )
             for c in db.scalars(select(Category).order_by(Category.id))
         ],
-        entries=[
-            EntryItem(
-                date=e.date,
-                template=Template(e.template),
-                note=e.note,
-                postings=[_posting_item(db, p) for p in sorted(e.postings, key=lambda p: p.id)],
-            )
-            for e in db.scalars(
-                select(Entry).options(selectinload(Entry.postings)).order_by(Entry.date, Entry.id)
-            )
-        ],
+        entries=_entry_items(db),
     )
+
+
+def _entry_items(db: Session) -> list[EntryItem]:
+    entries = list(
+        db.scalars(
+            select(Entry).options(selectinload(Entry.postings)).order_by(Entry.date, Entry.id)
+        )
+    )
+    # The earlier half of money in transit comes first: its date is earlier.
+    index = {e.id: i for i, e in enumerate(entries)}
+    return [
+        EntryItem(
+            date=e.date,
+            template=Template(e.template),
+            note=e.note,
+            postings=[_posting_item(db, p) for p in sorted(e.postings, key=lambda p: p.id)],
+            transit_of=None if e.transit_of_id is None else index[e.transit_of_id],
+        )
+        for e in entries
+    ]
 
 
 def _posting_item(db: Session, p: Posting) -> PostingItem:
@@ -262,8 +280,33 @@ def _write(db: Session, data: ExportFile) -> None:
 
     if data.categories is not None:
         _write_categories(db, data.categories, now)
+    written: list[Entry] = []
     for i, item in enumerate(data.entries or []):
-        _write_entry(db, item, f"entries.{i}", now)
+        where = f"entries.{i}"
+        entry = _write_entry(db, item, where, now)
+        if item.transit_of is not None:
+            entry.transit_of_id = _earlier_half(entry, item.transit_of, written, where).id
+        written.append(entry)
+    linked = {e.transit_of_id for e in written}
+    for i, entry in enumerate(written):
+        if entry.template in TRANSIT_TEMPLATES and entry.transit_of_id is None:
+            if entry.id not in linked:
+                raise InvalidImport(f"entries.{i}: half of money in transit without the other.")
+
+
+def _earlier_half(entry: Entry, index: int, written: list[Entry], where: str) -> Entry:
+    """The entry `transit_of` points to, checked: the other half of the same move (#138)."""
+    other = {Template.TRANSIT_OUT: Template.TRANSIT_IN, Template.TRANSIT_IN: Template.TRANSIT_OUT}
+    earlier = written[index] if 0 <= index < len(written) else None
+    move = {(p.currency, abs(p.amount_minor)) for p in entry.postings}
+    if (
+        earlier is None
+        or other.get(Template(entry.template)) != earlier.template
+        or {(p.currency, abs(p.amount_minor)) for p in earlier.postings} != move
+        or any(e.transit_of_id == earlier.id for e in written)
+    ):
+        raise InvalidImport(f"{where}: transit_of must point to an earlier entry, its other half.")
+    return earlier
 
 
 def _write_categories(db: Session, items: list[CategoryItem], now: datetime) -> None:
@@ -340,7 +383,7 @@ def _new_posting(db: Session, p: PostingItem, where: str) -> NewPosting:
     )
 
 
-def _write_entry(db: Session, item: EntryItem, where: str, now: datetime) -> None:
+def _write_entry(db: Session, item: EntryItem, where: str, now: datetime) -> Entry:
     """The same checks as the API, and the postings must be exactly what the template makes."""
     new = [_new_posting(db, p, f"{where}.postings.{j}") for j, p in enumerate(item.postings)]
     try:
@@ -370,3 +413,4 @@ def _write_entry(db: Session, item: EntryItem, where: str, now: datetime) -> Non
     )
     db.add(entry)
     db.flush()  # entries on the same date keep the file's order
+    return entry

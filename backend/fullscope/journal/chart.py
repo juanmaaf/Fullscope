@@ -34,6 +34,7 @@ class SystemAccount:
 SYSTEM_ACCOUNTS = (
     SystemAccount("570", Kind.ASSET, Role.WALLET),  # Wallet
     SystemAccount("572", Kind.ASSET, Role.FLAGGED),  # Bank and broker cash
+    SystemAccount("572.TR", Kind.ASSET),  # Money in transit (#138)
     SystemAccount("250", Kind.ASSET, Role.VALUATION),  # Funds, shares and ETFs
     SystemAccount("257", Kind.ASSET, Role.VALUATION),  # Pension plans
     SystemAccount("211", Kind.ASSET, Role.VALUATION),  # Home
@@ -76,6 +77,9 @@ CATEGORY_PARENTS = {
     "762": Kind.INCOME,  # Interest
     "778": Kind.INCOME,  # Exceptional income
 }
+
+# Between the two dates of an own transfer (#138): a system account, so it holds no balances.
+TRANSIT = "572.TR"
 
 # One exchange account per currency: 135.<ISO 4217 code> (ADR-0021).
 EXCHANGE_PREFIX = "135."

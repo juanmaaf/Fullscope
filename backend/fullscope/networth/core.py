@@ -10,6 +10,8 @@
    currency's minor units, half away from zero. Integers are summed, so the total
    equals the sum of the lines.
 4. Net worth = assets - liabilities (liabilities are amounts owed).
+5. Money in transit (572.TR, #138) counts as an asset line per currency, from its postings
+   alone, while it isn't zero.
 
 Allocation (#11) groups the same lines by account type, so the two always agree.
 """
@@ -28,8 +30,8 @@ PRECISION = 80
 
 @dataclass(frozen=True)
 class AccountData:
-    id: int
-    name: str
+    id: int | None  # None: money in transit in `currency` (#138)
+    name: str | None  # None for money in transit: the frontend names it
     type: AccountType
     currency: str
     balances: list[tuple[date, int]]  # (date, minor units of `currency`)
@@ -45,8 +47,8 @@ Rates = dict[str, list[tuple[date, str]]]
 class Line:
     """One account's part of the figure, and the records that produced it."""
 
-    account_id: int
-    name: str
+    account_id: int | None  # None: money in transit (#138)
+    name: str | None
     type: AccountType
     kind: Kind
     currency: str
@@ -106,6 +108,8 @@ def _line(account: AccountData, on: date, base: str, rates: Rates) -> Line | Non
     balance, postings = found_amount
     balance_date, balance_minor = balance or (None, None)
     minor = (balance_minor or 0) + sum(postings)
+    if account.id is None and minor == 0:
+        return None  # nothing in transit on this date
     rate, rate_date, value = None, None, minor
     if account.currency != base:
         found = latest_on_or_before(rates.get(account.currency, []), on)
@@ -156,7 +160,7 @@ class Group:
     type: AccountType
     value_minor: int  # in the base currency
     share: Decimal | None  # % of its side, 1 decimal; None when the side's total is 0 or less
-    accounts: list[str]  # names of the accounts summed, for traceability
+    accounts: list[str | None]  # names of the accounts summed; None: money in transit
 
 
 @dataclass(frozen=True)
@@ -181,14 +185,17 @@ def share(value_minor: int, total_minor: int) -> Decimal | None:
 
 def _groups(lines: list[Line], kind: Kind) -> list[Group]:
     by_type: dict[AccountType, int] = defaultdict(int)
-    names: dict[AccountType, list[str]] = defaultdict(list)
+    names: dict[AccountType, list[str | None]] = defaultdict(list)
     for line in lines:
         if line.kind == kind and line.value_minor is not None:
             by_type[line.type] += line.value_minor
             names[line.type].append(line.name)
     total = sum(by_type.values())
     largest_first = sorted(by_type.items(), key=lambda item: (-item[1], item[0]))
-    return [Group(t, v, share(v, total), sorted(names[t])) for t, v in largest_first]
+    return [
+        Group(t, v, share(v, total), sorted(names[t], key=lambda n: (n is None, n or "")))
+        for t, v in largest_first
+    ]
 
 
 def allocation(on: date, base: str, accounts: list[AccountData], rates: Rates) -> Allocation:

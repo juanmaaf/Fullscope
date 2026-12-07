@@ -16,6 +16,11 @@ class Entry(Base):
     template: Mapped[str] = mapped_column(String(30))  # one of entries.core.Template
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The later half of an own transfer in transit links to the earlier half (#138): deleting
+    # the earlier half deletes this one; entries.service deletes the other way round.
+    transit_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entry.id", ondelete="CASCADE"), index=True
+    )
     postings: Mapped[list[Posting]] = relationship(cascade="all, delete-orphan")
 
 
