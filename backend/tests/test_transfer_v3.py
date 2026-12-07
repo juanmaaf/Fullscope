@@ -139,6 +139,11 @@ def _set(path: list[Any], value: Any) -> Callable[[dict[str, Any]], None]:
     return change
 
 
+def _point_savings_row_at_the_fee(data: dict[str, Any]) -> None:
+    """Undo would then delete Bank's fee, an entry not on Savings."""
+    data["imports"][1]["rows"][0]["entry"] = data["imports"][0]["rows"][0]["entry"]
+
+
 @pytest.mark.parametrize(
     ("change", "where"),
     [
@@ -151,6 +156,8 @@ def _set(path: list[Any], value: Any) -> Callable[[dict[str, Any]], None]:
             "imports.0.rows.0.conflict_with",
         ),
         (_set(["imports", 0, "account"], "Nope"), "imports.0"),
+        (_set(["imports", 0, "rows", 0, "repeat"], -1), "imports.0.rows.0.repeat"),
+        (_point_savings_row_at_the_fee, "imports.1.rows.0.entry"),
     ],
 )
 def test_a_wrong_item_is_refused_and_nothing_is_written(
@@ -176,3 +183,15 @@ def test_identical_rows_restore_and_are_still_found(s: Setup) -> None:
     assert upload(s.client, bank, twin, twin)["new"] == 0
     assert upload(s.client, bank, twin, twin, twin)["new"] == 0
     assert upload(s.client, bank, twin, twin, twin, twin)["new"] == 1
+
+
+def test_identical_rows_keep_their_count_after_an_undo(s: Setup) -> None:
+    """Undoing the first file leaves only the second copy stored: a restore mustn't count it
+    as the first, or the first file's row could never be imported again."""
+    twin = movement("05/03/2026", income=10, balance=1010, label="REFUND")
+    first = upload(s.client, s.bank, twin)
+    assert upload(s.client, s.bank, twin, twin)["new"] == 1
+    assert s.client.delete(f"/api/imports/{first['batch']['id']}").status_code == 204
+    assert restore(s.client, export(s.client)).status_code == 204
+    [bank] = [a["id"] for a in s.client.get("/api/accounts").json() if a["name"] == "Bank"]
+    assert upload(s.client, bank, twin)["new"] == 1

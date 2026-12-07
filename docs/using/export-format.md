@@ -43,7 +43,7 @@
       "balance_date": null,
       "created_at": "2026-02-04T09:00:00Z",
       "rows": [
-        { "date": "2026-02-03", "value_date": "2026-02-03", "label": "MARKET", "extra": "", "amount": "-12.34", "balance": "1222.22", "entry": 0, "linked": false, "skipped": false, "conflict_with": null }
+        { "date": "2026-02-03", "value_date": "2026-02-03", "label": "MARKET", "extra": "", "amount": "-12.34", "balance": "1222.22", "entry": 0, "linked": false, "skipped": false, "conflict_with": null, "repeat": 0 }
       ]
     }
   ],
@@ -65,12 +65,12 @@
 | `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund`, `transfer` or `adjustment` (settles a gap between two balances, against `117` Unexplained changes or a category); `transit_out` and `transit_in` are the two halves of a transfer that arrives on a later day, through money in transit (`572.TR`). |
 | `entries[].transit_of` | Only on the later half of money in transit: the position in `entries` (from 0) of its earlier half. Each half needs the other. |
 | `imports[]` | Every imported bank file, oldest first: the `account` it went to (by name), its `source`, its period, the dates whose running balance didn't add up (`balance_misses`), its `closing_balance`, and `balance_date`, the date of the account's balance it recorded, if any. The file itself isn't kept. |
-| `imports[].rows[]` | The rows it brought, oldest first, with the bank's text masked as at upload. `entry` is the position in `entries` (from 0) of the entry the row made or was linked to (`linked`: a transfer the other account's row made); `skipped` rows were left out; `conflict_with` is `[import, row]`, the positions of an earlier row it looked like. |
+| `imports[].rows[]` | The rows it brought, oldest first, with the bank's text masked as at upload. `entry` is the position in `entries` (from 0) of the entry the row made or was linked to (`linked`: a transfer the other account's row made); `skipped` rows were left out; `conflict_with` is `[import, row]`, the positions of an earlier row it looked like; `repeat` counts the identical rows before it in its file, so each stays told apart. |
 | `rules[]` | Category rules in order, the first match wins: the `text` a row must contain, and its `category` as in postings. |
 | `closed_through` | The last day of the last closed month, or `null`. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
-On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here.
+On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here. Rules and the closed month are replaced too, even by a version 1 or 2 file, which has none.
 
 Import checks everything with the same rules as the app and writes nothing if any item is wrong; the error names the item (for example `entries.3.postings.1: …`). Each entry must balance and match its template.
 

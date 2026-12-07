@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, NonNegativeInt, ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -33,7 +33,7 @@ from fullscope.entries.core import (
     form_of,
     postings_for,
 )
-from fullscope.imports.core import StagedRow, row_hashes
+from fullscope.imports.core import StagedRow, repeat_of, row_hash
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.service import SOURCES
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
@@ -121,6 +121,8 @@ class RowItem(_Strict):
     linked: bool
     skipped: bool
     conflict_with: tuple[int, int] | None  # [import, row] indexes of an earlier row
+    # How many identical rows came before it in its file: part of its identity (#155).
+    repeat: NonNegativeInt
 
 
 class ImportItem(_Strict):
@@ -248,6 +250,7 @@ def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
                 extra=r.extra,
                 amount=format_amount(r.amount_minor, units),
                 balance=format_amount(r.balance_minor, units),
+                repeat=repeat_of(b.account_id, _staged(r), r.hash),
                 entry=None if r.entry_id is None else entry_index[r.entry_id],
                 linked=r.linked,
                 skipped=r.skipped,
@@ -269,6 +272,10 @@ def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
             )
         )
     return items
+
+
+def _staged(r: ImportRow) -> StagedRow:
+    return StagedRow(r.date, r.value_date, r.label, r.extra, r.amount_minor, r.balance_minor)
 
 
 def _category_ref(c: Category) -> CategoryRef:
@@ -425,11 +432,9 @@ def _amount(text: str, currency: str, where: str) -> int:
 
 
 def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -> None:
-    """Hashes are made again with the new account ids, so a file already imported stays
-    imported. Each import stored only rows the earlier ones didn't have, so an account's
-    counter for identical rows runs over its imports, oldest first (#155)."""
+    """Hashes are made again with the new account ids and each row's `repeat`, so a file
+    already imported stays imported (#155)."""
     written: list[list[ImportRow]] = []
-    seen: dict[int, Counter[tuple[object, ...]]] = {}
     for i, item in enumerate(items):
         where = f"imports.{i}"
         account = db.scalar(select(Account).where(Account.name == item.account))
@@ -458,7 +463,6 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
             )
             for j, r in enumerate(item.rows)
         ]
-        hashes = row_hashes(account.id, staged, seen.setdefault(account.id, Counter()))
         closing = item.closing_balance
         batch = ImportBatch(
             account_id=account.id,
@@ -472,9 +476,15 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
             balance_id=balance_id,
             created_at=item.created_at,
         )
-        for j, (r, row, digest) in enumerate(zip(item.rows, staged, hashes, strict=True)):
-            if r.entry is not None and not 0 <= r.entry < len(entries):
-                raise InvalidImport(f"{where}.rows.{j}.entry: no entry {r.entry}.")
+        for j, (r, row) in enumerate(zip(item.rows, staged, strict=True)):
+            entry = None
+            if r.entry is not None:
+                entry = entries[r.entry] if 0 <= r.entry < len(entries) else None
+                # Undo deletes the entry a row made: it must be one on this account.
+                if entry is None or all(p.account_id != account.id for p in entry.postings):
+                    raise InvalidImport(
+                        f"{where}.rows.{j}.entry: not an entry on {account.name!r}."
+                    )
             batch.rows.append(
                 ImportRow(
                     position=j,
@@ -484,8 +494,8 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
                     extra=row.extra,
                     amount_minor=row.amount_minor,
                     balance_minor=row.balance_minor,
-                    hash=digest,
-                    entry_id=None if r.entry is None else entries[r.entry].id,
+                    hash=row_hash(account.id, row, r.repeat),
+                    entry_id=None if entry is None else entry.id,
                     linked=r.linked,
                     skipped=r.skipped,
                 )
