@@ -106,7 +106,7 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
   return (
     <>
       <tr className="border-t border-border">
-        <td className="py-2 pr-4 break-words">
+        <td className="py-2 pr-4 [overflow-wrap:anywhere]">
           {name}
           {category.hidden && <span className="ml-3 text-sm text-muted">{t("categories.hidden")}</span>}
         </td>
