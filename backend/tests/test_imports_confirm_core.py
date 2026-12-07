@@ -53,3 +53,11 @@ def test_a_transfer_needs_an_account_in_the_same_currency() -> None:
 def test_a_zero_row_is_refused() -> None:
     with pytest.raises(InvalidImport):
         form_for(0, BANK, Template.EXPENSE, GROCERIES)
+
+
+@pytest.mark.parametrize(
+    "template", [Template.ADJUSTMENT, Template.TRANSIT_OUT, Template.TRANSIT_IN]
+)
+def test_templates_a_row_cant_become_are_refused(template: Template) -> None:
+    with pytest.raises(InvalidImport, match="can't become"):
+        form_for(-1250, BANK, template, GROCERIES)

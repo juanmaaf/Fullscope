@@ -16,6 +16,7 @@ from fullscope.balances import routes as balances
 from fullscope.categories import routes as categories
 from fullscope.db import SessionLocal
 from fullscope.entries import routes as entries
+from fullscope.flags import routes as flags
 from fullscope.imports import routes as imports
 from fullscope.networth import routes as networth
 from fullscope.rates import routes as rates
@@ -43,6 +44,7 @@ app.include_router(accounts.router)
 app.include_router(balances.router)
 app.include_router(categories.router)
 app.include_router(entries.router)
+app.include_router(flags.router)
 app.include_router(imports.router)
 app.include_router(rates.router)
 app.include_router(rules.router)

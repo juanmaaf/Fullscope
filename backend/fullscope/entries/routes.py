@@ -26,8 +26,9 @@ class EntryIn(BaseModel):
     date: date
     note: str | None = None
     account_id: int  # a transfer's "from"
+    # Above 0; an adjustment's is signed: the change to the account's amount (#138).
     amount: str
-    category_id: int | None = None
+    category_id: int | None = None  # an adjustment's: None means Unexplained changes (117)
     to_account_id: int | None = None
     to_amount: str | None = None  # a transfer across currencies
 
@@ -76,16 +77,19 @@ def _money(minor: int, currency: str) -> str:
     return format_amount(minor, MINOR_UNITS[currency])
 
 
-def _row(entry: Entry) -> EntryRow:
+def _row(db: Session, entry: Entry) -> EntryRow:
     form = service.form_of_entry(entry)
     to = form.to_account
+    amount = form.amount_minor
+    if form.template == Template.ADJUSTMENT:  # shown as the change to the account (#138)
+        amount = service.to_posting(db, form.account.id, amount)
     return EntryRow(
         id=entry.id,
         template=form.template,
         date=entry.date,
         note=entry.note,
         account_id=form.account.id,
-        amount=_money(form.amount_minor, form.account.currency),
+        amount=_money(amount, form.account.currency),
         category_id=form.category_id,
         to_account_id=None if to is None else to.id,
         to_amount=None
@@ -112,7 +116,7 @@ def _out(db: Session, entry: Entry) -> EntryOut:
     texts = [
         BankText(label=label, extra=extra) for label, extra in imports.bank_texts(db, entry.id)
     ]
-    return EntryOut(**_row(entry).model_dump(), postings=postings, bank_texts=texts)
+    return EntryOut(**_row(db, entry).model_dump(), postings=postings, bank_texts=texts)
 
 
 def _draft(form: EntryIn) -> service.Draft:
@@ -146,7 +150,7 @@ def list_entries(
 ) -> EntryPage:
     """Newest first, a page at a time; `from` and `to` include their own dates."""
     entries, more = service.list_entries(db, account_id, start, end, offset)
-    return EntryPage(entries=[_row(e) for e in entries], more=more)
+    return EntryPage(entries=[_row(db, e) for e in entries], more=more)
 
 
 @router.get("/{entry_id}")

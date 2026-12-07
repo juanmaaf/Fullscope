@@ -131,11 +131,23 @@ def test_allocation_counts_money_in_transit_as_cash(s: Setup) -> None:
     )
 
 
-# 5. Savings' balance on 31 Mar has nothing in its gap, so it can't be flagged
-def test_the_receiving_account_has_nothing_before_the_money_arrives(s: Setup) -> None:
+# 5. Savings' balance on 31 Mar, before the money arrives, raises no flag
+def test_the_receiving_accounts_balance_before_the_money_arrives_is_not_flagged(
+    s: Setup,
+) -> None:
+    fees = s.client.post("/api/categories", json={"name": "Fees", "parent_code": "626"})
+    fee = {
+        "template": "expense",
+        "date": "2026-03-10",
+        "account_id": s.savings,
+        "amount": "100.00",
+        "category_id": fees.json()["id"],
+    }
+    assert s.client.post("/api/entries", json=fee).status_code == 201
+    path = f"/api/accounts/{s.savings}/balances/2026-03-31"
+    assert s.client.put(path, json={"amount": "900.00"}).status_code == 200
     split(s)
-    query = {"account_id": s.savings, "to": "2026-03-31"}
-    assert s.client.get("/api/entries", params=query).json()["entries"] == []
+    assert s.client.get("/api/flags").json() == []
 
 
 # 6. Undo either import deletes both entries and reopens the other import's row

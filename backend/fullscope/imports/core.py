@@ -56,6 +56,9 @@ def form_for(
     """
     if amount_minor == 0:
         raise InvalidImport("A row of 0 can't become an entry.")
+    # Adjustments and money in transit are made elsewhere, never chosen for a row (#138).
+    if template not in _MONEY_IN | _MONEY_OUT | {Template.TRANSFER}:
+        raise InvalidImport(f"A row can't become an entry of kind {template}.")
     money_in = amount_minor > 0
     if (template in _MONEY_IN and not money_in) or (template in _MONEY_OUT and money_in):
         side = "money in" if money_in else "money out"

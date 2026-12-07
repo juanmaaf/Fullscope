@@ -80,6 +80,8 @@ CATEGORY_PARENTS = {
 
 # Between the two dates of an own transfer (#138): a system account, so it holds no balances.
 TRANSIT = "572.TR"
+# The default counter-account of an adjustment (ADR-0017).
+UNEXPLAINED = "117"
 
 # One exchange account per currency: 135.<ISO 4217 code> (ADR-0021).
 EXCHANGE_PREFIX = "135."
