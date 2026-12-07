@@ -40,7 +40,8 @@
     "setupHint": "Cada arranque registra un código nuevo; usa el último:"
   },
   "accountType": {
-    "cash": "Efectivo",
+    "cash": "Cuenta bancaria",
+    "wallet": "Cartera (efectivo)",
     "investment": "Inversión",
     "property": "Inmueble",
     "pension": "Pensión",
@@ -69,6 +70,7 @@
   },
   "balances": {
     "balance": "Saldo",
+    "count": "Recuento",
     "amountOwed": "Importe adeudado",
     "date": "Fecha",
     "amountLabel": "{{label}} ({{currency}})",
@@ -77,6 +79,7 @@
     "confirmDelete": "¿Eliminar el saldo del {{date}}?",
     "title": "Saldos",
     "owedTitle": "Importes adeudados",
+    "countsTitle": "Recuentos",
     "notCounted": "Aún no se incluye"
   },
   "amount": {
@@ -396,6 +399,11 @@
     "hintOwed": "Un importe positivo sube lo que debes; uno negativo lo baja.",
     "countsAs": "Se anota como",
     "save": "Guardar ajuste"
+  },
+  "cashSpending": {
+    "title": "Gasto en efectivo",
+    "why": "Lo que bajaron los recuentos, menos el dinero que entró entre ellos. Un sobrante lo reduce.",
+    "between": "Recuento {{before}}, luego {{after}}"
   },
   "close": {
     "title": "Cierre de mes",

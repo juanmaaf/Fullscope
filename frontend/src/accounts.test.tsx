@@ -33,7 +33,7 @@ test("groups accounts into assets and liabilities, with type and currency", asyn
   stubApi([savings, mortgage]);
   render(<Accounts />, { wrapper: MemoryRouter });
   await screen.findByText("Savings");
-  expect(within(section("Assets")).getByText("Cash in EUR")).toBeTruthy();
+  expect(within(section("Assets")).getByText("Bank account in EUR")).toBeTruthy();
   expect(within(section("Liabilities")).getByText("Mortgage in EUR")).toBeTruthy();
 });
 
@@ -131,7 +131,7 @@ function renderHeader(changeResponse: Response, error = "") {
 test("the header names the account, its type and currency", () => {
   renderHeader(json(savings));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Savings");
-  expect(screen.getByText("Cash in EUR")).toBeTruthy();
+  expect(screen.getByText("Bank account in EUR")).toBeTruthy();
 });
 
 test("a cancelled delete deletes nothing", () => {

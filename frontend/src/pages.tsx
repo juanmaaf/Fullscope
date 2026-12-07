@@ -8,7 +8,7 @@ import { today, unreachable, useList } from "./api";
 import { Balances } from "./balances";
 import { Categories } from "./categories";
 import { EditEntry, EntryForm } from "./entries";
-import { Flags, type Flag } from "./flags";
+import { CashSpending, Flags, type Flag } from "./flags";
 import { ImportView } from "./imports";
 import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
@@ -112,6 +112,8 @@ export function AccountPage() {
   const [balanceChanges, setBalanceChanges] = useState(0);
   const account = accounts.find((a) => String(a.id) === id);
   if (account) {
+    // A wallet's balances are counts, and what they miss is cash spending, not gaps (#160).
+    const wallet = account.type === "wallet";
     return (
       <div className="flex flex-col gap-10">
         <AccountHeader account={account} error={error} onChange={change} />
@@ -121,8 +123,8 @@ export function AccountPage() {
         <Link to={`/journal?account=${account.id}`} className="self-start text-accent hover:underline">
           {t("journal.ofAccount")}
         </Link>
-        <Flags key={balanceChanges} account={account} />
-        <Balances account={account} onChange={() => setBalanceChanges((n) => n + 1)} />
+        {wallet ? <CashSpending key={balanceChanges} account={account} /> : <Flags key={balanceChanges} account={account} />}
+        <Balances account={account} count={wallet} onChange={() => setBalanceChanges((n) => n + 1)} />
       </div>
     );
   }

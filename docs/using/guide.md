@@ -8,7 +8,7 @@ An account is anything you own or owe, in one currency.
 
 | Type | Side |
 |---|---|
-| `cash`, `investment`, `property`, `pension`, `other_asset` | Asset: what you own |
+| `cash` (a bank account), `wallet` (physical cash), `investment`, `property`, `pension`, `other_asset` | Asset: what you own |
 | `loan`, `mortgage`, `credit_card`, `other_liability` | Liability: what you owe |
 
 Accounts lists each one with its latest balance. An account's page holds its balances and links to its entries.
@@ -16,6 +16,15 @@ Accounts lists each one with its latest balance. An account's page holds its bal
 ## Balances
 
 A balance is what an account held, or what you owed on it, at the end of a day. Record one from the account's page whenever you check your bank or a statement. A liability's balance is the amount owed, as a positive number.
+
+## Wallet
+
+A wallet is the cash you carry. Count it now and then and save the count as its balance; you don't record each coffee.
+
+- What the counts went down by, less the money that came in between, is cash spending. Fullscope works it out; a wallet never shows gaps to explain.
+- A withdrawal from the bank is a transfer to the wallet, so it isn't spending.
+- Cash you receive, such as a gift, is an income entry on the wallet; otherwise the next count reads it as less spending.
+- A bank account used for cash until now can become a wallet: edit its type. Its gaps turn into cash spending.
 
 ## Entries
 

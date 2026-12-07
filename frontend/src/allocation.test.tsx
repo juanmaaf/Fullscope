@@ -17,7 +17,7 @@ test("shows each side's groups with the API's values and shares", () => {
   }} />);
   const assets = screen.getByRole("list", { name: "Assets" });
   expect(within(assets).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-    "Cash€600.0060.0%Current, Savings",
+    "Bank account€600.0060.0%Current, Savings",
     "Investment€400.0040.0%Brokerage",
   ]);
   const liabilities = within(screen.getByRole("list", { name: "Liabilities" }));
