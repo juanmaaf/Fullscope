@@ -108,7 +108,8 @@ test("merging says how many budget limits go with the category", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const limits = [
     { category_id: 2, line: null, month: "2026-03", amount: "50.00" },
-    { category_id: 2, line: null, month: "2026-06", amount: null },
+    { category_id: 2, line: null, month: "2026-06", amount: "60.00" },
+    { category_id: 2, line: null, month: "2026-08", amount: null }, // a removal isn't a limit
     { category_id: 1, line: null, month: "2026-03", amount: "10.00" },
   ];
   vi.stubGlobal(

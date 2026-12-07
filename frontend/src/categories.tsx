@@ -92,10 +92,10 @@ function CategoryRow({ category, all, reload }: { category: Category; all: Categ
     if (!target) return;
     let question = t("categories.confirmMerge", { count: category.posting_count, from: name, into: categoryName(target) });
     // Its budget limits go with it (#181).
-    const limits: { category_id: number | null }[] = await fetch("/api/budgets/limits")
+    const limits: { category_id: number | null; amount: string | null }[] = await fetch("/api/budgets/limits")
       .then((response) => (response.ok ? response.json() : []))
       .catch(() => []);
-    const lost = limits.filter((limit) => limit.category_id === category.id).length;
+    const lost = limits.filter((limit) => limit.category_id === category.id && limit.amount !== null).length;
     if (lost > 0) question += ` ${t("categories.mergeLimits", { count: lost })}`;
     if (window.confirm(question)) await onChange(send("POST", `${path}/merge`, { into }));
   }

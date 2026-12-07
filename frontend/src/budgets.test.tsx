@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const row = { entry_id: 8, date: "2026-03-05", note: "Market", account_id: 1, category_id: 11, currency: "EUR", amount: "42.50", rate: null, base_amount: "42.50" };
+const row = { entry_id: 8, date: "2026-03-05", note: null, account_id: 1, category_id: 11, currency: "EUR", amount: "42.50", rate: null, base_amount: "42.50" };
 const march = {
   month: "2026-03",
   currency: "EUR",
@@ -74,7 +74,8 @@ test("a bar opens to the rows behind what was spent", async () => {
   stub();
   renderAt("/budgets?month=2026-03");
   const food = (await screen.findByText("€42.50 of €100.00")).closest("details")!;
-  expect(within(food).getByRole("link", { name: "Market" }).getAttribute("href")).toBe("/journal/8");
+  // Labelled by its own category, as on the income statement.
+  expect(within(food).getByRole("link", { name: "Food" }).getAttribute("href")).toBe("/journal/8");
   expect(within(food).getByText("Bank")).toBeTruthy();
   const cash = screen.getByText("€70.00 of €50.00").closest("details")!;
   expect(within(cash).getByText("Nothing spent this month.")).toBeTruthy();

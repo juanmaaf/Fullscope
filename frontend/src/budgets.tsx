@@ -58,6 +58,11 @@ export function BudgetsPage() {
     const category = categories.find((c) => c.id === bar.category_id);
     return category ? categoryName(category) : lineLabel(bar.line ?? "");
   };
+  // A row's own category, as the income statement shows it; else the bar's (cash spending).
+  const rowLabel = (row: StatementRow, bar: Bar) => {
+    const category = categories.find((c) => c.id === row.category_id);
+    return category ? categoryName(category) : label(bar);
+  };
   const within = shown ? shown.bars.filter((bar) => Number(bar.over) === 0).length : 0;
 
   return (
@@ -97,7 +102,7 @@ export function BudgetsPage() {
           <ul aria-label={t("budgets.title")} className="flex flex-col">
             {shown.bars.map((bar) => (
               <li key={`${bar.category_id}-${bar.line}`}>
-                <BarRow bar={bar} label={label(bar)} currency={shown.currency} accounts={accounts} />
+                <BarRow bar={bar} label={label(bar)} rowLabel={(row) => rowLabel(row, bar)} currency={shown.currency} accounts={accounts} />
               </li>
             ))}
           </ul>
@@ -107,10 +112,10 @@ export function BudgetsPage() {
   );
 }
 
-type BarProps = { bar: Bar; label: string; currency: string; accounts: { id: number; name: string }[] };
+type BarProps = { bar: Bar; label: string; rowLabel: (row: StatementRow) => string; currency: string; accounts: { id: number; name: string }[] };
 
 // Spent against the limit; opens to the rows behind spent, as the income statement shows them.
-function BarRow({ bar, label, currency, accounts }: BarProps) {
+function BarRow({ bar, label, rowLabel, currency, accounts }: BarProps) {
   const { t } = useTranslation();
   const limit = Number(bar.limit);
   const over = Number(bar.over) > 0;
@@ -143,7 +148,7 @@ function BarRow({ bar, label, currency, accounts }: BarProps) {
       {bar.rows.length === 0 ? (
         <p className="mb-3 pl-5 text-sm text-muted">{t("budgets.noRows")}</p>
       ) : (
-        <StatementRows rows={bar.rows} label={() => label} currency={currency} accounts={accounts} />
+        <StatementRows rows={bar.rows} label={rowLabel} currency={currency} accounts={accounts} />
       )}
     </details>
   );
