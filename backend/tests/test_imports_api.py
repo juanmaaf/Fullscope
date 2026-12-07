@@ -10,6 +10,8 @@ from fullscope.main import app
 from tests.fake_caixabank import movement, xlsx
 from tests.fake_inversis import html
 from tests.fake_inversis import movement as inversis_movement
+from tests.fake_revolut import csv as revolut_csv
+from tests.fake_revolut import movement as revolut_movement
 
 # Newest first, as the bank exports it: 100 in, then 10 and 20 out.
 MARCH = [
@@ -223,3 +225,56 @@ def test_the_same_inversis_file_twice_adds_nothing(signed_in: TestClient) -> Non
 
 def test_an_inversis_file_sent_as_caixabank_is_422(signed_in: TestClient) -> None:
     assert send(signed_in, account(signed_in), INVERSIS_MARCH).status_code == 422
+
+
+# Revolut (#179)
+REVOLUT_MARCH = revolut_csv(
+    [
+        revolut_movement(
+            "2026-03-02 9:00:00", kind="TOPUP", description="Top-up", amount="100", balance="100"
+        ),
+        revolut_movement(
+            "2026-03-03 18:30:00",
+            kind="ATM",
+            description="Fake ATM",
+            amount="-50.00",
+            fee="1.50",
+            balance="48.50",
+        ),
+    ]
+)
+
+
+def send_revolut(client: TestClient, account_id: int) -> httpx2.Response:
+    url = f"/api/accounts/{account_id}/imports?source=revolut"
+    return client.post(url, content=REVOLUT_MARCH)
+
+
+def test_a_revolut_fee_stages_as_its_own_row(signed_in: TestClient) -> None:
+    response = send_revolut(signed_in, account(signed_in))
+    assert response.status_code == 201
+    batch = response.json()["batch"]
+    assert (batch["source"], batch["balance_misses"]) == ("revolut", [])
+    rows = detail(signed_in, batch["id"])["rows"]
+    assert [(r["date"], r["label"], r["amount"], r["balance"]) for r in rows] == [
+        ("2026-03-02", "Top-up", "100.00", "100.00"),
+        ("2026-03-03", "Fake ATM", "-50.00", "50.00"),
+        ("2026-03-03", "Fee", "-1.50", "48.50"),
+    ]
+
+
+def test_the_same_revolut_file_twice_adds_nothing(signed_in: TestClient) -> None:
+    wallet = account(signed_in)
+    send_revolut(signed_in, wallet)
+    body = send_revolut(signed_in, wallet).json()
+    assert body == {"batch": None, "new": 0, "already_imported": 3, "conflicts": 0}
+
+
+def test_a_revolut_top_up_matches_a_bank_outflow_as_an_own_transfer(
+    signed_in: TestClient,
+) -> None:
+    bank, revolut = account(signed_in, name="Bank"), account(signed_in, name="Revolut")
+    upload(signed_in, bank, [movement("01/03/2026", expense=100, balance=900, label="TO REVOLUT")])
+    top_up = detail(signed_in, send_revolut(signed_in, revolut).json()["batch"]["id"])["rows"][0]
+    suggestion = top_up["suggestion"]
+    assert (suggestion["source"], suggestion["to_account_id"]) == ("transfer_match", bank)

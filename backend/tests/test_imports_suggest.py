@@ -50,6 +50,12 @@ def test_a_built_in_rule_beats_last_time() -> None:
     )
 
 
+def test_a_revolut_fee_row_is_suggested_as_bank_fees() -> None:
+    assert pick("Fee", amount=-150, extra="Fake ATM") == Suggestion(
+        Template.EXPENSE, FEES.id, None, "built_in", None, "FEE"
+    )
+
+
 def test_last_time_when_no_rule_matches() -> None:
     last = Last(Template.EXPENSE, GROCERIES, None)
     assert pick("SHOP FAKE", last=last) == Suggestion(
@@ -136,6 +142,7 @@ def test_the_built_in_list() -> None:
     assert BUILT_IN == (
         ("NOMINA", "salary"),
         ("COMISION", "bank_fees"),
+        ("FEE", "bank_fees"),
         ("INTERESES", "interest"),
         ("IBI", "local_taxes"),
     )

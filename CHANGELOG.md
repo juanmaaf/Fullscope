@@ -7,6 +7,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Added
 
 - Import MyInvestor's cash account, exported from inversis.com; the import form asks which bank the file is from (#178).
+- Import Revolut's account statement (CSV in English); a fee comes in as its own row (#179).
 
 ## [0.5.0] - 2026-12-07
 

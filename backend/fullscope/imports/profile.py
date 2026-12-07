@@ -14,6 +14,7 @@ from fullscope.imports.mask import mask
 MAX_DECIMALS = 2
 _DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 _SPANISH_NUMBER = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?")
+_PLAIN_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,13 @@ class Cells:
             raise self.error(column, "expected a number like 1.234,56")
         return self._checked(column, Decimal(text.replace(".", "").replace(",", ".")))
 
+    def plain_number(self, column: str) -> Decimal:
+        """A number written as text with a dot for decimals: `-4.50`, `20`, `0`."""
+        text = self.text(column)
+        if _PLAIN_NUMBER.fullmatch(text) is None:
+            raise self.error(column, "expected a number like -4.50")
+        return self._checked(column, Decimal(text))
+
     def dmy_date(self, column: str) -> date:
         """A dd/mm/yyyy text date."""
         match = _DMY.fullmatch(self.text(column))
@@ -101,4 +109,5 @@ class Profile:
     columns: frozenset[str]  # header names that identify the header row; all must be there
     currency_column: str | None  # None: the file has none, the account's applies
     newest_first: bool
-    row: Callable[[Cells], Row | None]  # None: a line that isn't a movement
+    rows: Callable[[Cells], list[Row]]  # a file line's movements; [] for a line that isn't one
+    no_header: str = "No row has the expected column names."

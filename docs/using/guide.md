@@ -71,6 +71,7 @@ Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and
 
 * CaixaBank: the detailed period export (`.xls`).
 * MyInvestor's cash account: on inversis.com, Cuentas > Corriente > Movimientos, exported to Excel (`.xls`). Fund purchases come in as money out; confirm each as a transfer to the fund's account.
+* Revolut: the account statement as a CSV in English, from the app or the web. Only completed movements are read; a fee becomes its own row, suggested as Bank fees.
 
 1. Under Imports, choose the account, the bank and the file. Rows imported before are skipped; the file itself isn't kept.
 2. Review each row: its kind of entry and category are suggested, with the reason. Confirm or skip it.

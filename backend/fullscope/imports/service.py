@@ -31,6 +31,7 @@ from fullscope.imports.inversis import INVERSIS
 from fullscope.imports.match import Leg, match, pairs_for
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.read import read
+from fullscope.imports.revolut import REVOLUT
 from fullscope.imports.suggest import CategoryRef, Last, Rule, Suggestion, suggest
 from fullscope.journal.chart import CATEGORY_PARENTS, Kind
 from fullscope.journal.core import InvalidEntry
@@ -38,7 +39,7 @@ from fullscope.journal.models import Entry
 from fullscope.money.currencies import MINOR_UNITS
 from fullscope.rules.service import list_rules
 
-SOURCES = {"caixabank": CAIXABANK, "inversis": INVERSIS}
+SOURCES = {"caixabank": CAIXABANK, "inversis": INVERSIS, "revolut": REVOLUT}
 
 
 class NotFound(Exception):
