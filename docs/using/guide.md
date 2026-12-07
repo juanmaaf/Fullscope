@@ -108,6 +108,16 @@ Income statement shows one month: what came in, what went out and what you saved
 - A wallet's cash spending and a vehicle's depreciation count in the month of the later count or value.
 - Each foreign amount uses the rate on its own date; one with no rate yet is left out and named.
 
+## Budgets
+
+Budgets shows each monthly limit against what you spent that month, as the income statement counts it ([ADR-0023](../adr/0023-budgets-monthly-limits-valid-until-changed.md)). Open a bar to see the entries behind it.
+
+- Set a limit on an expense line, on cash spending or on an expense category. It holds every month until you change or remove it.
+- The current month shows a pace marker: the share of the limit the days so far allow.
+- Refunds lower what you spent. Nothing carries over to the next month.
+- A yearly bill overshoots its month: give it its own category with no limit.
+- Merging a category deletes its limits; hiding it keeps them.
+
 ## Export and restore
 
 Settings → Export saves all your data to one JSON file, imports, rules and the closed month included. Import loads such a file into an empty Fullscope. Format: [export format](export-format.md).

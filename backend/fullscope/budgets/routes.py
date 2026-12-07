@@ -33,6 +33,7 @@ class BarOut(BaseModel):
     limit: str
     spent: str  # net of refunds
     over: str  # spent past the limit, "0.00" within it
+    left: str  # the limit not yet spent, "0.00" past it
     pace: str | None  # the current month only: the day's share of the limit
     rows: list[RowOut]  # behind spent, as in the income statement
 
@@ -72,6 +73,7 @@ def _bar(bar: core.Bar, base: str) -> BarOut:
         limit=_money(bar.limit_minor, base),
         spent=_money(bar.spent_minor, base),
         over=_money(bar.over_minor, base),
+        left=_money(bar.left_minor, base),
         pace=None if bar.pace_minor is None else _money(bar.pace_minor, base),
         rows=[row_out(row, base) for row in bar.rows],
     )

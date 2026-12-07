@@ -25,7 +25,8 @@
     "journal": "Diario",
     "imports": "Importaciones",
     "close": "Cierre de mes",
-    "statement": "Cuenta de resultados"
+    "statement": "Cuenta de resultados",
+    "budgets": "Presupuestos"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -217,6 +218,9 @@
     "confirmMerge_one": "¿Pasar {{count}} movimiento de {{from}} a {{into}} y eliminar {{from}}?",
     "confirmMerge_many": "¿Pasar {{count}} movimientos de {{from}} a {{into}} y eliminar {{from}}?",
     "confirmMerge_other": "¿Pasar {{count}} movimientos de {{from}} a {{into}} y eliminar {{from}}?",
+    "mergeLimits_one": "También se borra su límite de presupuesto.",
+    "mergeLimits_many": "También se borran sus {{count}} límites de presupuesto.",
+    "mergeLimits_other": "También se borran sus {{count}} límites de presupuesto.",
     "confirmDelete": "¿Eliminar {{name}}?"
   },
   "rules": {
@@ -438,6 +442,30 @@
     "expenses": "Gastos",
     "totalIncome": "Total de ingresos",
     "totalExpenses": "Total de gastos"
+  },
+  "budgets": {
+    "title": "Presupuestos",
+    "within_one": "Dentro del presupuesto en {{within}} de {{count}} límite",
+    "within_many": "Dentro del presupuesto en {{within}} de {{count}} límites",
+    "within_other": "Dentro del presupuesto en {{within}} de {{count}} límites",
+    "empty": "Sin límites en {{month}}.",
+    "spentOf": "{{spent}} de {{limit}}",
+    "left": "Quedan {{amount}}",
+    "over": "Te has pasado {{amount}}",
+    "pace": "Ritmo hasta hoy: {{amount}}",
+    "noRows": "Nada gastado este mes.",
+    "setTitle": "Poner un límite",
+    "target": "Para",
+    "choose": "Elige una partida o categoría",
+    "lines": "Partidas",
+    "categories": "Categorías",
+    "from": "Desde",
+    "amount": "Límite mensual",
+    "save": "Guardar límite",
+    "remove": "Quitar desde este mes",
+    "hint": "Un límite se mantiene cada mes hasta que lo cambies o lo quites.",
+    "saved": "Límite guardado desde {{month}}.",
+    "removed": "Límite quitado desde {{month}}."
   },
   "close": {
     "title": "Cierre de mes",

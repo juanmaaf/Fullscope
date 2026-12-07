@@ -35,10 +35,11 @@ def test_a_limit_shows_spent_over_and_the_rows_behind_it(book: Budgets) -> None:
         "amount": "100.00",
     }
     [bar] = book.bars("2026-03")
-    assert {k: bar[k] for k in ("limit", "spent", "over", "pace")} == {
+    assert {k: bar[k] for k in ("limit", "spent", "over", "left", "pace")} == {
         "limit": "100.00",
         "spent": "120.00",
         "over": "20.00",
+        "left": "0.00",
         "pace": None,
     }
     assert [(r["date"], r["base_amount"]) for r in bar["rows"]] == [("2026-03-05", "120.00")]
