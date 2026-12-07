@@ -118,10 +118,10 @@ def test_a_tie_gives_no_suggestion_and_asks_to_choose(s: Setup) -> None:
     assert bank.row()["several_pairs"] is True
 
 
-# 6. Two rows make one transfer entry, dated on the outflow's day
-def test_confirming_a_pair_of_rows_makes_one_transfer_on_the_outflow_day(s: Setup) -> None:
+# 6. Two rows on the same day make one transfer entry (other days: test_transit.py)
+def test_confirming_a_same_day_pair_of_rows_makes_one_transfer(s: Setup) -> None:
     bank = Import(s.client, s.bank, out("04/03/2026", 50))
-    savings = Import(s.client, s.savings, into("06/03/2026", 50))
+    savings = Import(s.client, s.savings, into("04/03/2026", 50))
     before = net_worth(s.client, "2026-03-31")
     received = savings.row()
     response = savings.confirm(transfer(received, s.bank, pair_row_id=bank.row()["id"]))
