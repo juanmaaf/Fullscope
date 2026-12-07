@@ -227,7 +227,7 @@ def test_merging_a_category_asks_when_it_moves_closed_postings(
 ) -> None:
     old = category_with_posting(book, on)
     closed(book)
-    response = book.client.post(f"/api/categories/{old}/merge", json={"into_id": book.shopping})
+    response = book.client.post(f"/api/categories/{old}/merge", json={"into": book.shopping})
     assert asks(response) is asked
 
 

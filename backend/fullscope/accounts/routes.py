@@ -103,8 +103,8 @@ def update_account(account_id: int, change: AccountChange, db: Db) -> AccountOut
 
 
 @router.delete("/{account_id}", status_code=204)
-def delete_account(account_id: int, db: Db) -> None:
+def delete_account(account_id: int, db: Db, confirm_closed: bool = False) -> None:
     try:
-        service.delete_account(db, account_id)
+        service.delete_account(db, account_id, confirm_closed)
     except (service.NotFound, service.HasEntries) as e:
         raise _http_error(e) from e

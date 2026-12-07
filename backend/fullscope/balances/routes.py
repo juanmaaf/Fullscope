@@ -50,18 +50,22 @@ def list_balances(account_id: int, db: Db) -> list[BalanceOut]:
 
 
 @router.put("/{on}")
-def record_balance(account_id: int, on: date, form: BalanceIn, db: Db) -> BalanceOut:
+def record_balance(
+    account_id: int, on: date, form: BalanceIn, db: Db, confirm_closed: bool = False
+) -> BalanceOut:
     currency = _currency(db, account_id)
     try:
-        return _out(service.record_balance(db, account_id, on, form.amount), currency)
+        return _out(
+            service.record_balance(db, account_id, on, form.amount, confirm_closed), currency
+        )
     except InvalidAmount as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.delete("/{on}", status_code=204)
-def delete_balance(account_id: int, on: date, db: Db) -> None:
+def delete_balance(account_id: int, on: date, db: Db, confirm_closed: bool = False) -> None:
     _currency(db, account_id)
     try:
-        service.delete_balance(db, account_id, on)
+        service.delete_balance(db, account_id, on, confirm_closed)
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
