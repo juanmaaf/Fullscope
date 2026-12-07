@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-07
 decision-makers: Juanma
 ---
@@ -23,7 +23,7 @@ No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.m
 
 ## Decision Outcome
 
-Recommended option: "B. Monthly limits on expense categories or PGC parents, valid until changed", because it is a few limits set once, and spending is the figure the income statement already shows, so every bar is traceable to its postings. Pending Juanma's decision.
+Chosen option: "B. Monthly limits on expense categories or PGC parents, valid until changed", because it is a few limits set once, and spending is the figure the income statement already shows, so every bar is traceable to its postings.
 
 ### Consequences
 

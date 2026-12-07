@@ -31,4 +31,4 @@
 | [0020](0020-rounding-computed-postings.md) | Rounding computed postings: round once, half away from zero, derive the rest by subtraction | accepted |
 | [0021](0021-currency-translation-in-statements.md) | Currency translation in statements: balances at the date's rate, flows at their own date's rate, differences in equity | accepted |
 | [0022](0022-vehicle-depreciation-from-recorded-values.md) | Vehicle depreciation: a vehicle's recorded values, their fall as an expense | accepted |
-| [0023](0023-budgets-monthly-limits-valid-until-changed.md) | Budgets: monthly limits on expense categories or PGC parents, valid until changed | proposed |
+| [0023](0023-budgets-monthly-limits-valid-until-changed.md) | Budgets: monthly limits on expense categories or PGC parents, valid until changed | accepted |
