@@ -82,7 +82,7 @@ Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and
 - **Rules:** Settings → Rules sets the text a bank row must contain to get a category. The first matching rule wins.
 - **Own transfers:** an outflow and an inflow of the same amount between your accounts, 0 to 4 days apart, are suggested as one transfer, so nothing counts twice.
 - **Money in transit:** when the two days differ, the transfer becomes two entries through "Money in transit", which net worth shows as its own line until the money arrives.
-- **Undo:** undoing an import deletes the entries and the balance it created, and puts back any balance of yours it replaced, unless you changed it since.
+- **Undo:** undoing an import deletes the entries and the balance it created, and puts back a balance of yours it replaced on an earlier day, unless you changed it since.
 
 ## Gaps to explain
 
