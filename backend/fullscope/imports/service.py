@@ -5,7 +5,7 @@ The file is parsed in memory and never stored.
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.categories.models import Category
+from fullscope.closing import service as month_close
 from fullscope.entries import service as entries
 from fullscope.entries.core import TRANSIT_TEMPLATES, AccountRef, Form, Template, check_form
 from fullscope.imports.caixabank import CAIXABANK
@@ -191,14 +192,19 @@ def _open(row: ImportRow) -> None:
         raise InvalidImport(f"Row {row.id} is already confirmed or skipped.")
 
 
-def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatch:
+def confirm(
+    db: Session, batch_id: int, choices: Sequence[Choice], confirmed: bool = False
+) -> ImportBatch:
     """Each chosen row becomes an entry on its operation date.
 
-    All or none: on an error nothing is committed, and the request's session rolls back.
+    All or none: on an error nothing is committed, and the request's session rolls back. A
+    new entry dated in a closed month, or the other row of a pair, needs the user's
+    confirmation (#139); linking to an existing entry changes no figure.
     """
     batch = get_batch(db, batch_id)
     account = _ref(db, batch.account_id)
     rows = _rows(batch, [choice.row_id for choice in choices])
+    touched: list[date] = []
     for row, choice in zip(rows, choices, strict=True):
         _open(row)
         try:
@@ -210,6 +216,7 @@ def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatc
             check_form(form)
             entries.check_category(db, form)
             pair = _pair_row(db, row, choice)
+            touched += [row.date] if pair is None else [row.date, pair.date]
             if pair is not None and pair.date != row.date:
                 _in_transit(db, form, row, pair)
                 continue
@@ -220,6 +227,7 @@ def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatc
         row.entry_id, row.linked = entry.id, False
         if pair is not None:
             pair.entry_id, pair.linked = entry.id, True
+    month_close.check_open(db, touched, confirmed)
     db.commit()
     return batch
 
@@ -308,7 +316,9 @@ def skip(db: Session, batch_id: int, row_ids: Sequence[int], skipped: bool) -> I
     return batch
 
 
-def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance:
+def record_closing_balance(
+    db: Session, batch_id: int, replace: bool, confirmed: bool = False
+) -> Balance:
     """The file's last balance becomes the account's balance on the import's last date."""
     batch = get_batch(db, batch_id)
     closing = batch.closing_balance_minor
@@ -317,6 +327,7 @@ def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance
             "This file's closing balance isn't clear from its last day: enter it by hand."
         )
     on = batch.last_date
+    month_close.check_open(db, [on], confirmed)  # #139
     balance = db.scalar(
         select(Balance).where(Balance.account_id == batch.account_id, Balance.date == on)
     )
@@ -340,14 +351,16 @@ def record_closing_balance(db: Session, batch_id: int, replace: bool) -> Balance
     return balance
 
 
-def undo(db: Session, batch_id: int) -> None:
+def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
     """Delete the batch with the entries its rows created and the balance record it created.
 
     An entry a row only linked to stays (#137). An entry another import's row still links to
     stays too, and that row takes it over, so undoing that import later removes it. The two
-    halves of money in transit are the exception: both go (#138).
+    halves of money in transit are the exception: both go (#138). Any of these dated in a
+    closed month needs the user's confirmation (#139).
     """
     batch = get_batch(db, batch_id)
+    month_close.check_open(db, _undo_dates(db, batch), confirmed)
     for row in batch.rows:
         if row.entry_id is None:
             continue
@@ -373,6 +386,19 @@ def undo(db: Session, batch_id: int) -> None:
         db.delete(db.get_one(Balance, batch.balance_id))
     db.delete(batch)
     db.commit()
+
+
+def _undo_dates(db: Session, batch: ImportBatch) -> list[date]:
+    """The dates undo may change: each entry a row links to (both halves of money in transit),
+    and the balance the import recorded."""
+    dates: list[date] = []
+    for row in batch.rows:
+        if row.entry_id is not None:
+            entry = db.get_one(Entry, row.entry_id)
+            dates += [half.date for half in entries.halves(db, entry)]
+    if batch.balance_id is not None:
+        dates.append(db.get_one(Balance, batch.balance_id).date)
+    return dates
 
 
 def bank_texts(db: Session, entry_id: int) -> list[tuple[str, str]]:

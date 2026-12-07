@@ -244,9 +244,9 @@ def _changed(db: Session, change: Callable[[], ImportBatch]) -> BatchDetail:
 
 
 @router.post("/api/imports/{batch_id}/confirm")
-def confirm(batch_id: int, form: ConfirmIn, db: Db) -> BatchDetail:
+def confirm(batch_id: int, form: ConfirmIn, db: Db, confirm_closed: bool = False) -> BatchDetail:
     choices = [service.Choice(**choice.model_dump()) for choice in form.rows]
-    return _changed(db, lambda: service.confirm(db, batch_id, choices))
+    return _changed(db, lambda: service.confirm(db, batch_id, choices, confirm_closed))
 
 
 @router.post("/api/imports/{batch_id}/skip")
@@ -271,13 +271,15 @@ def pairs(batch_id: int, row_id: int, db: Db) -> list[PairOut]:
 
 
 @router.put("/api/imports/{batch_id}/closing-balance")
-def closing_balance(batch_id: int, form: ClosingBalanceIn, db: Db) -> ClosingBalanceOut:
+def closing_balance(
+    batch_id: int, form: ClosingBalanceIn, db: Db, confirm_closed: bool = False
+) -> ClosingBalanceOut:
     try:
         units = _units(db, service.get_batch(db, batch_id))
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     try:
-        balance = service.record_closing_balance(db, batch_id, form.replace)
+        balance = service.record_closing_balance(db, batch_id, form.replace, confirm_closed)
     except InvalidImport as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     except service.BalanceConflict as e:
@@ -291,9 +293,9 @@ def closing_balance(batch_id: int, form: ClosingBalanceIn, db: Db) -> ClosingBal
 
 
 @router.delete("/api/imports/{batch_id}", status_code=204)
-def undo(batch_id: int, db: Db) -> None:
+def undo(batch_id: int, db: Db, confirm_closed: bool = False) -> None:
     """Delete the import with the entries it created and the balance record it created."""
     try:
-        service.undo(db, batch_id)
+        service.undo(db, batch_id, confirm_closed)
     except service.NotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e

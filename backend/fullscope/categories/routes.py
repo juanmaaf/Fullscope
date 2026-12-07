@@ -78,10 +78,12 @@ def create_category(form: CategoryIn, db: Db) -> CategoryOut:
 
 
 @router.patch("/{category_id}")
-def update_category(category_id: int, change: CategoryChange, db: Db) -> CategoryOut:
+def update_category(
+    category_id: int, change: CategoryChange, db: Db, confirm_closed: bool = False
+) -> CategoryOut:
     try:
         category = service.update_category(
-            db, category_id, change.name, change.parent_code, change.hidden
+            db, category_id, change.name, change.parent_code, change.hidden, confirm_closed
         )
     except Errors as e:
         raise _http_error(e) from e
@@ -89,9 +91,9 @@ def update_category(category_id: int, change: CategoryChange, db: Db) -> Categor
 
 
 @router.post("/{category_id}/merge", status_code=204)
-def merge_category(category_id: int, form: MergeIn, db: Db) -> None:
+def merge_category(category_id: int, form: MergeIn, db: Db, confirm_closed: bool = False) -> None:
     try:
-        service.merge_category(db, category_id, form.into)
+        service.merge_category(db, category_id, form.into, confirm_closed)
     except Errors as e:
         raise _http_error(e) from e
 

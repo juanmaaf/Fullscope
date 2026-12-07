@@ -4,8 +4,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from fullscope import settings
@@ -14,6 +14,8 @@ from fullscope.auth import routes as auth
 from fullscope.auth import service as auth_service
 from fullscope.balances import routes as balances
 from fullscope.categories import routes as categories
+from fullscope.closing import routes as closing
+from fullscope.closing.core import ClosedMonth
 from fullscope.db import SessionLocal
 from fullscope.entries import routes as entries
 from fullscope.flags import routes as flags
@@ -39,8 +41,18 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(ClosedMonth)
+async def closed_month(_request: Request, e: ClosedMonth) -> JSONResponse:
+    """Any guarded write that touches a closed month without ?confirm_closed=true (#139)."""
+    detail = {"code": "closed_month", "closed_through": e.closed_through.isoformat()}
+    return JSONResponse(status_code=409, content={"detail": detail})
+
+
 app.include_router(auth.router)
 app.include_router(accounts.router)
+app.include_router(closing.router)
 app.include_router(balances.router)
 app.include_router(categories.router)
 app.include_router(entries.router)

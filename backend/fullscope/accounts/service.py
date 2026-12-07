@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from fullscope.accounts.core import AccountType, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
-from fullscope.journal.models import Posting
+from fullscope.closing import service as closing
+from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 from fullscope.networth.core import latest_on_or_before
 
@@ -79,12 +80,18 @@ def _get(db: Session, account_id: int) -> Account:
 
 
 def update_account(
-    db: Session, account_id: int, name: str | None, account_type: AccountType | None
+    db: Session,
+    account_id: int,
+    name: str | None,
+    account_type: AccountType | None,
+    confirmed: bool = False,
 ) -> Account:
     """Change the name or type.
 
     The currency is fixed, and with balances or entries recorded so is the kind: both give
-    the recorded amounts their meaning (1000 held must not become 1000 owed).
+    the recorded amounts their meaning (1000 held must not become 1000 owed). A new type
+    changes allocation and which gaps are flagged, so with records in a closed month it needs
+    the user's confirmation (#139).
     """
     account = _get(db, account_id)
     if name is not None:
@@ -97,13 +104,26 @@ def update_account(
                 "This account has balances or entries, so it can't switch between asset"
                 " and liability."
             )
+        if account_type != account.type:
+            closing.check_open(db, _record_dates(db, account_id), confirmed)
         account.type = account_type
     db.commit()
     return account
 
 
-def delete_account(db: Session, account_id: int) -> None:
+def _record_dates(db: Session, account_id: int) -> list[date]:
+    """The dates of the account's balances and entries."""
+    balances = select(Balance.date).where(Balance.account_id == account_id)
+    entries = select(Entry.date).join(Posting).where(Posting.account_id == account_id)
+    return list(db.scalars(balances)) + list(db.scalars(entries))
+
+
+def delete_account(db: Session, account_id: int, confirmed: bool = False) -> None:
+    """Its balances go with it, so a closed one needs the user's confirmation (#139)."""
     if _has_entries(db, account_id):
         raise HasEntries("This account has entries: delete them first.")
-    db.delete(_get(db, account_id))
+    account = _get(db, account_id)
+    balance_dates = db.scalars(select(Balance.date).where(Balance.account_id == account_id))
+    closing.check_open(db, balance_dates, confirmed)
+    db.delete(account)
     db.commit()
