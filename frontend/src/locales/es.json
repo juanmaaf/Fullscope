@@ -72,7 +72,7 @@
     "notFound": "No se encuentra la cuenta",
     "toAccounts": "Ir a Cuentas",
     "people": "Saldos con personas",
-    "noPeople": "Aún nadie. Añade una persona para llevar lo que prestas y debes.",
+    "noPeople": "Aún nadie. Añade una persona para llevar la cuenta de lo que prestas y debes.",
     "owesYouOn": "te debe, {{date}}",
     "youOweOn": "le debes, {{date}}",
     "settledOn": "en paz, {{date}}"

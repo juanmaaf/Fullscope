@@ -111,3 +111,27 @@ def test_a_recorded_balance_that_misses_the_entries_is_flagged(book: Book) -> No
     book.expense(ana, "2026-03-05", "25.00")
     book.balance(ana, "2026-03-10", "-20.00")  # "Ana says it's 20"
     assert [f["amount"] for f in book.flags(ana)] == ["5.00"]
+
+
+def listed(book: Book, name: str, on: str = "2026-03-31") -> Any:
+    got = book.client.get("/api/accounts", params={"on": on}).json()
+    return next(a["latest_balance"] for a in got if a["name"] == name)
+
+
+# Accounts lists what a person owes now, entries included, as net worth counts it
+def test_the_list_counts_entries_with_no_balance(book: Book) -> None:
+    bank = book.account()
+    ana = book.account("Ana", "person")
+    book.entry(
+        template="transfer", date="2026-03-02", account_id=bank, to_account_id=ana, amount="30.00"
+    )
+    assert listed(book, "Ana") == {"date": "2026-03-02", "amount": "30.00"}
+    assert listed(book, "Ana", on="2026-03-01") is None
+
+
+def test_the_list_counts_entries_after_a_balance(book: Book) -> None:
+    bea = book.account("Bea", "person")
+    book.balance(bea, "2026-03-01", "0.00")
+    book.expense(bea, "2026-03-05", "25.00")
+    assert listed(book, "Bea") == {"date": "2026-03-05", "amount": "-25.00"}
+    assert listed(book, "Bea", on="2026-03-04") == {"date": "2026-03-01", "amount": "0.00"}
