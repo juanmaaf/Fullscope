@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { ClosePage } from "./close";
+import { StatementPage } from "./statement";
 import { Layout } from "./layout";
 import { Wordmark } from "./logo";
 import { Imports } from "./imports";
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="imports" element={<Imports />} />
             <Route path="imports/:id" element={<ImportPage />} />
             <Route path="close" element={<ClosePage />} />
+            <Route path="statement" element={<StatementPage />} />
             <Route path="rates" element={<RatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/categories" element={<CategoriesPage />} />

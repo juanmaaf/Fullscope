@@ -23,6 +23,7 @@ from fullscope.imports import routes as imports
 from fullscope.networth import routes as networth
 from fullscope.rates import routes as rates
 from fullscope.rules import routes as rules
+from fullscope.statement import routes as statement
 from fullscope.transfer import routes as transfer
 
 
@@ -61,6 +62,7 @@ app.include_router(flags.wallet_router)
 app.include_router(imports.router)
 app.include_router(rates.router)
 app.include_router(rules.router)
+app.include_router(statement.router)
 app.include_router(networth.router)
 app.include_router(networth.allocation_router)
 app.include_router(transfer.router)

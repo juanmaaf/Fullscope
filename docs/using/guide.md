@@ -86,6 +86,14 @@ Once a month's gaps are explained, close it on the Month close page ([ADR-0017](
 - Anything dated in a closed month asks before it's saved: entries, balances, imports, category merges and moves, and deleting or retyping an account.
 - Reopen the last closed month, or every month, from the same page. Exchange rates aren't locked.
 
+## Income statement
+
+Income statement shows one month: what came in, what went out and what you saved, by the lines your categories sit on, plus lines Fullscope works out, such as cash spending. Open a line to see the entries behind it.
+
+- Transfers between your accounts, adjustments to Unexplained changes and changes in an investment's value don't count.
+- A wallet's cash spending counts in the month of the later count.
+- Each foreign amount uses the rate on its own date; one with no rate yet is left out and named.
+
 ## Export and restore
 
 Settings → Export saves all your data to one JSON file, imports, rules and the closed month included. Import loads such a file into an empty Fullscope. Format: [export format](export-format.md).
