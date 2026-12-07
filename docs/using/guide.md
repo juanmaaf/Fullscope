@@ -67,9 +67,12 @@ They follow the Spanish chart of accounts, the Plan General de Contabilidad (PGC
 
 ## Imports and rules
 
-Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and-broker-files.md)). Today it reads the CaixaBank detailed period export (`.xls`).
+Imports turn a bank file into entries ([ADR-0019](../adr/0019-importing-bank-and-broker-files.md)). It reads:
 
-1. Under Imports, choose the account and the file. Rows imported before are skipped; the file itself isn't kept.
+* CaixaBank: the detailed period export (`.xls`).
+* MyInvestor's cash account: on inversis.com, Cuentas > Corriente > Movimientos, exported to Excel (`.xls`). Fund purchases come in as money out; confirm each as a transfer to the fund's account.
+
+1. Under Imports, choose the account, the bank and the file. Rows imported before are skipped; the file itself isn't kept.
 2. Review each row: its kind of entry and category are suggested, with the reason. Confirm or skip it.
 3. Record the file's closing balance as the account's balance on its last day.
 

@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 from fullscope.imports.routes import MAX_FILE_BYTES
 from fullscope.main import app
 from tests.fake_caixabank import movement, xlsx
+from tests.fake_inversis import html
+from tests.fake_inversis import movement as inversis_movement
 
 # Newest first, as the bank exports it: 100 in, then 10 and 20 out.
 MARCH = [
@@ -181,3 +183,43 @@ def test_imports_need_a_session() -> None:
     client = TestClient(app)
     assert client.get("/api/imports").status_code == 401
     assert send(client, 1, xlsx(MARCH)).status_code == 401
+
+
+# Inversis (#178)
+INVERSIS_MARCH = html(
+    [
+        inversis_movement(
+            "02/03/2026", kind="TRANSFERENCIA FALSA", amount="+50,00", balance="150,00"
+        ),
+        inversis_movement("03/03/2026", kind="SUSCRIPCION IIC", amount="-30,00", balance="120,00"),
+    ]
+)
+
+
+def send_inversis(client: TestClient, account_id: int) -> httpx2.Response:
+    url = f"/api/accounts/{account_id}/imports?source=inversis"
+    return client.post(url, content=INVERSIS_MARCH)
+
+
+def test_an_inversis_file_stages_in_the_account_currency(signed_in: TestClient) -> None:
+    cash = account(signed_in)
+    response = send_inversis(signed_in, cash)
+    assert response.status_code == 201
+    batch = response.json()["batch"]
+    assert (batch["currency"], batch["source"], batch["balance_misses"]) == ("EUR", "inversis", [])
+    rows = detail(signed_in, batch["id"])["rows"]
+    assert [(r["date"], r["label"], r["amount"], r["balance"]) for r in rows] == [
+        ("2026-03-02", "TRANSFERENCIA FALSA", "50.00", "150.00"),
+        ("2026-03-03", "SUSCRIPCION IIC", "-30.00", "120.00"),
+    ]
+
+
+def test_the_same_inversis_file_twice_adds_nothing(signed_in: TestClient) -> None:
+    cash = account(signed_in)
+    send_inversis(signed_in, cash)
+    body = send_inversis(signed_in, cash).json()
+    assert body == {"batch": None, "new": 0, "already_imported": 2, "conflicts": 0}
+
+
+def test_an_inversis_file_sent_as_caixabank_is_422(signed_in: TestClient) -> None:
+    assert send(signed_in, account(signed_in), INVERSIS_MARCH).status_code == 422

@@ -25,6 +25,7 @@ const categories: Category[] = [
 const batch = {
   id: 5,
   account_id: 1,
+  source: "caixabank",
   currency: "EUR",
   first_date: "2026-03-01",
   last_date: "2026-03-02",
@@ -102,6 +103,31 @@ test("uploading sends the file as the body and opens the new import", async () =
   expect(await screen.findByText("New rows: 3. Already imported: 1. To check: 1.")).toBeTruthy();
   const upload = calls.find((c) => c.method === "POST")!;
   expect(upload.body).toBe(file);
+});
+
+test("picking MyInvestor (Inversis) shows its export and sends its source", async () => {
+  const calls = stubApi({
+    "POST /api/accounts/1/imports?source=inversis": () => json({ batch: null, new: 0, already_imported: 2, conflicts: 0 }, 201),
+  });
+  renderAt("/imports");
+  await screen.findByRole("option", { name: "Bank (EUR)" });
+  expect(screen.getByText("CaixaBank, detailed period export (.xls).")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Source"), { target: { value: "inversis" } });
+  expect(screen.getByText("inversis.com, Cuentas > Corriente > Movimientos, exported to Excel (.xls).")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["fake"], "export.xls")] } });
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  await screen.findByText("Nothing new: every row was already imported.");
+  expect(calls.find((c) => c.method === "POST")!.path).toBe("/api/accounts/1/imports?source=inversis");
+});
+
+test("the source starts as the account's latest import's", async () => {
+  stubApi({ "GET /api/imports": () => json([{ ...batch, id: 6, account_id: 2, source: "inversis" }, batch]) });
+  renderAt("/imports");
+  await screen.findByRole("option", { name: "Savings (EUR)" });
+  const source = screen.getByLabelText<HTMLSelectElement>("Source");
+  expect(source.value).toBe("caixabank");
+  fireEvent.change(screen.getByLabelText("Account"), { target: { value: "2" } });
+  expect(source.value).toBe("inversis");
 });
 
 test("a file with nothing new says so and stays on the list", async () => {
