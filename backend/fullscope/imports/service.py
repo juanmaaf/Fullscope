@@ -27,6 +27,7 @@ from fullscope.imports.core import (
     row_hashes,
     to_minor,
 )
+from fullscope.imports.inversis import INVERSIS
 from fullscope.imports.match import Leg, match, pairs_for
 from fullscope.imports.models import ImportBatch, ImportRow
 from fullscope.imports.read import read
@@ -37,7 +38,7 @@ from fullscope.journal.models import Entry
 from fullscope.money.currencies import MINOR_UNITS
 from fullscope.rules.service import list_rules
 
-SOURCES = {"caixabank": CAIXABANK}
+SOURCES = {"caixabank": CAIXABANK, "inversis": INVERSIS}
 
 
 class NotFound(Exception):
@@ -62,7 +63,7 @@ def _account(db: Session, account_id: int) -> Account:
 def _staged(data: bytes, source: str, currency: str) -> list[StagedRow]:
     """The file's rows in the account's minor units. Raises InvalidFile or InvalidImport."""
     statement = read(data, SOURCES[source])
-    if statement.currency != currency:
+    if statement.currency not in ("", currency):
         if statement.currency not in MINOR_UNITS:
             raise InvalidImport("The file's currency isn't a known currency code.")
         raise InvalidImport(f"The file is in {statement.currency}, the account in {currency}.")

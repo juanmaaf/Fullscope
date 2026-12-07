@@ -164,7 +164,7 @@ def _row(row: ImportRow, units: int, suggestion: Suggestion | None, tie: bool) -
 @router.post("/api/accounts/{account_id}/imports", status_code=201)
 def upload(
     account_id: int,
-    source: Literal["caixabank"],
+    source: Literal["caixabank", "inversis"],
     data: Annotated[bytes, Depends(file_body)],
     db: Db,
 ) -> UploadOut:

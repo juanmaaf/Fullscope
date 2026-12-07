@@ -12,9 +12,13 @@ import { TEXT_MAX } from "./rules";
 // suggestion, or paired with the other leg of an own transfer), confirm, record the closing
 // balance, undo. API: backend/fullscope/imports/routes.py.
 
+// The banks and brokers whose files Fullscope reads (backend: SOURCES in imports/service.py).
+const SOURCES = ["caixabank", "inversis"] as const;
+type Source = (typeof SOURCES)[number];
 type Batch = {
   id: number;
   account_id: number;
+  source: Source;
   currency: string; // the account's: every amount of the import is in it
   first_date: string;
   last_date: string;
@@ -111,14 +115,18 @@ export function Imports() {
   const [notice, setNotice] = useState("");
   const [sending, setSending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [account, setAccount] = useState(params.get("account") ?? "");
+  const [sourceChoice, setSourceChoice] = useState<Source | null>(null);
+  const chosen = account || String(accounts[0]?.id ?? "");
+  // By default, the source of the account's latest import (batches come newest first).
+  const source = sourceChoice ?? batches.find((b) => String(b.account_id) === chosen)?.source ?? "caixabank";
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
     if (file === null) return;
     setSending(true);
     setNotice("");
-    const path = `/api/accounts/${data.get("account")}/imports?source=caixabank`;
+    const path = `/api/accounts/${chosen}/imports?source=${source}`;
     // The file goes as the raw body: no form encoding (#134).
     const response = await fetch(path, { method: "POST", body: file }).catch(() => null);
     setSending(false);
@@ -139,10 +147,29 @@ export function Imports() {
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-col gap-1">
             {t("imports.account")}
-            <select name="account" key={accounts.length} defaultValue={params.get("account") ?? undefined} required className={input}>
+            <select
+              name="account"
+              value={chosen}
+              onChange={(e) => {
+                setAccount(e.target.value);
+                setSourceChoice(null);
+              }}
+              required
+              className={input}
+            >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ({a.currency})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            {t("imports.source")}
+            <select name="source" value={source} onChange={(e) => setSourceChoice(e.target.value as Source)} className={input}>
+              {SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`imports.sources.${s}`)}
                 </option>
               ))}
             </select>
@@ -155,7 +182,7 @@ export function Imports() {
             {t("imports.import")}
           </button>
         </div>
-        <p className="text-sm text-muted">{t("imports.format")}</p>
+        <p className="text-sm text-muted">{t(`imports.format.${source}`)}</p>
         {accountsLoaded && accounts.length === 0 && (
           <p className="text-muted">
             {t("imports.noAccounts")}{" "}

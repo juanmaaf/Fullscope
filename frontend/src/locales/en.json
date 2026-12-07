@@ -314,9 +314,17 @@
     "title": "Imports",
     "importFile": "Import a bank file",
     "account": "Account",
+    "source": "Source",
     "file": "File",
     "import": "Import",
-    "format": "CaixaBank, detailed period export (.xls).",
+    "format": {
+      "caixabank": "CaixaBank, detailed period export (.xls).",
+      "inversis": "inversis.com, Cuentas > Corriente > Movimientos, exported to Excel (.xls)."
+    },
+    "sources": {
+      "caixabank": "CaixaBank",
+      "inversis": "MyInvestor (Inversis)"
+    },
     "noAccounts": "Add the account the file belongs to first.",
     "addAccount": "Add an account",
     "nothingNew": "Nothing new: every row was already imported.",

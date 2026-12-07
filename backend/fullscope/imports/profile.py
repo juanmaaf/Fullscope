@@ -3,7 +3,8 @@
 Errors name the row and column, never a cell's content.
 """
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -11,6 +12,8 @@ from decimal import Decimal
 from fullscope.imports.mask import mask
 
 MAX_DECIMALS = 2
+_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+_SPANISH_NUMBER = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?")
 
 
 @dataclass(frozen=True)
@@ -25,7 +28,7 @@ class Row:
 
 @dataclass(frozen=True)
 class Statement:
-    currency: str  # as the file gives it; #134 compares it with the account's
+    currency: str  # as the file gives it, "" when it has none; #134 compares it with the account's
     rows: list[Row]  # oldest first
 
 
@@ -63,7 +66,27 @@ class Cells:
             return None
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise self.error(column, "expected a number")
-        number = Decimal(str(value))
+        return self._checked(column, Decimal(str(value)))
+
+    def spanish_number(self, column: str) -> Decimal:
+        """A number written as text the Spanish way: `+1.234,56`, `-0,12`, `12`."""
+        text = self.text(column)
+        if _SPANISH_NUMBER.fullmatch(text) is None:
+            raise self.error(column, "expected a number like 1.234,56")
+        return self._checked(column, Decimal(text.replace(".", "").replace(",", ".")))
+
+    def dmy_date(self, column: str) -> date:
+        """A dd/mm/yyyy text date."""
+        match = _DMY.fullmatch(self.text(column))
+        if match is None:
+            raise self.error(column, "expected a dd/mm/yyyy date")
+        day, month, year = (int(part) for part in match.groups())
+        try:
+            return date(year, month, day)
+        except ValueError:
+            raise self.error(column, "not a real date") from None
+
+    def _checked(self, column: str, number: Decimal) -> Decimal:
         exponent = number.as_tuple().exponent
         if not isinstance(exponent, int):
             raise self.error(column, "expected a finite number")
@@ -74,7 +97,8 @@ class Cells:
 
 @dataclass(frozen=True)
 class Profile:
+    load: Callable[[bytes], Sequence[Sequence[object]]]  # a loader from load.py
     columns: frozenset[str]  # header names that identify the header row; all must be there
-    currency_column: str
+    currency_column: str | None  # None: the file has none, the account's applies
     newest_first: bool
-    row: Callable[[Cells], Row]
+    row: Callable[[Cells], Row | None]  # None: a line that isn't a movement
