@@ -40,6 +40,7 @@ class Bar:
     limit_minor: int  # the one in force this month
     spent_minor: int  # in the statement's base currency
     over_minor: int  # spent past the limit, 0 within it
+    left_minor: int  # the limit not yet spent, 0 past it
     pace_minor: int | None  # None: not the current month
     rows: list[Row]  # behind spent, oldest first
 
@@ -84,6 +85,7 @@ def bars(limits: Sequence[Limit], month: date, statement: Statement, today: date
                 limit_minor=amount,
                 spent_minor=spent,
                 over_minor=max(spent - amount, 0),
+                left_minor=max(amount - spent, 0),
                 pace_minor=pace(amount, month, today),
                 rows=rows,
             )

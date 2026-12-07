@@ -21,7 +21,48 @@ type Row = {
   rate: string | null;
   base_amount: string;
 };
+export type StatementRow = Row;
 type Line = { code: string; total: string; rows: Row[] };
+
+type RowsProps = { rows: Row[]; label: (row: Row) => string; currency: string; accounts: { id: number; name: string }[] };
+
+// The rows behind a figure: date, entry (linked to the journal) and account, base amount.
+// Also opens a budget bar (budgets.tsx).
+export function StatementRows({ rows, label, currency, accounts }: RowsProps) {
+  const accountName = (id: number | null) => accounts.find((a) => a.id === id)?.name ?? "";
+  return (
+    // Fixed widths, so every line's rows share the same columns.
+    <table className="mb-3 w-full table-fixed border-collapse text-sm">
+      <colgroup>
+        <col className="w-32" />
+        <col />
+        <col className="w-28" />
+      </colgroup>
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={i} className="align-baseline text-muted">
+            <td className="py-1 pr-4 pl-5 whitespace-nowrap">{formatDate(row.date)}</td>
+            <td className="py-1 pr-4 [overflow-wrap:anywhere]">
+              {row.entry_id === null ? (
+                label(row)
+              ) : (
+                <Link to={`/journal/${row.entry_id}`} className="text-accent hover:underline">
+                  {row.note || label(row)}
+                </Link>
+              )}
+              <span className="block">{accountName(row.account_id)}</span>
+            </td>
+            <td className="py-1 text-right whitespace-nowrap tabular-nums">
+              {formatAmount(row.base_amount, currency)}
+              {/* A foreign amount sits under its translation (ADR-0021). */}
+              {row.currency !== currency && <span className="block">{formatAmount(row.amount, row.currency)}</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 type Statement = {
   month: string;
   currency: string;
@@ -66,8 +107,6 @@ export function StatementPage() {
     const category = categories.find((c) => c.id === row.category_id);
     return category ? categoryName(category) : systemName(code);
   };
-  const accountName = (id: number | null) => accounts.find((a) => a.id === id)?.name ?? "";
-
   function section(title: string, totalLabel: string, lines: Line[], total: string, currency: string) {
     return (
       <section className="flex flex-col gap-2">
@@ -82,36 +121,7 @@ export function StatementPage() {
               <span className="grow">{lineLabel(line.code)}</span>
               <span className="whitespace-nowrap tabular-nums">{formatAmount(line.total, currency)}</span>
             </summary>
-            {/* Fixed widths, so every line's rows share the same columns. */}
-            <table className="mb-3 w-full table-fixed border-collapse text-sm">
-              <colgroup>
-                <col className="w-32" />
-                <col />
-                <col className="w-28" />
-              </colgroup>
-              <tbody>
-                {line.rows.map((row, i) => (
-                  <tr key={i} className="align-baseline text-muted">
-                    <td className="py-1 pr-4 pl-5 whitespace-nowrap">{formatDate(row.date)}</td>
-                    <td className="py-1 pr-4 [overflow-wrap:anywhere]">
-                      {row.entry_id === null ? (
-                        rowLabel(row, line.code)
-                      ) : (
-                        <Link to={`/journal/${row.entry_id}`} className="text-accent hover:underline">
-                          {row.note || rowLabel(row, line.code)}
-                        </Link>
-                      )}
-                      <span className="block">{accountName(row.account_id)}</span>
-                    </td>
-                    <td className="py-1 text-right whitespace-nowrap tabular-nums">
-                      {formatAmount(row.base_amount, currency)}
-                      {/* A foreign amount sits under its translation (ADR-0021). */}
-                      {row.currency !== currency && <span className="block">{formatAmount(row.amount, row.currency)}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StatementRows rows={line.rows} label={(row) => rowLabel(row, line.code)} currency={currency} accounts={accounts} />
           </details>
         ))}
         <p className="flex items-baseline gap-4 py-2 pl-5 font-semibold">

@@ -94,13 +94,34 @@ test("merging says how many entries move, and asks first", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Edit Eating out" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Merge into" }), { target: { value: "1" } });
   fireEvent.click(screen.getByRole("button", { name: "Merge" }));
-  expect(confirm).toHaveBeenCalledWith("Move 3 entries from Eating out to Groceries, then delete Eating out?");
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledWith("Move 3 entries from Eating out to Groceries, then delete Eating out?"));
   expect(fetchMock).not.toHaveBeenCalledWith("/api/categories/2/merge", expect.anything());
 
   confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole("button", { name: "Merge" }));
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith("/api/categories/2/merge", expect.objectContaining({ method: "POST", body: '{"into":1}' })),
+  );
+});
+
+test("merging says how many budget limits go with the category", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const limits = [
+    { category_id: 2, line: null, month: "2026-03", amount: "50.00" },
+    { category_id: 2, line: null, month: "2026-06", amount: "60.00" },
+    { category_id: 2, line: null, month: "2026-08", amount: null }, // a removal isn't a limit
+    { category_id: 1, line: null, month: "2026-03", amount: "10.00" },
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => Promise.resolve(json(path === "/api/budgets/limits" ? limits : [groceries, eatingOut]))),
+  );
+  render(<Categories />);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Eating out" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Merge into" }), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+  await vi.waitFor(() =>
+    expect(confirm).toHaveBeenCalledWith("Move 3 entries from Eating out to Groceries, then delete Eating out? Its 2 budget limits are deleted too."),
   );
 });
 
