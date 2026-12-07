@@ -74,7 +74,7 @@
 | `budget_limits[]` | Budget limits by target, then month ([ADR-0023](../adr/0023-budgets-monthly-limits-valid-until-changed.md)): a `category` as in postings, or a `line` (a PGC 6 line code or `629.EF`, cash spending), the `month` (`YYYY-MM`) it applies from, and the `amount` in the base currency, or `null` where it was removed. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
-On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here. Rules and the closed month are replaced too, even by a version 1 or 2 file, which has none.
+On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here. Rules, budget limits and the closed month are replaced too, even by an older file that has none.
 
 Import checks everything with the same rules as the app and writes nothing if any item is wrong; the error names the item (for example `entries.3.postings.1: …`). Each entry must balance and match its template.
 
