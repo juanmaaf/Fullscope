@@ -9,7 +9,7 @@ The open-source net worth observatory: a full-picture view of your financial lif
 
 You provide the financial facts; Fullscope builds the picture: what you own and owe, your net worth, and how it changes over time. It never moves money, and it never sends your data anywhere ([vision](docs/product/vision.md)).
 
-Status: early development. The latest release, v0.4.0, records accounts, balances and entries, and imports bank files ([CHANGELOG](CHANGELOG.md)).
+Status: early development. The latest release, v0.5.0, records accounts, balances and entries, imports bank files, and shows a monthly income statement ([CHANGELOG](CHANGELOG.md)).
 
 ## What it does
 
@@ -20,6 +20,7 @@ Status: early development. The latest release, v0.4.0, records accounts, balance
 - [Exchange rates](docs/using/guide.md#exchange-rates) you enter, never fetched.
 - [Export and restore](docs/using/guide.md#export-and-restore) of all your data as one JSON file.
 - [Bank imports with rules](docs/using/guide.md#imports-and-rules), [gaps to explain](docs/using/guide.md#gaps-to-explain) and the [monthly close](docs/using/guide.md#monthly-close).
+- The [income statement](docs/using/guide.md#income-statement), with [wallets](docs/using/guide.md#wallet) for cash and [vehicles](docs/using/guide.md#vehicle) that depreciate.
 
 The full tour and the terms it uses: [How Fullscope works](docs/using/guide.md).
 

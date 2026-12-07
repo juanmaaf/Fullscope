@@ -4,6 +4,21 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+### Added
+
+- Income statement: one month at a time, what came in, what went out and what you saved, by the lines your categories sit on. Open a line to see the entries behind it. Foreign amounts use the rate on their own date; one with no rate yet is left out and named.
+- Wallet, a new account type for the cash you carry. Count it now and then: the difference from the money that came in is cash spending, not a gap to explain, and it never blocks closing a month. A bank account used for cash until now can become a wallet by editing its type.
+- Vehicle, a new account type ([ADR-0022](docs/adr/0022-vehicle-depreciation-from-recorded-values.md)). Record its value now and then: each fall is depreciation, an expense on the income statement. A car recorded as Other asset can become a vehicle by editing its type; net worth doesn't change.
+- Month close page: the next month to close, the gaps that block it grouped by account with their totals, and reopening. The overview keeps one line with what's closed and how many gaps wait.
+
+### Changed
+
+- The account type "Cash" is now called "Bank account". Only the name changed.
+- Adding an adjustment for a gap starts on the category you used last time on that account.
+- Settings → Categories shows two tables, Expenses and Income.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
@@ -63,7 +78,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/using/export-format.md)).
 
-[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.5.0
 [0.4.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.3.0
 [0.2.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.2.0
