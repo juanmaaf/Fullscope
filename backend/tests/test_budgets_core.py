@@ -117,6 +117,7 @@ def test_pace_is_the_days_share_rounded_half_away_from_zero() -> None:
     assert pace(10000, date(2026, 4, 1), date(2026, 4, 15)) == 5000  # 15 of 30
     assert pace(10000, date(2026, 3, 1), date(2026, 3, 10)) == 3226  # 10 of 31: 32.258
     assert pace(10000, date(2026, 3, 1), date(2026, 3, 31)) == 10000
+    assert pace(101, date(2026, 4, 1), date(2026, 4, 15)) == 51  # 50.5: half away from zero
     assert pace(10000, date(2026, 3, 1), date(2026, 4, 1)) is None  # a past month
     assert pace(10000, date(2026, 3, 1), date(2025, 3, 10)) is None  # same month, other year
 

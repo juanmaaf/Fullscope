@@ -13,7 +13,7 @@ from fullscope.budgets import core, service
 from fullscope.budgets.models import BudgetLimit
 from fullscope.db import get_db
 from fullscope.money.currencies import MINOR_UNITS
-from fullscope.statement.routes import Month, RowOut, first_day, row_out
+from fullscope.statement.routes import MissingRate, Month, RowOut, first_day, row_out
 from fullscope.statement.service import NoBaseCurrency
 
 router = APIRouter(prefix="/api/budgets", tags=["budgets"], dependencies=[Depends(require_session)])
@@ -41,6 +41,7 @@ class BudgetsOut(BaseModel):
     month: str  # YYYY-MM
     currency: str  # the base currency: every amount is in it
     bars: list[BarOut]
+    missing: list[MissingRate]  # amounts left out of spent for want of a rate
 
 
 class LimitIn(BaseModel):
@@ -86,7 +87,12 @@ def month_budgets(db: Db, month: Month, today: date | None = None) -> BudgetsOut
     except NoBaseCurrency as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     base = statement.base
-    return BudgetsOut(month=month, currency=base, bars=[_bar(bar, base) for bar in bars])
+    return BudgetsOut(
+        month=month,
+        currency=base,
+        bars=[_bar(bar, base) for bar in bars],
+        missing=[MissingRate(currency=c, date=d) for c, d in statement.missing],
+    )
 
 
 @router.get("/limits")

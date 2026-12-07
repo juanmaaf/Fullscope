@@ -106,3 +106,17 @@ def test_merging_deletes_the_categorys_limits_and_hiding_keeps_them(book: Budget
     merged = book.client.post(f"/api/categories/{food}/merge", json={"into": other})
     assert merged.status_code == 204
     assert [x["category_id"] for x in book.client.get("/api/budgets/limits").json()] == [bar]
+
+
+def test_an_amount_without_a_rate_is_named_as_missing(book: Budgets) -> None:
+    dollars = book.client.post(
+        "/api/accounts", json={"name": "Dollars", "type": "cash", "currency": "USD"}
+    ).json()["id"]
+    food = book.category("Food", "602")
+    book.post("expense", dollars, "2026-03-05", "50.00", food)
+    book.limit("2026-03", "10.00", category_id=food)
+    got = book.client.get("/api/budgets", params={"month": "2026-03"}).json()
+    assert (got["bars"][0]["spent"], got["missing"]) == (
+        "0.00",
+        [{"currency": "USD", "date": "2026-03-05"}],
+    )
