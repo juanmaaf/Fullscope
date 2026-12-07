@@ -62,7 +62,7 @@ def convert(minor: int, currency: str, rate: str, base: str) -> int:
 
 
 class V020Line(NamedTuple):
-    account_id: int
+    account_id: int | None
     type: AccountType
     balance_date: date | None
     balance_minor: int | None

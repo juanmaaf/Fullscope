@@ -10,13 +10,22 @@ from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, parse_amount
 from fullscope.categories.models import Category
-from fullscope.entries.core import AccountRef, Form, Template, check_form, form_of, postings_for
+from fullscope.entries.core import (
+    TRANSIT_TEMPLATES,
+    AccountRef,
+    Form,
+    Template,
+    check_form,
+    form_of,
+    postings_for,
+)
 from fullscope.journal.chart import CATEGORY_PARENTS, Kind, system_account_of
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
 
 NOTE_MAX = 1000
+HALF = "Half of an own transfer: delete it or undo the import."
 
 
 class NotFound(Exception):
@@ -67,6 +76,8 @@ def _minor(text: str, currency: str) -> int:
 
 def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> Form:
     """Check the draft against the database and its template; `kept_category_id` may be hidden."""
+    if draft.template in TRANSIT_TEMPLATES:
+        raise InvalidEntry("Money in transit comes from confirming an import.")
     account = _ref(db, draft.account_id)
     to = None if draft.to_account_id is None else _ref(db, draft.to_account_id)
     # Parsed whenever given, so check_form can refuse it outside a transfer.
@@ -198,6 +209,8 @@ def list_entries(
 def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
     """Replace the date, note and postings; the template stays (#119)."""
     entry = _get(db, entry_id)
+    if entry.template in TRANSIT_TEMPLATES:
+        raise InvalidEntry(HALF)
     if draft.template != entry.template:
         raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
     postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
@@ -208,6 +221,26 @@ def replace_entry(db: Session, entry_id: int, draft: Draft) -> Entry:
     return entry
 
 
+def halves(db: Session, entry: Entry) -> list[Entry]:
+    """The entry, and its other half if it's half of an own transfer in transit (#138)."""
+    if entry.transit_of_id is not None:
+        return [db.get_one(Entry, entry.transit_of_id), entry]
+    later = db.scalar(select(Entry).where(Entry.transit_of_id == entry.id))
+    return [entry] if later is None else [entry, later]
+
+
+def delete_halves(db: Session, entry: Entry) -> None:
+    """Delete the entry with its other half, if it has one, without committing.
+
+    The later half goes first: deleting the earlier one first would let the database's cascade
+    remove the later one behind the session's back.
+    """
+    for half in reversed(halves(db, entry)):
+        db.delete(half)
+        db.flush()
+
+
 def delete_entry(db: Session, entry_id: int) -> None:
-    db.delete(_get(db, entry_id))
+    """Delete the entry, with its other half: a half alone would leave money in transit."""
+    delete_halves(db, _get(db, entry_id))
     db.commit()

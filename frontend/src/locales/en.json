@@ -92,6 +92,8 @@
     "entriesSince_other": "{{amount}} from {{count}} entries since then",
     "noBalance_one": "No balance yet: {{amount}} from {{count}} entry",
     "noBalance_other": "No balance yet: {{amount}} from {{count}} entries",
+    "inTransit_one": "{{amount}} from {{count}} entry",
+    "inTransit_other": "{{amount}} from {{count}} entries",
     "rate": "× {{rate}} (rate of {{date}})",
     "noRate": "no rate",
     "chartLabel": "Net worth over time",
@@ -163,7 +165,9 @@
       "expense": "Expense",
       "income": "Income",
       "refund": "Refund",
-      "transfer": "Transfer"
+      "transfer": "Transfer",
+      "transit_out": "Transfer sent, in transit",
+      "transit_in": "Transfer received, from transit"
     },
     "date": "Date",
     "account": "Account",
@@ -177,6 +181,7 @@
     "balanceOnDate": "{{account}} already has a balance on {{date}}. That balance includes this entry, so net worth on that date won't change.",
     "save": "Save entry",
     "confirmDelete": "Delete this entry?",
+    "confirmDeleteTransit": "Delete both halves of this transfer? Its imported rows go back to review.",
     "notFound": "Entry not found",
     "noAccounts": "Add an account before recording entries."
   },
@@ -289,7 +294,9 @@
       "expense": "{{category}}, from {{account}}",
       "income": "{{category}}, into {{account}}",
       "refund": "{{category}} refund, into {{account}}",
-      "transfer": "{{account}} to {{to}}"
+      "transfer": "{{account}} to {{to}}",
+      "transit_out": "{{account}} to money in transit",
+      "transit_in": "Money in transit to {{account}}"
     },
     "bankText": "From the bank"
   },
@@ -387,6 +394,7 @@
     "135": "Exchange differences, {{currency}}",
     "7632": "Realised gains",
     "6300": "Income tax withheld",
-    "629_EF": "Cash spending"
+    "629_EF": "Cash spending",
+    "572_TR": "Money in transit"
   }
 }

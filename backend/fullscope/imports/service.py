@@ -14,7 +14,7 @@ from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.categories.models import Category
 from fullscope.entries import service as entries
-from fullscope.entries.core import AccountRef, Template, check_form
+from fullscope.entries.core import TRANSIT_TEMPLATES, AccountRef, Form, Template, check_form
 from fullscope.imports.caixabank import CAIXABANK
 from fullscope.imports.core import (
     InvalidImport,
@@ -210,9 +210,10 @@ def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatc
             check_form(form)
             entries.check_category(db, form)
             pair = _pair_row(db, row, choice)
-            # A transfer between two rows is dated on the outflow's day.
-            on = pair.date if pair is not None and row.amount_minor > 0 else row.date
-            entry = entries.add_entry(db, form, on)
+            if pair is not None and pair.date != row.date:
+                _in_transit(db, form, row, pair)
+                continue
+            entry = entries.add_entry(db, form, row.date)
         except (InvalidImport, InvalidEntry, NotFound) as e:
             raise InvalidImport(f"Row {row.id}: {e}") from e
         db.flush()  # gives the entry its id
@@ -221,6 +222,24 @@ def confirm(db: Session, batch_id: int, choices: Sequence[Choice]) -> ImportBatc
             pair.entry_id, pair.linked = entry.id, True
     db.commit()
     return batch
+
+
+def _in_transit(db: Session, form: Form, row: ImportRow, pair: ImportRow) -> None:
+    """A transfer between rows on different days: two entries through money in transit, one
+    on each row's date, each linked to its row (#138). The later half links to the earlier."""
+    sent, received = (row, pair) if row.amount_minor < 0 else (pair, row)
+    to = form.to_account
+    if to is None:  # form_for always sets it for a transfer
+        raise InvalidImport("Choose the account the money goes to.")
+    out = entries.add_entry(
+        db, Form(Template.TRANSIT_OUT, form.account, form.amount_minor), sent.date
+    )
+    into = entries.add_entry(db, Form(Template.TRANSIT_IN, to, form.amount_minor), received.date)
+    db.flush()  # gives the entries their ids
+    earlier, later = (out, into) if sent.date < received.date else (into, out)
+    later.transit_of_id = earlier.id
+    sent.entry_id, received.entry_id = out.id, into.id
+    row.linked, pair.linked = False, True
 
 
 def _check_pair(choice: Choice) -> None:
@@ -325,11 +344,19 @@ def undo(db: Session, batch_id: int) -> None:
     """Delete the batch with the entries its rows created and the balance record it created.
 
     An entry a row only linked to stays (#137). An entry another import's row still links to
-    stays too, and that row takes it over, so undoing that import later removes it.
+    stays too, and that row takes it over, so undoing that import later removes it. The two
+    halves of money in transit are the exception: both go (#138).
     """
     batch = get_batch(db, batch_id)
     for row in batch.rows:
-        if row.entry_id is None or row.linked:
+        if row.entry_id is None:
+            continue
+        entry = db.get_one(Entry, row.entry_id)
+        if entry.template in TRANSIT_TEMPLATES:
+            # Both halves go, whichever import confirmed them; the other row reopens (#138).
+            entries.delete_halves(db, entry)
+            continue
+        if row.linked:
             continue
         others = list(
             db.scalars(
@@ -439,11 +466,15 @@ def _last_times(
         if entry is None:
             continue
         form = entries.form_of_entry(entry)
-        other = None
+        template, other = form.template, None
         if form.template == Template.TRANSFER and form.to_account is not None:
             mine = form.account.id == account_id
             other = form.to_account.id if mine else form.account.id
-        last[normal_text(row.label)] = Last(form.template, ref(form.category_id), other)
+        elif form.template in TRANSIT_TEMPLATES:  # suggested as the transfer it is (#138)
+            halves = entries.halves(db, entry)
+            sides = {entries.form_of_entry(half).account.id for half in halves} - {account_id}
+            template, other = Template.TRANSFER, next(iter(sides), None)
+        last[normal_text(row.label)] = Last(template, ref(form.category_id), other)
     return last
 
 

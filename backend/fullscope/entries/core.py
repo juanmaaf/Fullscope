@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from fullscope.journal.chart import EXCHANGE_PREFIX
+from fullscope.journal.chart import EXCHANGE_PREFIX, TRANSIT
 from fullscope.journal.core import InvalidEntry, NewPosting
 
 
@@ -17,6 +17,12 @@ class Template(StrEnum):
     INCOME = "income"  # account +A, category -A
     REFUND = "refund"  # account +A, expense category -A (ADR-0016)
     TRANSFER = "transfer"  # from -A, to +A; across currencies through 135.<currency> (ADR-0021)
+    # The halves of an own transfer whose two dates differ (#138); only imports make them.
+    TRANSIT_OUT = "transit_out"  # account -A, 572.TR +A
+    TRANSIT_IN = "transit_in"  # 572.TR -A, account +A
+
+
+TRANSIT_TEMPLATES = (Template.TRANSIT_OUT, Template.TRANSIT_IN)
 
 
 @dataclass(frozen=True)
@@ -60,10 +66,13 @@ def check_form(form: Form) -> None:
         if to.currency != form.account.currency and (form.to_amount_minor or 0) <= 0:
             raise InvalidEntry(f"Enter the amount received in {to.currency}.")
     else:
-        if form.category_id is None:
-            raise InvalidEntry("Choose a category.")
         if form.to_account is not None or form.to_amount_minor is not None:
             raise InvalidEntry("Only a transfer goes to a second account.")
+        if form.template in TRANSIT_TEMPLATES:
+            if form.category_id is not None:
+                raise InvalidEntry("Money in transit has no category.")
+        elif form.category_id is None:
+            raise InvalidEntry("Choose a category.")
 
 
 def postings_for(form: Form) -> list[NewPosting]:
@@ -80,6 +89,10 @@ def postings_for(form: Form) -> list[NewPosting]:
                 _account(account, a),
                 NewPosting(account.currency, -a, category_id=form.category_id),
             ]
+        case Template.TRANSIT_OUT:
+            return [_account(account, -a), NewPosting(account.currency, a, system_code=TRANSIT)]
+        case Template.TRANSIT_IN:
+            return [NewPosting(account.currency, -a, system_code=TRANSIT), _account(account, a)]
         case Template.TRANSFER:
             if to is None:
                 raise InvalidEntry("Choose the account the money goes to.")

@@ -77,3 +77,14 @@ test("every account of a type is listed in full", () => {
   // Not cut short by CSS: jsdom finds truncated text too, so check the class.
   expect(screen.getByText(many.join(", ")).className).not.toContain("truncate");
 });
+
+test("money in transit is named among the accounts summed", () => {
+  render(<Allocation allocation={{
+    date: "2026-04-01",
+    currency: "EUR",
+    incomplete: [],
+    assets: [{ type: "cash", value: "2000.00", share: "100.0", accounts: ["Bank", "Savings", null] }],
+    liabilities: [],
+  }} />);
+  expect(screen.getByText("Bank, Savings, Money in transit")).toBeTruthy();
+});

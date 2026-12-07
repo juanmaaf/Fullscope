@@ -24,8 +24,8 @@ Db = Annotated[Session, Depends(get_db)]
 
 
 class LineOut(BaseModel):
-    account_id: int
-    name: str
+    account_id: int | None  # None: money in transit (#138)
+    name: str | None  # None for money in transit: the frontend names it
     kind: Kind
     currency: str
     balance_date: date | None  # None: no balance yet, postings only
@@ -51,7 +51,7 @@ class GroupOut(BaseModel):
     type: AccountType
     value: str
     share: str | None  # percent of its side, 1 decimal
-    accounts: list[str]  # the accounts summed
+    accounts: list[str | None]  # the accounts summed; None: money in transit
 
 
 class AllocationOut(BaseModel):

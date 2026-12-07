@@ -7,7 +7,8 @@ import { categoryName, type Category } from "./categories";
 import { amountInput, formatDate, parseAmount } from "./format";
 
 // Entries API (backend/fullscope/entries/routes.py). Amounts are decimal strings.
-export type Template = "expense" | "income" | "refund" | "transfer";
+// transit_out and transit_in: the halves of an own transfer on two dates (#138), made by imports only.
+export type Template = "expense" | "income" | "refund" | "transfer" | "transit_out" | "transit_in";
 const TEMPLATES: Template[] = ["expense", "income", "refund", "transfer"];
 
 export type Entry = {

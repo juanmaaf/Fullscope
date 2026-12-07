@@ -161,3 +161,17 @@ test("in Spanish, the columns and system accounts are translated", async () => {
   expect(screen.getByRole("columnheader", { name: "Haber" })).toBeTruthy();
   expect(screen.getByRole("cell", { name: "Diferencias de cambio, USD" })).toBeTruthy();
 });
+
+test("the halves of a transfer in transit say so, have no sign and can't be edited", async () => {
+  const sent = { ...row, id: 9, template: "transit_out", date: "2026-03-31", account_id: 1, amount: "50.00" };
+  const arrived = { ...row, id: 10, template: "transit_in", date: "2026-04-02", account_id: 3, amount: "50.00" };
+  stubApi({ entries: [arrived, sent], more: false }, { ...sent, postings: [], bank_texts: [] });
+  renderAt("/journal");
+  const out = (await screen.findByRole("link", { name: "Bank to money in transit" })).closest("tr")!;
+  expect(within(out).getByText("€50.00")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Money in transit to Dollars" })).toBeTruthy();
+  cleanup();
+  renderAt("/journal/8");
+  expect(await screen.findByText(/Transfer sent, in transit/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Edit entry" })).toBeNull();
+});

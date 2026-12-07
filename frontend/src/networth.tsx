@@ -5,8 +5,8 @@ import i18n from "./i18n";
 
 // Net worth API (backend/fullscope/networth/routes.py). Amounts are decimal strings.
 type Line = {
-  account_id: number;
-  name: string;
+  account_id: number | null; // null: money in transit in `currency` (#138)
+  name: string | null; // null for money in transit: named here
   kind: "asset" | "liability";
   currency: string;
   balance_date: string | null; // null: no balance yet, entries only
@@ -76,10 +76,12 @@ export function Breakdown({ summary }: { summary: Summary }) {
           </thead>
           <tbody>
             {summary.lines.map((line) => (
-              <tr key={line.account_id} className="border-b border-border last:border-0">
-                <td className="py-2 pr-6">{line.name}</td>
+              <tr key={line.account_id ?? `transit-${line.currency}`} className="border-b border-border last:border-0">
+                <td className="py-2 pr-6">{line.name ?? t("systemNames.572_TR")}</td>
                 <td className="py-2 pr-6 whitespace-nowrap">
-                  {line.balance === null || line.balance_date === null ? (
+                  {line.account_id === null ? (
+                    t("netWorth.inTransit", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })
+                  ) : line.balance === null || line.balance_date === null ? (
                     t("netWorth.noBalance", { count: line.postings_count, amount: formatChange(line.postings, line.currency) })
                   ) : (
                     <>
