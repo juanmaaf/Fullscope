@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import type { BalanceAccount } from "./balances";
-import { Flags, GapsToExplain, type Flag } from "./flags";
+import { Flags, gapDates, type Flag } from "./flags";
 
 afterEach(() => {
   cleanup();
@@ -79,16 +79,7 @@ test("a flag fills the adjustment form, and saving it removes the flag", async (
   });
 });
 
-test("the overview counts the gaps and links to each account that has them", () => {
-  const card = { ...flag, account_id: 2, to: "2026-02-28" };
-  render(
-    <MemoryRouter>
-      <GapsToExplain flags={[flag, card]} accounts={[{ id: 1, name: "Bank" }, { id: 2, name: "Card" }, { id: 3, name: "Savings" }]} />
-    </MemoryRouter>,
-  );
-  expect(screen.getByText("2 gaps to explain:")).toBeTruthy();
-  expect(screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-    ["Bank", "/accounts/1"],
-    ["Card", "/accounts/2"],
-  ]);
+test("a gap that starts and ends on the same day shows one date; no date breaks across lines", () => {
+  expect(gapDates("2026-04-02", "2026-04-02")).toBe("Apr 2, 2026");
+  expect(gapDates("2026-04-02", "2026-04-15")).toBe("Apr 2, 2026 to Apr 15, 2026");
 });

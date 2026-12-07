@@ -9,6 +9,7 @@ const pages = [
   ["/accounts", "nav.accounts"],
   ["/journal", "nav.journal"],
   ["/imports", "nav.imports"],
+  ["/close", "nav.close"],
   ["/rates", "nav.rates"],
   ["/settings", "nav.settings"],
 ] as const;

@@ -23,7 +23,8 @@
     "menu": "Menú",
     "skip": "Saltar al contenido",
     "journal": "Diario",
-    "imports": "Importaciones"
+    "imports": "Importaciones",
+    "close": "Cierre de mes"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -394,21 +395,33 @@
     "hintBalance": "Un importe negativo baja el saldo; uno positivo lo sube.",
     "hintOwed": "Un importe positivo sube lo que debes; uno negativo lo baja.",
     "countsAs": "Se anota como",
-    "save": "Guardar ajuste",
-    "toExplain_one": "{{count}} diferencia por explicar:",
-    "toExplain_many": "{{count}} diferencias por explicar:",
-    "toExplain_other": "{{count}} diferencias por explicar:"
+    "save": "Guardar ajuste"
   },
   "close": {
-    "title": "Cierre mensual",
+    "title": "Cierre de mes",
     "closedThrough": "Cerrado hasta el {{date}}. Los cambios hasta esa fecha piden confirmación.",
     "nothingClosed": "Aún no hay ningún mes cerrado.",
     "close": "Cerrar {{month}}",
     "reopen": "Reabrir {{month}}",
     "reopenAll": "Reabrir todos los meses",
-    "blocked": "Explica estas diferencias antes de cerrar {{month}}:",
     "confirm": "Esto cambia un mes cerrado (cerrado hasta el {{date}}). ¿Cambiarlo igualmente?",
-    "notChanged": "No se ha cambiado nada: ese mes está cerrado."
+    "notChanged": "No se ha cambiado nada: ese mes está cerrado.",
+    "closedOn": "Cerrado hasta el {{date}}.",
+    "gaps_one": "{{count}} diferencia por explicar.",
+    "gaps_many": "{{count}} diferencias por explicar.",
+    "gaps_other": "{{count}} diferencias por explicar.",
+    "notOver": "{{month}} se podrá cerrar cuando termine.",
+    "blockedBy_one": "{{count}} diferencia empieza el {{date}} o antes. Explícala primero.",
+    "blockedBy_many": "{{count}} diferencias empiezan el {{date}} o antes. Explícalas primero.",
+    "blockedBy_other": "{{count}} diferencias empiezan el {{date}} o antes. Explícalas primero.",
+    "later_one": "{{count}} diferencia empieza después de {{month}}, así que no impide este cierre.",
+    "later_many": "{{count}} diferencias empiezan después de {{month}}, así que no impiden este cierre.",
+    "later_other": "{{count}} diferencias empiezan después de {{month}}, así que no impiden este cierre.",
+    "noGaps": "No hay diferencias por explicar.",
+    "account": "Cuenta",
+    "count": "Diferencias",
+    "dates": "Fechas",
+    "total": "Total"
   },
   "systemNames": {
     "570": "Cartera",
