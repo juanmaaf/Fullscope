@@ -11,6 +11,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Imports match transfers between your own accounts: an outflow and an inflow of the same amount, 0 to 4 days apart, are suggested as one transfer, or a row is linked to a transfer already in the journal, so nothing counts twice. When a row matches more than one, or nothing yet, "Pair with" lists the candidates at any date. Undoing an import keeps a transfer that the other account's import still uses. A transfer that arrives on a later day becomes two entries through "Money in transit", which net worth shows as its own line until the money arrives; deleting either half, or undoing either import, removes both.
 - Settings → Rules: the text a bank row must contain to get a category, in order (the first match wins). Add, edit, reorder or delete them. Merging a category moves its rules; deleting one deletes them.
 - Gaps to explain: when a bank, card or loan balance changes by more or less than the entries between two balances, the account's page shows the dates and the amount. Import the missing file, or add an adjustment against Unexplained changes or a category; the journal lists it as one. The overview counts the gaps and links to their accounts.
+- Monthly close: on the overview, close a finished month once its gaps are explained, or reopen it. A change dated in a closed month asks before it's saved: entries, balances, imports, category merges and moves, and deleting or retyping an account.
 
 ## [0.3.0] - 2026-12-06
 

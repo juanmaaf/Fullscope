@@ -400,6 +400,16 @@
     "toExplain_many": "{{count}} diferencias por explicar:",
     "toExplain_other": "{{count}} diferencias por explicar:"
   },
+  "close": {
+    "title": "Cierre mensual",
+    "closedThrough": "Cerrado hasta el {{date}}. Los cambios anteriores piden confirmación.",
+    "nothingClosed": "Aún no hay ningún mes cerrado.",
+    "close": "Cerrar {{month}}",
+    "reopen": "Reabrir {{month}}",
+    "blocked": "Explica estas diferencias antes de cerrar {{month}}:",
+    "confirm": "Esto cambia un mes cerrado (cerrado hasta el {{date}}). ¿Cambiarlo igualmente?",
+    "notChanged": "No se ha cambiado nada: ese mes está cerrado."
+  },
   "systemNames": {
     "570": "Cartera",
     "572": "Bancos y efectivo en bróker",
