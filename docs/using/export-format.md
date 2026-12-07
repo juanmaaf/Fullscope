@@ -57,7 +57,7 @@
 | `format`, `version` | Always `"fullscope"`; `3` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
-| `accounts[].type` | `cash`, `investment`, `property`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
+| `accounts[].type` | `cash`, `wallet`, `investment`, `property`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
 | `accounts[].currency` | ISO 4217 code. |
 | `balances[].amount` | A decimal **string**, never a number, with at most the currency's decimals. Liabilities are the amount owed. |
 | `rates[].rate` | 1 unit of `currency` = `rate` units of the base currency, from `date` on. A decimal string. |

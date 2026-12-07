@@ -10,6 +10,7 @@ class Kind(StrEnum):
 
 class AccountType(StrEnum):
     CASH = "cash"
+    WALLET = "wallet"
     INVESTMENT = "investment"
     PROPERTY = "property"
     PENSION = "pension"

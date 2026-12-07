@@ -157,6 +157,7 @@ def test_once_an_entry_is_before_the_gap_an_empty_gap_is_flagged(book: Book) -> 
         ("pension", False),
         ("property", False),
         ("other_asset", False),
+        ("wallet", False),
         ("cash", True),
         ("loan", True),
         ("mortgage", True),

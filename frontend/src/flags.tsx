@@ -168,3 +168,38 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
     </form>
   );
 }
+
+// A wallet's cash spending between counts (#160, ADR-0017): the same periods as gaps, with
+// `amount` as what was spent (negative for a surplus). Nothing until there are two counts.
+export function CashSpending({ account }: { account: BalanceAccount }) {
+  const { t } = useTranslation();
+  const { items: lines, error } = useList<Flag>(`/api/cash-spending?account_id=${account.id}`);
+  if (lines.length === 0) {
+    return (
+      error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )
+    );
+  }
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t("cashSpending.title")}</h2>
+      <p className="text-sm text-muted">{t("cashSpending.why")}</p>
+      <ul>
+        {lines.map((line) => (
+          <li key={line.to} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-3 last:border-0">
+            <span className="grow">
+              {gapDates(line.from, line.to)}
+              <span className="block text-sm text-muted">
+                {t("cashSpending.between", { before: formatAmount(line.before, line.currency), after: formatAmount(line.after, line.currency) })}
+              </span>
+            </span>
+            <span className="whitespace-nowrap">{formatAmount(line.amount, line.currency)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

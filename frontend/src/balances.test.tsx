@@ -138,3 +138,10 @@ test("saving or deleting a balance tells the page, so the gaps load again", asyn
   fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
   await vi.waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
 });
+
+test("a wallet's balances are counts", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify([{ date: "2026-03-01", amount: "100.00" }])))));
+  render(<Balances account={{ id: 1, name: "Wallet", kind: "asset", currency: "EUR" }} count />);
+  expect(await screen.findByRole("heading", { name: "Counts" })).toBeTruthy();
+  expect(screen.getByLabelText("Count (EUR)")).toBeTruthy();
+});

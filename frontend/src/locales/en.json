@@ -40,7 +40,8 @@
     "setupHint": "Each start logs a new code; use the latest:"
   },
   "accountType": {
-    "cash": "Cash",
+    "cash": "Bank account",
+    "wallet": "Wallet (physical cash)",
     "investment": "Investment",
     "property": "Property",
     "pension": "Pension",
@@ -69,6 +70,7 @@
   },
   "balances": {
     "balance": "Balance",
+    "count": "Count",
     "amountOwed": "Amount owed",
     "date": "Date",
     "amountLabel": "{{label}} ({{currency}})",
@@ -77,6 +79,7 @@
     "confirmDelete": "Delete the balance of {{date}}?",
     "title": "Balances",
     "owedTitle": "Amounts owed",
+    "countsTitle": "Counts",
     "notCounted": "Not counted yet"
   },
   "amount": {
@@ -389,6 +392,11 @@
     "hintOwed": "A positive amount raises what you owe; a negative one lowers it.",
     "countsAs": "Counts as",
     "save": "Save adjustment"
+  },
+  "cashSpending": {
+    "title": "Cash spending",
+    "why": "How much the counts went down, plus the money that came in between. A surplus lowers it.",
+    "between": "Count {{before}}, then {{after}}"
   },
   "close": {
     "title": "Month close",

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import type { BalanceAccount } from "./balances";
-import { Flags, gapDates, type Flag } from "./flags";
+import { CashSpending, Flags, gapDates, type Flag } from "./flags";
 
 afterEach(() => {
   cleanup();
@@ -82,4 +82,20 @@ test("a flag fills the adjustment form, and saving it removes the flag", async (
 test("a gap that starts and ends on the same day shows one date; no date breaks across lines", () => {
   expect(gapDates("2026-04-02", "2026-04-02")).toBe("Apr 2, 2026");
   expect(gapDates("2026-04-02", "2026-04-15")).toBe("Apr 2, 2026 to Apr 15, 2026");
+});
+
+test("a wallet lists its cash spending between counts, a surplus as negative", async () => {
+  const spent = { ...flag, amount: "90.00", before: "100.00", after: "60.00" };
+  const surplus = { ...flag, from: "2026-04-01", to: "2026-04-30", amount: "-10.00", before: "60.00", after: "120.00" };
+  const fetchMock = vi.fn(() => Promise.resolve(json([spent, surplus])));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<CashSpending account={bank} />);
+  expect(await screen.findByRole("heading", { name: "Cash spending" })).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith("/api/cash-spending?account_id=1");
+  const [first, second] = screen.getAllByRole("listitem");
+  expect(within(first).getByText("Mar 2, 2026 to Mar 31, 2026")).toBeTruthy();
+  expect(within(first).getByText("Count €100.00, then €60.00")).toBeTruthy();
+  expect(within(first).getByText("€90.00")).toBeTruthy();
+  expect(within(second).getByText("-€10.00")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull(); // nothing to settle
 });
