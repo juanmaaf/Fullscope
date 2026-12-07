@@ -32,6 +32,7 @@ Recommended option: "B. Monthly limits on expense categories or PGC parents, val
 * Good, because a parent's limit and its categories' limits are separate bars over the same postings; nothing is counted twice in a total, because budgets show no grand total.
 * Good, because the page shows each limit as a bar of spent against limit, with a pace marker for the current month (the day's share of the month); no rollover.
 * Bad, because yearly or quarterly bills overshoot their month. Such a bill can sit in its own category with no limit.
+* Bad, because cash spending lands in the month of the later wallet count, so the cash bar is only right in months with a count.
 * Bad, because spending not yet categorised (flags, gaps; [ADR-0017](0017-cash-reconciliation-and-closing-a-month.md)) is missing from the bars until it is resolved.
 
 ## More Information
