@@ -77,6 +77,19 @@ def test_opening_and_closing_balance_lines_are_not_movements() -> None:
     assert [row.date for row in rows] == [date(2026, 3, 2), date(2026, 3, 5)]
 
 
+def test_a_movement_with_no_type_is_still_read() -> None:
+    rows = read(html([movement("02/03/2026", kind=""), movement("03/03/2026")]), INVERSIS).rows
+    assert [(row.date, row.label) for row in rows] == [
+        (date(2026, 3, 2), ""),
+        (date(2026, 3, 3), "TRANSFERENCIA FALSA"),
+    ]
+
+
+def test_an_impossible_value_date_is_refused_not_skipped() -> None:
+    error = refused(html([movement("02/03/2026", value_day="31/02/2026")]))
+    assert str(error) == "Row 3, column FECHA VALOR: not a real date"
+
+
 def test_a_file_with_only_balance_lines_has_no_movements() -> None:
     assert str(refused(html([]))) == "The file has no movements."
 
@@ -94,7 +107,10 @@ def test_the_statement_has_no_currency() -> None:
         ({"amount": "10,00 EUR"}, "Row 3, column Importe: expected a number like 1.234,56"),
         ({"amount": "1.00,00"}, "Row 3, column Importe: expected a number like 1.234,56"),
         ({"balance": ""}, "Row 3, column Saldo: expected a number like 1.234,56"),
-        ({"day": "2026-03-02"}, "Row 3, column Fecha operación: expected a dd/mm/yyyy date"),
+        (
+            {"day": "2026-03-02", "value_day": "02/03/2026"},
+            "Row 3, column Fecha operación: expected a dd/mm/yyyy date",
+        ),
         ({"day": "31/02/2026"}, "Row 3, column Fecha operación: not a real date"),
     ],
 )
