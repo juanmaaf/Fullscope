@@ -4,6 +4,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - Imports: upload a CaixaBank detailed period export (.xls) to an account. Rows already imported are skipped, and each day is checked against the file's running balance. Review each row, choose its kind of entry and category, then confirm it; skip the ones you don't want. Record the file's closing balance, or undo the whole import. IBAN and card numbers are masked to their last four digits, and the file isn't kept.
@@ -61,7 +63,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/using/export-format.md)).
 
-[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.3.0
 [0.2.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.2.0
 [0.1.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.1.0
