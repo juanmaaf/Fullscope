@@ -11,14 +11,18 @@ afterEach(() => {
 
 const bank: BalanceAccount = { id: 1, name: "Bank", kind: "asset", currency: "EUR" };
 const flag: Flag = { account_id: 1, currency: "EUR", from: "2026-03-02", to: "2026-03-31", amount: "-20.00", before: "1000.00", after: "900.00" };
-const categories = [{ id: 10, default_key: null, name: "Shopping", parent_code: "629", hidden: false, posting_count: 0 }];
+const categories = [
+  { id: 10, default_key: null, name: "Shopping", parent_code: "629", hidden: false, posting_count: 0 },
+  { id: 11, default_key: null, name: "Old", parent_code: "629", hidden: true, posting_count: 1 },
+];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
 // The flags list answers `flags` until an adjustment is saved, then nothing.
-function stubApi(flags: Flag[]) {
+// `last`: the category of the account's latest adjustment; undefined, none yet.
+function stubApi(flags: Flag[], last?: number | null) {
   let saved = false;
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
     if (init?.method === "POST") {
@@ -26,6 +30,7 @@ function stubApi(flags: Flag[]) {
       return Promise.resolve(json({}, 201));
     }
     if (path.startsWith("/api/flags")) return Promise.resolve(json(saved ? [] : flags));
+    if (path.startsWith("/api/entries")) return Promise.resolve(json({ entries: last === undefined ? [] : [{ category_id: last }], more: false }));
     return Promise.resolve(json(categories));
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -77,6 +82,19 @@ test("a flag fills the adjustment form, and saving it removes the flag", async (
     category_id: null,
     note: null,
   });
+});
+
+test.each([
+  ["the last adjustment's category", 10, "Shopping"],
+  ["Unexplained changes when the last adjustment had none", null, "Unexplained changes"],
+  ["Unexplained changes when the last category is hidden now", 11, "Unexplained changes"],
+])("the adjustment starts on %s", async (_case, last, shown) => {
+  const fetchMock = stubApi([flag], last);
+  renderFlags();
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/entries?account_id=1&template=adjustment"));
+  fireEvent.click(await screen.findByRole("button", { name: "Add an adjustment" }));
+  const countsAs = () => screen.getByLabelText("Counts as") as HTMLSelectElement;
+  await vi.waitFor(() => expect(countsAs().selectedOptions[0].textContent).toBe(shown));
 });
 
 test("a gap that starts and ends on the same day shows one date; no date breaks across lines", () => {

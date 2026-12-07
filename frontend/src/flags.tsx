@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { attempt, send, useList } from "./api";
@@ -29,6 +29,7 @@ export function Flags({ account }: { account: BalanceAccount }) {
   const { t } = useTranslation();
   const { items: flags, error, reload } = useList<Flag>(`/api/flags?account_id=${account.id}`);
   const [open, setOpen] = useState<string | null>(null); // the `to` date of the flag being adjusted
+  const start = useLastCategory(account.id);
 
   if (flags.length === 0) {
     return (
@@ -66,7 +67,7 @@ export function Flags({ account }: { account: BalanceAccount }) {
             {open === flag.to ? (
               <AdjustmentForm
                 account={account}
-                initial={{ date: flag.to, amount: flag.amount, category_id: null, note: null }}
+                initial={{ date: flag.to, amount: flag.amount, category_id: start, note: null }}
                 onSave={save}
                 onCancel={() => setOpen(null)}
               />
@@ -85,6 +86,20 @@ export function Flags({ account }: { account: BalanceAccount }) {
       </ul>
     </section>
   );
+}
+
+// The category of the account's latest adjustment, so the next one starts there (#161).
+// None yet, its category hidden since, or the request fails: null, Unexplained changes.
+function useLastCategory(accountId: number): number | null {
+  const { items: categories } = useList<Category>("/api/categories");
+  const [last, setLast] = useState<number | null>(null);
+  useEffect(() => {
+    fetch(`/api/entries?account_id=${accountId}&template=adjustment`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((page: { entries: { category_id: number | null }[] } | null) => setLast(page?.entries[0]?.category_id ?? null))
+      .catch(() => setLast(null));
+  }, [accountId]);
+  return categories.some((c) => c.id === last && !c.hidden) ? last : null;
 }
 
 type FormProps = {
@@ -139,7 +154,8 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
       </p>
       <label className={field}>
         {t("flags.countsAs")}
-        <select name="category_id" key={choices.length} defaultValue={initial.category_id ?? ""} className={input}>
+        {/* Remounts when the categories or the starting one arrive, so the default applies. */}
+        <select name="category_id" key={`${choices.length}-${initial.category_id}`} defaultValue={initial.category_id ?? ""} className={input}>
           <option value="">{t("systemNames.117")}</option>
           {choices.map((c) => (
             <option key={c.id} value={c.id}>

@@ -208,6 +208,7 @@ def list_entries(
     start: date | None = None,
     end: date | None = None,
     offset: int = 0,
+    template: Template | None = None,
 ) -> tuple[list[Entry], bool]:
     """A page of entries, newest first, then last added first; True if older ones remain."""
     # Postings in one query, not one per entry: each row is built from them.
@@ -218,6 +219,8 @@ def list_entries(
     )
     if account_id is not None:
         query = query.where(Entry.postings.any(Posting.account_id == account_id))
+    if template is not None:
+        query = query.where(Entry.template == template)
     if start is not None:
         query = query.where(Entry.date >= start)
     if end is not None:
