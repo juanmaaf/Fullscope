@@ -127,6 +127,28 @@ def test_a_fee_becomes_its_own_row_and_the_balances_chain() -> None:
     assert days_that_miss(rows) == []
 
 
+def test_a_fee_alone_is_one_row() -> None:
+    rows = staged(
+        csv(
+            [
+                movement("2026-03-02 9:00:00", amount="100", balance="100"),
+                movement(
+                    "2026-03-03 9:00:00",
+                    kind="FEE",
+                    description="Plan fee",
+                    amount="0",
+                    fee="7.99",
+                    balance="92.01",
+                ),
+            ]
+        )
+    )
+    assert [(r.label, r.extra, r.amount_minor, r.balance_minor) for r in rows[1:]] == [
+        ("Fee", "Plan fee", -799, 9201)
+    ]
+    assert days_that_miss(rows) == []
+
+
 # 4. Re-importing
 def test_a_payment_and_its_fee_hash_apart_and_the_same_each_time() -> None:
     data = csv([movement(amount="-150.00", fee="1.50", balance="148.50")])

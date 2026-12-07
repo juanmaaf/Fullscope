@@ -78,5 +78,5 @@ def csv_rows(data: bytes) -> Rows:
     """A comma-separated UTF-8 file, with or without a byte order mark."""
     try:
         return list(csv.reader(StringIO(data.decode("utf-8-sig"), newline="")))
-    except (UnicodeDecodeError, csv.Error):
+    except UnicodeDecodeError, csv.Error:
         raise InvalidFile("Not a CSV file this reader understands.") from None

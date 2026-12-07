@@ -30,7 +30,10 @@ def _day(cells: Cells, column: str) -> date:
 
 
 def _rows(cells: Cells) -> list[Row]:
-    """A row with a fee becomes two: the payment, then the fee with the file's balance."""
+    """A row with a fee becomes two: the payment, then the fee with the file's balance.
+
+    A fee alone (Amount 0, e.g. a plan's monthly fee) is one row: a row of 0 can't be confirmed.
+    """
     if cells.text(STATE) != "COMPLETED":
         return []
     if cells.text(PRODUCT) != "Current":
@@ -41,7 +44,8 @@ def _rows(cells: Cells) -> list[Row]:
     payment = Row(day, value_day, description, cells.text(KIND), amount, balance + fee)
     if not fee:
         return [payment]
-    return [payment, Row(day, value_day, FEE_LABEL, description, -fee, balance)]
+    fee_row = Row(day, value_day, FEE_LABEL, description, -fee, balance)
+    return [payment, fee_row] if amount else [fee_row]
 
 
 REVOLUT = Profile(
