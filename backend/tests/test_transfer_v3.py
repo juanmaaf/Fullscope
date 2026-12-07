@@ -60,7 +60,7 @@ def fill(s: Setup) -> tuple[Import, Import, Import]:
 def test_export_restore_export_gives_the_same_file(s: Setup) -> None:
     fill(s)
     before = export(s.client)
-    assert before["version"] == 3
+    assert before["version"] == 4
     assert before["closed_through"] == "2026-01-31"
     assert [r["text"] for r in before["rules"]] == ["FEE", "SHOP", "MARKET"]
     first, savings, second = before["imports"]
@@ -112,7 +112,7 @@ def test_undo_after_a_restore_matches_undo_before_it(s: Setup) -> None:
 def test_a_version_2_file_imports_with_no_imports_rules_or_close(s: Setup) -> None:
     fill(s)
     data = export(s.client)
-    for key in ("imports", "rules", "closed_through"):
+    for key in ("imports", "rules", "closed_through", "budget_limits"):
         del data[key]
     assert restore(s.client, {**data, "version": 2}).status_code == 204
     after = export(s.client)

@@ -10,6 +10,7 @@ from sqlalchemy import delete
 
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
+from fullscope.budgets.models import BudgetLimit
 from fullscope.categories.models import Category
 from fullscope.closing.models import MonthClose
 from fullscope.db import SessionLocal
@@ -21,7 +22,7 @@ from fullscope.rules.models import CategoryRule
 # A few of the migration's defaults: enough to stand for a fresh install.
 DEFAULTS = [("groceries", "602"), ("rent", "621"), ("utilities", "628"), ("salary", "705")]
 # Version 3 adds these (#155).
-V3 = ("imports", "rules", "closed_through")
+V3 = ("imports", "rules", "closed_through", "budget_limits")
 DATES = ["2026-02-28", "2026-03-01", "2026-03-05", "2026-03-06", "2026-03-07", "2026-03-08"]
 
 
@@ -29,7 +30,7 @@ def fresh_install() -> None:
     """No financial data, and the default categories untouched; keeps the signed-in user."""
     with SessionLocal() as db:
         for model in (
-            *(CategoryRule, ImportBatch, MonthClose, Entry, Balance, Account),
+            *(BudgetLimit, CategoryRule, ImportBatch, MonthClose, Entry, Balance, Account),
             *(ExchangeRate, BaseCurrency, Category),
         ):
             db.execute(delete(model))
@@ -119,7 +120,7 @@ def test_export_then_import_restores_entries_categories_and_net_worth(
 ) -> None:
     fill(signed_in)
     before, worth = export(signed_in), net_worths(signed_in)
-    assert before["version"] == 3
+    assert before["version"] == 4
     assert restore(signed_in, before).status_code == 204
     assert export(signed_in) == before
     assert net_worths(signed_in) == worth

@@ -35,7 +35,9 @@ def base(db: Session) -> str:
     return found
 
 
-def _check(db: Session, target: core.Target) -> None:
+def check_limit(db: Session, target: core.Target, amount: str | None, base: str) -> int | None:
+    """The amount in minor units of `base`, once the target and amount are checked; None
+    for a removal. Restoring a backup checks with it too (transfer.service)."""
     if (target.category_id is None) == (target.line is None):
         raise InvalidLimit("Choose a category or a line, not both.")
     if target.line is not None and target.line not in LINES:
@@ -46,20 +48,20 @@ def _check(db: Session, target: core.Target) -> None:
             raise InvalidLimit("No such category.")
         if CATEGORY_PARENTS[category.parent_code] != Kind.EXPENSE:
             raise InvalidLimit("A limit goes on an expense category.")
+    if amount is None:
+        return None
+    try:
+        minor = parse_amount(amount, MINOR_UNITS[base])
+    except InvalidAmount as e:
+        raise InvalidLimit(str(e)) from e
+    if minor <= 0:
+        raise InvalidLimit("A limit is more than 0.")
+    return minor
 
 
 def set_limit(db: Session, target: core.Target, month: date, amount: str | None) -> BudgetLimit:
     """The limit from `month` on, in the base currency; None removes it from `month` on."""
-    base_currency = base(db)
-    _check(db, target)
-    minor = None
-    if amount is not None:
-        try:
-            minor = parse_amount(amount, MINOR_UNITS[base_currency])
-        except InvalidAmount as e:
-            raise InvalidLimit(str(e)) from e
-        if minor <= 0:
-            raise InvalidLimit("A limit is more than 0.")
+    minor = check_limit(db, target, amount, base(db))
     month = month.replace(day=1)
     limit = db.scalar(
         select(BudgetLimit).where(

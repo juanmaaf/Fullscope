@@ -10,6 +10,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Import Revolut's account statement (CSV in English); a fee comes in as its own row (#179).
 - An import offers the file's balance on an earlier day where you recorded another, such as one typed as the day's opening; undo puts yours back (#180).
 - Budgets: a monthly limit on an expense line, cash spending or a category, from a month until changed, with what you spent against it and a pace marker this month (#181).
+- Export and import keep your budget limits ([format](docs/using/export-format.md) version 4). Exports from earlier versions still import (#189).
 
 ## [0.5.0] - 2026-12-07
 

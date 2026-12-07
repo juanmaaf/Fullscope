@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, NonNegativeInt, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -20,6 +20,9 @@ from fullscope.accounts.core import AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, format_amount, parse_amount
 from fullscope.balances.models import Balance
+from fullscope.budgets import core as budgets_core
+from fullscope.budgets import service as budgets_service
+from fullscope.budgets.models import BudgetLimit
 from fullscope.categories import service as categories_service
 from fullscope.categories.models import Category
 from fullscope.closing import core as closing_core
@@ -45,9 +48,9 @@ from fullscope.rules import service as rules_service
 from fullscope.rules.models import CategoryRule
 
 FORMAT = "fullscope"
-# 3 adds imports, rules and the closed date (#155); 2 categories and entries (#121).
-# Versions 1 and 2 still import.
-VERSION = 3
+# 4 adds budget limits (#189); 3 imports, rules and the closed date (#155); 2 categories and
+# entries (#121). Earlier versions still import.
+VERSION = 4
 
 
 class _Strict(BaseModel):
@@ -105,6 +108,15 @@ class EntryItem(_Strict):
     transit_of: int | None = None
 
 
+class LimitItem(_Strict):
+    """A budget limit, or its removal, from `month` on (ADR-0023). One target only."""
+
+    category: CategoryRef | None = None
+    line: str | None = None  # a PGC 6 parent code, or 629.EF
+    month: str = Field(pattern=r"^[1-9]\d{3}-(0[1-9]|1[0-2])$")  # YYYY-MM
+    amount: str | None  # in the base currency; null removes the limit
+
+
 class RuleItem(_Strict):
     text: str
     category: CategoryRef
@@ -149,7 +161,7 @@ class ImportItem(_Strict):
 
 class ExportFile(_Strict):
     format: Literal["fullscope"]
-    version: Literal[1, 2, 3]
+    version: Literal[1, 2, 3, 4]
     exported_at: datetime
     base_currency: str | None
     accounts: list[AccountItem]
@@ -159,6 +171,7 @@ class ExportFile(_Strict):
     imports: list[ImportItem] | None = None  # version 3 on, oldest first
     rules: list[RuleItem] | None = None  # version 3 on, in order
     closed_through: date | None = None  # version 3 on, where it's required even when null
+    budget_limits: list[LimitItem] | None = None  # version 4 on, by target, then month
 
 
 class InvalidImport(ValueError):
@@ -209,7 +222,25 @@ def export(db: Session) -> ExportFile:
             for r in rules_service.list_rules(db)
         ],
         closed_through=closing_service.closed_through(db),
+        budget_limits=_limit_items(db),
     )
+
+
+def _limit_items(db: Session) -> list[LimitItem]:
+    base = db.scalar(select(BaseCurrency.code))
+    return [
+        LimitItem(
+            category=None
+            if limit.category_id is None
+            else _category_ref(db.get_one(Category, limit.category_id)),
+            line=limit.line,
+            month=limit.month.strftime("%Y-%m"),
+            amount=None
+            if limit.amount_minor is None or base is None
+            else format_amount(limit.amount_minor, MINOR_UNITS[base]),
+        )
+        for limit in budgets_service.list_limits(db)
+    ]
 
 
 def _entry_items(db: Session) -> tuple[list[EntryItem], dict[int, int]]:
@@ -320,7 +351,7 @@ def parse(data: Any) -> ExportFile:
     version = fields.get("version")
     # type() and not isinstance(): true is an int in Python, and Pydantic takes true or 1.0 as 1.
     if type(version) is not int:
-        raise InvalidImport("version: Input should be 1, 2 or 3")
+        raise InvalidImport("version: Input should be 1, 2, 3 or 4")
     if version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
@@ -345,8 +376,14 @@ def parse(data: Any) -> ExportFile:
         raise InvalidImport(
             f"version: a version {file.version} file has no imports, rules or closed_through."
         )
-    if file.version == 3 and not all(has_imports):
-        raise InvalidImport("version: a version 3 file needs imports, rules and closed_through.")
+    if file.version >= 3 and not all(has_imports):
+        raise InvalidImport(
+            f"version: a version {file.version} file needs imports, rules and closed_through."
+        )
+    if file.version < 4 and file.budget_limits is not None:
+        raise InvalidImport(f"version: a version {file.version} file has no budget_limits.")
+    if file.version == 4 and file.budget_limits is None:
+        raise InvalidImport("version: a version 4 file needs budget_limits.")
     return file
 
 
@@ -433,6 +470,7 @@ def _write(db: Session, data: ExportFile) -> None:
 
     _write_imports(db, data.imports or [], written)
     _write_rules(db, data.rules or [], now)
+    _write_limits(db, data.budget_limits or [], base)
     # The file is the whole state: a closed date left on this install goes.
     db.execute(delete(MonthClose))
     if data.closed_through is not None:
@@ -551,6 +589,28 @@ def _write_rules(db: Session, items: list[RuleItem], now: datetime) -> None:
         except rules_service.InvalidRule as e:
             raise InvalidImport(f"{where}: {e}") from e
         db.add(CategoryRule(position=i, text=text, category_id=category_id, created_at=now))
+
+
+def _write_limits(db: Session, items: list[LimitItem], base: str | None) -> None:
+    db.execute(delete(BudgetLimit))  # the file is the whole state
+    seen: set[tuple[int | None, str | None, str]] = set()
+    for i, item in enumerate(items):
+        where = f"budget_limits.{i}"
+        if base is None:
+            raise InvalidImport(f"{where}: a budget limit needs a base currency.")
+        category_id = None if item.category is None else _category_id(db, item.category, where)
+        target = budgets_core.Target(category_id, item.line)
+        try:
+            minor = budgets_service.check_limit(db, target, item.amount, base)
+        except budgets_service.InvalidLimit as e:
+            raise InvalidImport(f"{where}: {e}") from e
+        if (category_id, item.line, item.month) in seen:
+            raise InvalidImport(f"{where}: a second limit for the same target and month.")
+        seen.add((category_id, item.line, item.month))
+        month = date.fromisoformat(f"{item.month}-01")
+        db.add(
+            BudgetLimit(category_id=category_id, line=item.line, month=month, amount_minor=minor)
+        )
 
 
 def _earlier_half(entry: Entry, index: int, written: list[Entry], where: str) -> Entry:
