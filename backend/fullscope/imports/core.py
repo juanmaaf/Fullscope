@@ -75,9 +75,15 @@ def normal_text(text: str) -> str:
     return " ".join(text.split())
 
 
-def row_hashes(account_id: int, rows: Sequence[StagedRow]) -> list[str]:
-    """One hash per row; identical rows in one file are told apart by a counter."""
-    seen: Counter[tuple[object, ...]] = Counter()
+def row_hashes(
+    account_id: int, rows: Sequence[StagedRow], seen: Counter[tuple[object, ...]] | None = None
+) -> list[str]:
+    """One hash per row; identical rows in one file are told apart by a counter.
+
+    A restore passes one `seen` for all of an account's imports, oldest first: each import
+    stored only the rows earlier ones didn't have, so their counters carry on (#155).
+    """
+    seen = Counter() if seen is None else seen
     hashes: list[str] = []
     for row in rows:
         key = (

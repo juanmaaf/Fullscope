@@ -1,11 +1,11 @@
 # Export format
 
-**Export** in Fullscope saves all your financial data to one JSON file. **Import** loads such a file into an empty Fullscope (no accounts, rates or base currency), for example after a fresh install. The file never contains your username, password or sessions.
+**Export** in Fullscope saves all your financial data, imports and settings to one JSON file. **Import** loads such a file into an empty Fullscope (no accounts, rates or base currency), for example after a fresh install. The file never contains your username, password or sessions.
 
 ```json
 {
   "format": "fullscope",
-  "version": 2,
+  "version": 3,
   "exported_at": "2026-11-28T20:00:00Z",
   "base_currency": "EUR",
   "accounts": [
@@ -31,13 +31,30 @@
         { "account": "Savings", "system_code": null, "category": null, "currency": "EUR", "amount": "-12.34" }
       ]
     }
-  ]
+  ],
+  "imports": [
+    {
+      "account": "Savings",
+      "source": "caixabank",
+      "first_date": "2026-02-01",
+      "last_date": "2026-02-03",
+      "balance_misses": [],
+      "closing_balance": "1222.22",
+      "balance_date": null,
+      "created_at": "2026-02-04T09:00:00Z",
+      "rows": [
+        { "date": "2026-02-03", "value_date": "2026-02-03", "label": "MARKET", "extra": "", "amount": "-12.34", "balance": "1222.22", "entry": 0, "linked": false, "skipped": false, "conflict_with": null }
+      ]
+    }
+  ],
+  "rules": [{ "text": "MARKET", "category": { "default_key": "groceries", "name": null } }],
+  "closed_through": "2026-01-31"
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `format`, `version` | Always `"fullscope"`; `2` for this layout. A newer version is refused, never guessed. |
+| `format`, `version` | Always `"fullscope"`; `3` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
 | `accounts[].type` | `cash`, `investment`, `property`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
@@ -47,12 +64,16 @@
 | `categories[]` | Every category. A default has its `default_key` and a `name` only if renamed; your own have a `name` and no key. `parent_code` is the income statement line ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)). |
 | `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund`, `transfer` or `adjustment` (settles a gap between two balances, against `117` Unexplained changes or a category); `transit_out` and `transit_in` are the two halves of a transfer that arrives on a later day, through money in transit (`572.TR`). |
 | `entries[].transit_of` | Only on the later half of money in transit: the position in `entries` (from 0) of its earlier half. Each half needs the other. |
+| `imports[]` | Every imported bank file, oldest first: the `account` it went to (by name), its `source`, its period, the dates whose running balance didn't add up (`balance_misses`), its `closing_balance`, and `balance_date`, the date of the account's balance it recorded, if any. The file itself isn't kept. |
+| `imports[].rows[]` | The rows it brought, oldest first, with the bank's text masked as at upload. `entry` is the position in `entries` (from 0) of the entry the row made or was linked to (`linked`: a transfer the other account's row made); `skipped` rows were left out; `conflict_with` is `[import, row]`, the positions of an earlier row it looked like. |
+| `rules[]` | Category rules in order, the first match wins: the `text` a row must contain, and its `category` as in postings. |
+| `closed_through` | The last day of the last closed month, or `null`. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
 On import, the file's categories replace the ones Fullscope has: a default missing from the file was deleted or merged, so it is deleted again; one in the file comes back even if it was deleted here.
 
 Import checks everything with the same rules as the app and writes nothing if any item is wrong; the error names the item (for example `entries.3.postings.1: …`). Each entry must balance and match its template.
 
-## Version 1
+## Earlier versions
 
-Files from Fullscope 0.2.0 and earlier have `"version": 1` and no `categories` or `entries`. They still import, and the default categories stay as they are.
+Files from Fullscope 0.3.0 have `"version": 2` and no `imports`, `rules` or `closed_through`. Files from 0.2.0 and earlier have `"version": 1`, and no `categories` or `entries` either; the default categories stay as they are. Both still import.

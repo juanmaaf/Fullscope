@@ -31,7 +31,7 @@ def _get(db: Session, rule_id: int) -> CategoryRule:
     return rule
 
 
-def _clean(db: Session, text: str, category_id: int, kept_category_id: int | None) -> str:
+def check_rule(db: Session, text: str, category_id: int, kept_category_id: int | None) -> str:
     """A hidden category is refused only when it's newly chosen, as for entries."""
     text = text.strip()
     if not text:
@@ -51,7 +51,7 @@ def add_rule(
 ) -> CategoryRule:
     """A new rule goes last, or just before rule `before_id` when that rule still exists
     (a correction of what it suggested must win over it)."""
-    text = _clean(db, text, category_id, None)
+    text = check_rule(db, text, category_id, None)
     before = db.get(CategoryRule, before_id) if before_id is not None else None
     if before is not None:
         position = before.position
@@ -76,7 +76,7 @@ def add_rule(
 
 def change_rule(db: Session, rule_id: int, text: str, category_id: int) -> CategoryRule:
     rule = _get(db, rule_id)
-    rule.text = _clean(db, text, category_id, rule.category_id)
+    rule.text = check_rule(db, text, category_id, rule.category_id)
     rule.category_id = category_id
     db.commit()
     return rule
