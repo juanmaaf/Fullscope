@@ -30,4 +30,4 @@
 | [0019](0019-importing-bank-and-broker-files.md) | Importing bank and broker files: a profile per source, staged rows confirmed by the user | accepted |
 | [0020](0020-rounding-computed-postings.md) | Rounding computed postings: round once, half away from zero, derive the rest by subtraction | accepted |
 | [0021](0021-currency-translation-in-statements.md) | Currency translation in statements: balances at the date's rate, flows at their own date's rate, differences in equity | accepted |
-| [0022](0022-vehicle-depreciation-from-recorded-values.md) | Vehicle depreciation: a vehicle's recorded values, their fall as an expense | proposed |
+| [0022](0022-vehicle-depreciation-from-recorded-values.md) | Vehicle depreciation: a vehicle's recorded values, their fall as an expense | accepted |

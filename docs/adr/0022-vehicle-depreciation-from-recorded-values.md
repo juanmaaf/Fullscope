@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-07
 decision-makers: Juanma
 ---
@@ -31,7 +31,7 @@ In both, depreciation is dated on the later value (as [ADR-0021](0021-currency-t
 
 ## Decision Outcome
 
-Recommended option: "B. Vehicle type on 218, recorded values, falls as depreciation", because it keeps today's way of recording a car, reuses the wallet's computed-on-read rule, and makes the statement show what the car cost with no schedule to maintain. Pending Juanma's decision.
+Chosen option: "B. Vehicle type on 218, recorded values, falls as depreciation", because it keeps today's way of recording a car, reuses the wallet's computed-on-read rule, and makes the statement show what the car cost with no schedule to maintain.
 
 ### Consequences
 
