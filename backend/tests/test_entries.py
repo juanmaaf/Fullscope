@@ -299,6 +299,17 @@ def test_the_journal_lists_newest_first_then_last_added_first(api: TestClient) -
     assert listed(api) == [april_second, april_first, march]
 
 
+def test_a_template_filter_lists_only_those_newest_first(api: TestClient) -> None:
+    """The account's latest adjustment comes first (#161)."""
+    bank, other, food = account(api, "Bank"), account(api, "Other"), category(api, "Food", "602")
+    form = {"template": "adjustment", "amount": "-1.00"}
+    older = create(api, **form, account_id=bank, category_id=food, date="2026-03-01").json()["id"]
+    newer = create(api, **form, account_id=bank, date="2026-04-01").json()["id"]
+    create(api, **form, account_id=other, date="2026-05-01")
+    expense(api, bank, food, "2026-06-01")
+    assert listed(api, account_id=bank, template="adjustment") == [newer, older]
+
+
 def test_the_journal_lists_each_entry_by_its_form(api: TestClient) -> None:
     bank, food = account(api, "Bank"), category(api, "Food", "602")
     create(api, template="expense", account_id=bank, category_id=food, amount="12.34", note="Hi")

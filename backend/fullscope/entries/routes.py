@@ -147,9 +147,13 @@ def list_entries(
     start: Annotated[date | None, Query(alias="from")] = None,
     end: Annotated[date | None, Query(alias="to")] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
+    template: Template | None = None,
 ) -> EntryPage:
-    """Newest first, a page at a time; `from` and `to` include their own dates."""
-    entries, more = service.list_entries(db, account_id, start, end, offset)
+    """Newest first, a page at a time; `from` and `to` include their own dates.
+
+    `template=adjustment`: the account's latest adjustment comes first (#161).
+    """
+    entries, more = service.list_entries(db, account_id, start, end, offset, template)
     return EntryPage(entries=[_row(db, e) for e in entries], more=more)
 
 
