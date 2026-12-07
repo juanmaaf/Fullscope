@@ -15,17 +15,19 @@ A car is an "Other asset" today (219, a valuation account). A fall in its value 
 | Option | Fit | Work for self-hosters | Maintenance | Lock-in | Risks |
 |---|---|---|---|---|---|
 | A. As today: changes go to 133 | No expense: the statement misses the car's cost | None | None | None | Fails #164's goal |
-| B. Vehicle type on 218; the value the user records, as today; each fall between two values is depreciation (681), a rise lowers it | One rule, like a wallet's cash spending (#160); computed on read, nothing stored | Record the car's value now and then | Low: reuses the gaps code | None | Depreciation is as good as the values recorded |
+| B. Vehicle type on 218; the value the user records, as today; each fall between two values is depreciation (681), a rise lowers it | One rule, like a wallet's cash spending (#160), but from the first value on; computed on read, nothing stored | Record the car's value now and then | Low: a variant of the gaps code without its first-posting skip | None | Depreciation is as good as the values recorded |
 | C. As B, but a rise goes to 133 and only falls to 681 | Keeps a rare rise (a classic car) out of expenses | Same as B | Low, plus a split by sign | None | A fall after a rise counts in full as depreciation; the statement's figures depend on order |
 | D. Schedule: purchase price, residual value and useful life, straight-line, monthly 681 | The textbook method; no values to record | Enter three figures per car | Medium: a schedule to store, edit and end on sale | None | Value comes from the schedule, not from the market; recorded values would disagree |
-| E. Manual: a depreciation entry template the user posts (GnuCash's way, [guide](https://www.gnucash.org/docs/v5/C/gnucash-guide/ch_dep.html), not checked against the current version) | Full control | An entry per period | Low | None | Easy to forget; the gap still lands in 133 when forgotten |
+| E. Manual: a depreciation entry template the user posts (GnuCash's way, [guide](https://www.gnucash.org/docs/v5/C/gnucash-guide/chapter_dep.html)) | Full control | An entry per period | Low | None | Easy to forget; the gap still lands in 133 when forgotten |
 
 No option makes an outbound call ([ADR-0008](0008-local-only-no-outbound-calls.md)).
 
-Two consequences B and C share:
+What B and C change in accepted ADRs (superseded for 218 only):
 
-* **ADR-0015's second row is skipped for vehicles.** A car usually has no entries at all, so "no posting yet: unexplained changes" would swallow every fall. For a vehicle, the first value is opening net worth and every later change is depreciation.
-* **Dates:** depreciation is dated on the later value (as [ADR-0021](0021-currency-translation-in-statements.md) dates computed adjustments), so a period between two values counts in the later value's month.
+* [ADR-0015](0015-financial-model-hidden-double-entry-journal.md): vehicles leave the valuation row (133) for a new depreciation row, and its second row ("no posting yet: unexplained changes") doesn't apply to them. A car usually has no entries, so that row would swallow every fall. For a vehicle, the first value is opening net worth and every later change is depreciation.
+* [ADR-0016](0016-chart-of-accounts-and-categories.md): 218 gets the role "Depreciation" instead of "Valuation", and 681 Vehicle depreciation joins the system accounts ADR-0015 posts to on its own, never an editable category.
+
+In both, depreciation is dated on the later value (as [ADR-0021](0021-currency-translation-in-statements.md) dates computed adjustments), so a period between two values counts in the later value's month.
 
 ## Decision Outcome
 
