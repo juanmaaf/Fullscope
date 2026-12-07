@@ -252,6 +252,20 @@ def test_deleting_an_account_with_a_closed_balance_asks(book: Book) -> None:
     assert book.client.delete(f"/api/accounts/{bank}", params=CONFIRM).status_code == 204
 
 
+def test_changing_the_type_of_an_account_with_closed_records_asks(book: Book) -> None:
+    fund = book.account("Fund", "investment")
+    book.balance(fund, "2026-03-14", "1000.00")
+    closed(book)
+    path = f"/api/accounts/{fund}"
+    assert asks(book.client.patch(path, json={"type": "cash"}))
+    assert book.client.patch(path, json={"type": "cash"}, params=CONFIRM).status_code == 200
+    assert book.client.patch(path, json={"name": "Renamed"}).status_code == 200
+
+
+def test_the_last_possible_date_closes_without_an_error(book: Book) -> None:
+    assert close(book, "9999-12-31").status_code == 200
+
+
 # 8. Reopening
 @pytest.mark.parametrize("back_to", [None, "2026-02-28"])
 def test_reopening_moves_the_date_back_and_march_stops_asking(

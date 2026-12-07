@@ -4,8 +4,9 @@ Everything dated on or before `closed_through` is closed. A change that touches 
 goes through only when the user confirms it; nothing is ever refused outright.
 """
 
+import calendar
 from collections.abc import Iterable
-from datetime import date, timedelta
+from datetime import date
 
 
 class ClosedMonth(Exception):
@@ -17,7 +18,7 @@ class ClosedMonth(Exception):
 
 
 def is_month_end(day: date) -> bool:
-    return (day + timedelta(days=1)).day == 1
+    return day.day == calendar.monthrange(day.year, day.month)[1]
 
 
 def check_open(dates: Iterable[date], closed_through: date | None, confirmed: bool) -> None:
