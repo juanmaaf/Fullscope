@@ -2,6 +2,7 @@
 
 ## Using Fullscope
 
+- [How Fullscope works](using/guide.md): each feature as you meet it, and the terms it uses.
 - [Self-hosting](using/self-hosting.md): install, upgrade, back up and reach Fullscope.
 - [Export format](using/export-format.md): the JSON file that Export writes and Import reads.
 
