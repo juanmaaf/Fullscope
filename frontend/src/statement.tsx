@@ -60,7 +60,7 @@ export function StatementPage() {
   const name = monthName(`${month}-01`);
   const shown = data?.month === month ? data : null;
   // A category parent's line (602 Purchases), or a system account's (629.EF Cash spending).
-  const lineLabel = (code: string) => (/^\d{3}$/.test(code) ? t(`categoryLines.${code}` as "categoryLines.602") : systemName(code));
+  const lineLabel = (code: string) => t(`categoryLines.${code}` as "categoryLines.602", { defaultValue: systemName(code) });
   // A row's category, or for a system line (cash spending, tax withheld) the line's own name.
   const rowLabel = (row: Row, code: string) => {
     const category = categories.find((c) => c.id === row.category_id);

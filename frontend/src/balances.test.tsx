@@ -141,7 +141,14 @@ test("saving or deleting a balance tells the page, so the gaps load again", asyn
 
 test("a wallet's balances are counts", async () => {
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify([{ date: "2026-03-01", amount: "100.00" }])))));
-  render(<Balances account={{ id: 1, name: "Wallet", kind: "asset", currency: "EUR" }} count />);
+  render(<Balances account={{ id: 1, name: "Wallet", kind: "asset", currency: "EUR" }} as="count" />);
   expect(await screen.findByRole("heading", { name: "Counts" })).toBeTruthy();
   expect(screen.getByLabelText("Count (EUR)")).toBeTruthy();
+});
+
+test("a vehicle's balances are values", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify([{ date: "2026-03-01", amount: "20000.00" }])))));
+  render(<Balances account={{ id: 1, name: "Car", kind: "asset", currency: "EUR" }} as="value" />);
+  expect(await screen.findByRole("heading", { name: "Values" })).toBeTruthy();
+  expect(screen.getByLabelText("Value (EUR)")).toBeTruthy();
 });

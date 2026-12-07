@@ -189,11 +189,16 @@ export function AdjustmentForm({ account, initial, onSave, onCancel }: FormProps
   );
 }
 
-// A wallet's cash spending between counts (#160, ADR-0017): the same periods as gaps, with
-// `amount` as what was spent (negative for a surplus). Nothing until there are two counts.
-export function CashSpending({ account }: { account: BalanceAccount }) {
+// What an account's balances miss, worked out instead of flagged: a wallet's cash spending
+// (#160, ADR-0017) or a vehicle's depreciation (#165, ADR-0022).
+const computedPaths = { cashSpending: "/api/cash-spending", depreciation: "/api/depreciation" };
+export type Computed = keyof typeof computedPaths;
+
+// The same periods as gaps, with `amount` as what was spent or lost (negative: a surplus or a
+// rise). Nothing until there are two balances.
+export function ComputedPeriods({ account, kind }: { account: BalanceAccount; kind: Computed }) {
   const { t } = useTranslation();
-  const { items: lines, error } = useList<Flag>(`/api/cash-spending?account_id=${account.id}`);
+  const { items: lines, error } = useList<Flag>(`${computedPaths[kind]}?account_id=${account.id}`);
   if (lines.length === 0) {
     return (
       error && (
@@ -205,15 +210,15 @@ export function CashSpending({ account }: { account: BalanceAccount }) {
   }
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{t("cashSpending.title")}</h2>
-      <p className="text-sm text-muted">{t("cashSpending.why")}</p>
+      <h2 className="text-lg font-semibold">{t(`${kind}.title`)}</h2>
+      <p className="text-sm text-muted">{t(`${kind}.why`)}</p>
       <ul>
         {lines.map((line) => (
           <li key={line.to} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-3 last:border-0">
             <span className="grow">
               {gapDates(line.from, line.to)}
               <span className="block text-sm text-muted">
-                {t("cashSpending.between", { before: formatAmount(line.before, line.currency), after: formatAmount(line.after, line.currency) })}
+                {t(`${kind}.between`, { before: formatAmount(line.before, line.currency), after: formatAmount(line.after, line.currency) })}
               </span>
             </span>
             <span className="whitespace-nowrap">{formatAmount(line.amount, line.currency)}</span>

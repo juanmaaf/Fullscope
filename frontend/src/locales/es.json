@@ -44,6 +44,7 @@
     "cash": "Cuenta bancaria",
     "wallet": "Cartera (efectivo)",
     "investment": "Inversión",
+    "vehicle": "Vehículo",
     "property": "Inmueble",
     "pension": "Pensión",
     "other_asset": "Otro activo",
@@ -80,6 +81,8 @@
     "confirmDelete": "¿Eliminar el saldo del {{date}}?",
     "title": "Saldos",
     "owedTitle": "Importes adeudados",
+    "value": "Valor",
+    "valuesTitle": "Valores",
     "countsTitle": "Recuentos",
     "notCounted": "Aún no se incluye"
   },
@@ -401,6 +404,11 @@
     "countsAs": "Se anota como",
     "save": "Guardar ajuste"
   },
+  "depreciation": {
+    "title": "Amortización",
+    "why": "Lo que bajaron los valores, descontando el dinero que entró o salió entre ellos. Una subida la reduce.",
+    "between": "Valor {{before}}, luego {{after}}"
+  },
   "cashSpending": {
     "title": "Gasto en efectivo",
     "why": "Lo que bajaron los recuentos, más el dinero que entró entre ellos. Un sobrante lo reduce.",
@@ -466,6 +474,7 @@
     "135": "Diferencias de cambio, {{currency}}",
     "7632": "Plusvalías realizadas",
     "6300": "Retenciones de IRPF",
+    "681": "Amortización de vehículos",
     "629_EF": "Gastos en efectivo",
     "572_TR": "Dinero en tránsito"
   }

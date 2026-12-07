@@ -44,6 +44,7 @@
     "cash": "Bank account",
     "wallet": "Wallet (physical cash)",
     "investment": "Investment",
+    "vehicle": "Vehicle",
     "property": "Property",
     "pension": "Pension",
     "other_asset": "Other asset",
@@ -80,6 +81,8 @@
     "confirmDelete": "Delete the balance of {{date}}?",
     "title": "Balances",
     "owedTitle": "Amounts owed",
+    "value": "Value",
+    "valuesTitle": "Values",
     "countsTitle": "Counts",
     "notCounted": "Not counted yet"
   },
@@ -394,6 +397,11 @@
     "countsAs": "Counts as",
     "save": "Save adjustment"
   },
+  "depreciation": {
+    "title": "Depreciation",
+    "why": "How much the values went down, after any money moved in or out between them. A rise lowers it.",
+    "between": "Value {{before}}, then {{after}}"
+  },
   "cashSpending": {
     "title": "Cash spending",
     "why": "How much the counts went down, plus the money that came in between. A surplus lowers it.",
@@ -456,6 +464,7 @@
     "135": "Exchange differences, {{currency}}",
     "7632": "Realised gains",
     "6300": "Income tax withheld",
+    "681": "Vehicle depreciation",
     "629_EF": "Cash spending",
     "572_TR": "Money in transit"
   }

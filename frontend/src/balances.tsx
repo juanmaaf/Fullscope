@@ -8,8 +8,9 @@ type Balance = { date: string; amount: string };
 export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string };
 
 
-// onChange: called after a balance is saved or deleted. count: a wallet's balances are counts (#160).
-export function Balances({ account, onChange, count }: { account: BalanceAccount; onChange?: () => void; count?: boolean }) {
+// onChange: called after a balance is saved or deleted. as: a wallet's balances are counts (#160),
+// a vehicle's are values (#165).
+export function Balances({ account, onChange, as }: { account: BalanceAccount; onChange?: () => void; as?: "count" | "value" }) {
   const { t } = useTranslation();
   const path = `/api/accounts/${account.id}/balances`;
   const { items: balances, error, loaded, change } = useList<Balance>(path);
@@ -34,7 +35,7 @@ export function Balances({ account, onChange, count }: { account: BalanceAccount
   }
 
   const liability = account.kind === "liability";
-  const label = t(liability ? "balances.amountOwed" : count ? "balances.count" : "balances.balance");
+  const label = t(liability ? "balances.amountOwed" : as ? `balances.${as}` : "balances.balance");
   const day = today();
   return (
     <div className="flex flex-col gap-10">
@@ -60,7 +61,7 @@ export function Balances({ account, onChange, count }: { account: BalanceAccount
         )}
       </form>
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">{t(liability ? "balances.owedTitle" : count ? "balances.countsTitle" : "balances.title")}</h2>
+        <h2 className="text-lg font-semibold">{t(liability ? "balances.owedTitle" : as ? `balances.${as}sTitle` : "balances.title")}</h2>
         {/* Only once loaded: before that, or when the load fails, "no balances" would be wrong. */}
         {balances.length === 0 ? (
           loaded && <p className="text-muted">{t("common.noBalances")}</p>

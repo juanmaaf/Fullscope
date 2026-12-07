@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import type { BalanceAccount } from "./balances";
-import { CashSpending, Flags, gapDates, type Flag } from "./flags";
+import { ComputedPeriods, Flags, gapDates, type Flag } from "./flags";
 
 afterEach(() => {
   cleanup();
@@ -134,7 +134,7 @@ test("a wallet lists its cash spending between counts, a surplus as negative", a
   const surplus = { ...flag, from: "2026-04-01", to: "2026-04-30", amount: "-10.00", before: "60.00", after: "120.00" };
   const fetchMock = vi.fn(() => Promise.resolve(json([spent, surplus])));
   vi.stubGlobal("fetch", fetchMock);
-  render(<CashSpending account={bank} />);
+  render(<ComputedPeriods account={bank} kind="cashSpending" />);
   expect(await screen.findByRole("heading", { name: "Cash spending" })).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith("/api/cash-spending?account_id=1");
   const [first, second] = screen.getAllByRole("listitem");
@@ -143,4 +143,15 @@ test("a wallet lists its cash spending between counts, a surplus as negative", a
   expect(within(first).getByText("€90.00")).toBeTruthy();
   expect(within(second).getByText("-€10.00")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull(); // nothing to settle
+});
+
+test("a vehicle lists its depreciation between values", async () => {
+  const fall = { ...flag, amount: "600.00", before: "20000.00", after: "19400.00" };
+  const fetchMock = vi.fn(() => Promise.resolve(json([fall])));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<ComputedPeriods account={bank} kind="depreciation" />);
+  expect(await screen.findByRole("heading", { name: "Depreciation" })).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith("/api/depreciation?account_id=1");
+  expect(screen.getByText("Value €20,000.00, then €19,400.00")).toBeTruthy();
+  expect(screen.getByText("€600.00")).toBeTruthy();
 });
