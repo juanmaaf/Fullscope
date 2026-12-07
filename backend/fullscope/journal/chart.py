@@ -88,6 +88,7 @@ EXCHANGE_PREFIX = "135."
 
 _BY_TYPE = {
     AccountType.CASH: "572",
+    AccountType.WALLET: "570",
     AccountType.INVESTMENT: "250",
     AccountType.PENSION: "257",
     AccountType.PROPERTY: "211",

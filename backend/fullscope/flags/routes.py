@@ -47,3 +47,17 @@ def flag_out(flag: Flag, currency: str) -> FlagOut:
 def list_flags(db: Db, account_id: int | None = None) -> list[FlagOut]:
     """Open flags, oldest first; worked out on each request (ADR-0015)."""
     return [flag_out(flag, currency) for flag, currency in service.open_flags(db, account_id)]
+
+
+wallet_router = APIRouter(
+    prefix="/api/cash-spending", tags=["flags"], dependencies=[Depends(require_session)]
+)
+
+
+@wallet_router.get("")
+def list_cash_spending(db: Db, account_id: int | None = None) -> list[FlagOut]:
+    """Each wallet's spending between two counts, oldest first (#160, ADR-0017).
+
+    Same fields as a flag; `amount` is what was spent, negative for a surplus.
+    """
+    return [flag_out(flag, currency) for flag, currency in service.wallet_spending(db, account_id)]
