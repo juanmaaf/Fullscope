@@ -29,7 +29,7 @@ export function Flags({ account }: { account: BalanceAccount }) {
   const { t } = useTranslation();
   const { items: flags, error, reload } = useList<Flag>(`/api/flags?account_id=${account.id}`);
   const [open, setOpen] = useState<string | null>(null); // the `to` date of the flag being adjusted
-  const start = useLastCategory(account.id);
+  const [start, reloadStart] = useLastCategory(account.id);
 
   if (flags.length === 0) {
     return (
@@ -45,6 +45,7 @@ export function Flags({ account }: { account: BalanceAccount }) {
     if (!message) {
       setOpen(null);
       reload(); // the flag it settles goes away
+      reloadStart(); // the next one starts on the category just used
     }
     return message;
   }
@@ -90,16 +91,19 @@ export function Flags({ account }: { account: BalanceAccount }) {
 
 // The category of the account's latest adjustment, so the next one starts there (#161).
 // None yet, its category hidden since, or the request fails: null, Unexplained changes.
-function useLastCategory(accountId: number): number | null {
+// Also returns a reload, for after an adjustment is saved.
+function useLastCategory(accountId: number): [number | null, () => void] {
   const { items: categories } = useList<Category>("/api/categories");
   const [last, setLast] = useState<number | null>(null);
+  const [saves, setSaves] = useState(0);
   useEffect(() => {
     fetch(`/api/entries?account_id=${accountId}&template=adjustment`)
       .then((response) => (response.ok ? response.json() : null))
       .then((page: { entries: { category_id: number | null }[] } | null) => setLast(page?.entries[0]?.category_id ?? null))
       .catch(() => setLast(null));
-  }, [accountId]);
-  return categories.some((c) => c.id === last && !c.hidden) ? last : null;
+  }, [accountId, saves]);
+  const visible = categories.some((c) => c.id === last && !c.hidden);
+  return [visible ? last : null, () => setSaves((n) => n + 1)];
 }
 
 type FormProps = {

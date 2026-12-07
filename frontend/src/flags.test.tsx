@@ -97,6 +97,33 @@ test.each([
   await vi.waitFor(() => expect(countsAs().selectedOptions[0].textContent).toBe(shown));
 });
 
+test("after one adjustment is saved, the next gap starts on its category", async () => {
+  const april = { ...flag, from: "2026-04-01", to: "2026-04-30" };
+  let last: number | null = null;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        last = JSON.parse(String(init.body)).category_id;
+        return Promise.resolve(json({}, 201));
+      }
+      if (path.startsWith("/api/flags")) return Promise.resolve(json(last === null ? [flag, april] : [april]));
+      if (path.startsWith("/api/entries")) return Promise.resolve(json({ entries: last === null ? [] : [{ category_id: last }], more: false }));
+      return Promise.resolve(json(categories));
+    }),
+  );
+  renderFlags();
+  const [march] = await screen.findAllByRole("button", { name: "Add an adjustment" });
+  fireEvent.click(march);
+  const countsAs = () => screen.getByLabelText("Counts as") as HTMLSelectElement;
+  await vi.waitFor(() => expect(countsAs().options.length).toBe(2)); // Unexplained changes and Shopping
+  fireEvent.change(countsAs(), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save adjustment" }));
+  await vi.waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: "Add an adjustment" }));
+  await vi.waitFor(() => expect(countsAs().selectedOptions[0].textContent).toBe("Shopping"));
+});
+
 test("a gap that starts and ends on the same day shows one date; no date breaks across lines", () => {
   expect(gapDates("2026-04-02", "2026-04-02")).toBe("Apr 2, 2026");
   expect(gapDates("2026-04-02", "2026-04-15")).toBe("Apr 2, 2026 to Apr 15, 2026");
