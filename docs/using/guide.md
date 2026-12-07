@@ -19,7 +19,7 @@ A balance is what an account held, or what you owed on it, at the end of a day. 
 
 ## Entries
 
-An entry records money moving between two dates: an expense, an income, a refund or a transfer between your accounts. Add one from the overview or an account's page.
+An entry records money moving on a date: an expense, an income, a refund or a transfer between your accounts. Add one from the overview or an account's page.
 
 - An expense or income has a category; a refund goes back to an expense category.
 - A transfer between two currencies asks for the amount sent and the amount received.
@@ -32,7 +32,7 @@ The overview answers what you own and owe, and how that changed.
 - **Net worth on a date:** each account's latest balance on or before that date, plus the entries dated after that balance, up to the date. Assets minus liabilities.
 - **Over time:** the chart recalculates net worth on every date a balance, an entry or a rate starts to apply.
 - **Allocation:** the same figures grouped by account type, as shares of assets and of liabilities.
-- **Breakdown:** one line per account, with the balance, the entries and the rate behind each figure.
+- **How it's calculated:** one line per account, with the balance, the entries and the rate behind each figure.
 
 ## Exchange rates
 
