@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from fullscope.journal.chart import EXCHANGE_PREFIX, TRANSIT
+from fullscope.journal.chart import EXCHANGE_PREFIX, TRANSIT, UNEXPLAINED
 from fullscope.journal.core import InvalidEntry, NewPosting
 
 
@@ -20,6 +20,8 @@ class Template(StrEnum):
     # The halves of an own transfer whose two dates differ (#138); only imports make them.
     TRANSIT_OUT = "transit_out"  # account -A, 572.TR +A
     TRANSIT_IN = "transit_in"  # 572.TR -A, account +A
+    # Settles a flag (ADR-0017): account +A, category or 117 -A; A is signed (#138).
+    ADJUSTMENT = "adjustment"
 
 
 TRANSIT_TEMPLATES = (Template.TRANSIT_OUT, Template.TRANSIT_IN)
@@ -35,7 +37,8 @@ class AccountRef:
 class Form:
     template: Template
     account: AccountRef  # a transfer's "from"
-    amount_minor: int  # in the account's currency, above 0
+    # In the account's currency, above 0; an adjustment's is the signed posting to the account.
+    amount_minor: int
     category_id: int | None = None  # expense, income, refund
     to_account: AccountRef | None = None  # transfer
     to_amount_minor: int | None = None  # transfer across currencies, in the "to" currency
@@ -51,7 +54,10 @@ def _exchange(currency: str, minor: int) -> NewPosting:
 
 def check_form(form: Form) -> None:
     """Raise InvalidEntry when the form doesn't fit its template."""
-    if form.amount_minor <= 0:
+    if form.template == Template.ADJUSTMENT:
+        if form.amount_minor == 0:
+            raise InvalidEntry("An adjustment can't be 0.")
+    elif form.amount_minor <= 0:
         raise InvalidEntry("Enter an amount above 0.")
     if form.template == Template.TRANSFER:
         to = form.to_account
@@ -71,7 +77,7 @@ def check_form(form: Form) -> None:
         if form.template in TRANSIT_TEMPLATES:
             if form.category_id is not None:
                 raise InvalidEntry("Money in transit has no category.")
-        elif form.category_id is None:
+        elif form.category_id is None and form.template != Template.ADJUSTMENT:
             raise InvalidEntry("Choose a category.")
 
 
@@ -89,6 +95,13 @@ def postings_for(form: Form) -> list[NewPosting]:
                 _account(account, a),
                 NewPosting(account.currency, -a, category_id=form.category_id),
             ]
+        case Template.ADJUSTMENT:
+            counter = (
+                NewPosting(account.currency, -a, system_code=UNEXPLAINED)
+                if form.category_id is None
+                else NewPosting(account.currency, -a, category_id=form.category_id)
+            )
+            return [_account(account, a), counter]
         case Template.TRANSIT_OUT:
             return [_account(account, -a), NewPosting(account.currency, a, system_code=TRANSIT)]
         case Template.TRANSIT_IN:
@@ -122,4 +135,6 @@ def form_of(template: Template, postings: Sequence[NewPosting]) -> Form:
         to_amount = received if target.currency != source.currency else None
         return Form(template, source, -sent, None, target, to_amount)
     [(account, amount)] = accounts
+    if template == Template.ADJUSTMENT:
+        return Form(template, account, amount, category_id)
     return Form(template, account, abs(amount), category_id)

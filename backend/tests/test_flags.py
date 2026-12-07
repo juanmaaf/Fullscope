@@ -54,7 +54,8 @@ class Book:
         return response.json()
 
     def net_worths(self, first: str = "2026-02-28", last: str = "2026-04-01") -> list[str]:
-        day, end, out = date.fromisoformat(first), date.fromisoformat(last), []
+        day, end = date.fromisoformat(first), date.fromisoformat(last)
+        out: list[str] = []
         while day <= end:
             got = self.client.get("/api/net-worth", params={"on": day.isoformat()}).json()
             out.append(got["net_worth"])

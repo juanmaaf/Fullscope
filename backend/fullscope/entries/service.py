@@ -6,7 +6,8 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from fullscope.accounts.core import AccountType
+from fullscope.accounts.core import AccountType, kind_of
+from fullscope.accounts.core import Kind as AccountKind
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, parse_amount
 from fullscope.categories.models import Category
@@ -83,10 +84,13 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
     # Parsed whenever given, so check_form can refuse it outside a transfer.
     to_currency = (to or account).currency
     to_amount = None if draft.to_amount is None else _minor(draft.to_amount, to_currency)
+    amount = _minor(draft.amount, account.currency)
+    if draft.template == Template.ADJUSTMENT:
+        amount = to_posting(db, account.id, amount)
     form = Form(
         draft.template,
         account,
-        _minor(draft.amount, account.currency),
+        amount,
         draft.category_id,
         to,
         to_amount,
@@ -96,15 +100,27 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
     return form
 
 
+def to_posting(db: Session, account_id: int, change_minor: int) -> int:
+    """An adjustment's change to the account's amount -> its posting to the account, and back.
+
+    A liability's amount is what's owed, so a credit raises it (#138).
+    """
+    account = db.get_one(Account, account_id)
+    owed = kind_of(AccountType(account.type)) == AccountKind.LIABILITY
+    return -change_minor if owed else change_minor
+
+
 def check_category(db: Session, form: Form, kept_category_id: int | None = None) -> None:
-    """The form's category exists, is of its template's kind, and isn't hidden unless kept."""
+    """The form's category exists, is of its template's kind (an adjustment's can be either),
+    and isn't hidden unless kept."""
     if form.category_id is None:
         return
     category = db.get(Category, form.category_id)
     if category is None:
         raise InvalidEntry("No such category.")
-    if CATEGORY_PARENTS[category.parent_code] != _CATEGORY_KIND[form.template]:
-        raise InvalidEntry(f"Choose an {_CATEGORY_KIND[form.template]} category.")
+    kind = _CATEGORY_KIND.get(form.template)
+    if kind is not None and CATEGORY_PARENTS[category.parent_code] != kind:
+        raise InvalidEntry(f"Choose an {kind} category.")
     if category.hidden and category.id != kept_category_id:
         raise InvalidEntry("This category is hidden.")
 

@@ -45,7 +45,7 @@
 | `balances[].amount` | A decimal **string**, never a number, with at most the currency's decimals. Liabilities are the amount owed. |
 | `rates[].rate` | 1 unit of `currency` = `rate` units of the base currency, from `date` on. A decimal string. |
 | `categories[]` | Every category. A default has its `default_key` and a `name` only if renamed; your own have a `name` and no key. `parent_code` is the income statement line ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)). |
-| `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund` or `transfer`; `transit_out` and `transit_in` are the two halves of a transfer that arrives on a later day, through money in transit (`572.TR`). |
+| `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund`, `transfer` or `adjustment` (settles a gap between two balances, against `117` Unexplained changes or a category); `transit_out` and `transit_in` are the two halves of a transfer that arrives on a later day, through money in transit (`572.TR`). |
 | `entries[].transit_of` | Only on the later half of money in transit: the position in `entries` (from 0) of its earlier half. Each half needs the other. |
 | `postings[]` | One side of an entry ([ADR-0015](../adr/0015-financial-model-hidden-double-entry-journal.md)): exactly one of `account` (by name), `system_code` (such as `135.USD`) or `category` (by `default_key` or by `name`). `amount` is a decimal string: positive is a debit, negative a credit. |
 
