@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { Account } from "./accounts";
 import { attempt, send, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
@@ -104,6 +104,8 @@ export function Imports() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { items: accounts, loaded: accountsLoaded } = useList<Account>("/api/accounts");
+  // An account's flag links here with ?account= to import its missing file (#138).
+  const [params] = useSearchParams();
   const { items: batches, error: listError, loaded } = useList<Batch>("/api/imports");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -137,7 +139,7 @@ export function Imports() {
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-col gap-1">
             {t("imports.account")}
-            <select name="account" required className={input}>
+            <select name="account" key={accounts.length} defaultValue={params.get("account") ?? undefined} required className={input}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ({a.currency})

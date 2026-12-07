@@ -167,7 +167,8 @@
       "refund": "Refund",
       "transfer": "Transfer",
       "transit_out": "Transfer sent, in transit",
-      "transit_in": "Transfer received, from transit"
+      "transit_in": "Transfer received, from transit",
+      "adjustment": "Adjustment"
     },
     "date": "Date",
     "account": "Account",
@@ -296,7 +297,8 @@
       "refund": "{{category}} refund, into {{account}}",
       "transfer": "{{account}} to {{to}}",
       "transit_out": "{{account}} to money in transit",
-      "transit_in": "Money in transit to {{account}}"
+      "transit_in": "Money in transit to {{account}}",
+      "adjustment": "Adjustment to {{account}}"
     },
     "bankText": "From the bank"
   },
@@ -373,6 +375,21 @@
     "addRule": "Add rule",
     "noThanks": "No thanks",
     "ruleAdded": "Rule added for “{{text}}”."
+  },
+  "flags": {
+    "title": "Gaps to explain",
+    "why": "The balances changed by more or less than the entries between them.",
+    "dates": "{{from}} to {{to}}",
+    "between": "Balance {{before}}, then {{after}}",
+    "adjust": "Add an adjustment",
+    "import": "Import the missing file",
+    "amount": "Adjustment ({{currency}})",
+    "hintBalance": "A negative amount lowers the balance; a positive one raises it.",
+    "hintOwed": "A positive amount raises what you owe; a negative one lowers it.",
+    "countsAs": "Counts as",
+    "save": "Save adjustment",
+    "toExplain_one": "{{count}} gap to explain:",
+    "toExplain_other": "{{count}} gaps to explain:"
   },
   "systemNames": {
     "570": "Wallet",

@@ -50,6 +50,7 @@ export const inTransit = (entry: Entry) => entry.template === "transit_out" || e
 function amountOf(entry: Entry, accounts: Account[]): string {
   const currency = accounts.find((a) => a.id === entry.account_id)?.currency ?? "";
   if (entry.template === "expense") return formatChange(`-${entry.amount}`, currency);
+  if (entry.template === "adjustment") return formatChange(entry.amount, currency); // already signed
   if (entry.template === "transfer" || inTransit(entry)) return formatAmount(entry.amount, currency);
   return formatChange(entry.amount, currency);
 }
