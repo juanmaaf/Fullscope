@@ -20,6 +20,7 @@ from fullscope.closing.core import ClosedMonth
 from fullscope.db import SessionLocal
 from fullscope.entries import routes as entries
 from fullscope.flags import routes as flags
+from fullscope.funds import routes as funds
 from fullscope.imports import routes as imports
 from fullscope.networth import routes as networth
 from fullscope.rates import routes as rates
@@ -62,6 +63,7 @@ app.include_router(entries.router)
 app.include_router(flags.router)
 app.include_router(flags.wallet_router)
 app.include_router(flags.vehicle_router)
+app.include_router(funds.router)
 app.include_router(imports.router)
 app.include_router(rates.router)
 app.include_router(rules.router)
