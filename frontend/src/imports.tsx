@@ -245,6 +245,9 @@ export function ImportView({ id }: { id: string }) {
   const [review, setReview] = useState<Review>(noReview);
   const { choices, selected } = review;
   const [offer, setOffer] = useState<Offer | null>(null);
+  // A tied row about to be confirmed as a new transfer to an account it could pair with.
+  const [duplicate, setDuplicate] = useState<{ rowId: number; count: number } | null>(null);
+  const addAsNew = useRef(new Set<number>());
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const load = useCallback(() => {
@@ -276,6 +279,9 @@ export function ImportView({ id }: { id: string }) {
 
   // Changing a row's choice ticks it: it's ready to confirm.
   function choose(row: Row, choice: Choice) {
+    // A new choice drops the duplicate warning and the "Add as new" answer for this row.
+    if (duplicate?.rowId === row.id) setDuplicate(null);
+    addAsNew.current.delete(row.id);
     setReview({ ...review, choices: { ...choices, [row.id]: choice }, selected: new Set(selected).add(row.id) });
     // A category chosen by hand, other than the suggestion's, offers a rule. Bizum rows never
     // get one: a rule wouldn't apply to them.
@@ -320,7 +326,24 @@ export function ImportView({ id }: { id: string }) {
   // Confirm waits until every ticked row has its category or other account.
   const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
   const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
-  const confirm = () =>
+  // A tied row confirmed as a transfer with no pair can duplicate one already there: ask first.
+  async function confirm() {
+    for (const rowId of selected) {
+      const choice = choices[rowId];
+      const row = (batch as Detail).rows.find((r) => r.id === rowId);
+      if (!row?.several_pairs || choice.template !== "transfer" || choice.pair || addAsNew.current.has(rowId)) continue;
+      const response = await fetch(`/api/imports/${id}/rows/${rowId}/pairs`).catch(() => null);
+      const pairs: Pair[] = response?.ok ? await response.json() : [];
+      const taken = takenPairs(rowId);
+      const count = pairs.filter((p) => p.account_id === choice.to_account_id && !taken.has(pairKey(p))).length;
+      if (count > 0) {
+        setDuplicate({ rowId, count });
+        return;
+      }
+    }
+    confirmNow();
+  }
+  const confirmNow = () =>
     act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...toSend(choices[rowId]) })) }));
   const skip = (rowIds: number[], back = false) => act(send("POST", `/api/imports/${id}/${back ? "unskip" : "skip"}`, { row_ids: rowIds }));
 
@@ -409,6 +432,12 @@ export function ImportView({ id }: { id: string }) {
                     accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)}
                     categories={categories}
                     onChoose={(c) => choose(row, c)}
+                    duplicate={duplicate?.rowId === row.id ? duplicate.count : 0}
+                    onAddAsNew={() => {
+                      addAsNew.current.add(row.id);
+                      setDuplicate(null);
+                      confirm();
+                    }}
                   />
                 )}
                 {open(row) && offer?.rowId === row.id && (
@@ -436,9 +465,9 @@ export function ImportView({ id }: { id: string }) {
   );
 }
 
-type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void };
+type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void; duplicate: number; onAddAsNew: () => void };
 
-function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoose }: RowChoiceProps) {
+function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoose, duplicate, onAddAsNew }: RowChoiceProps) {
   const { t } = useTranslation();
   const templates = templatesFor(row.amount);
   const template = choice?.template ?? templates[0];
@@ -494,7 +523,7 @@ function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoos
       {row.several_pairs && !choice && <span className="text-sm text-muted">{t("imports.severalPairs")}</span>}
       {row.bizum && !choice && <span className="text-sm text-muted">{t("imports.bizum")}</span>}
       {(template === "transfer" || row.several_pairs) && (
-        <PairPicker url={pairsUrl} taken={taken} accounts={accounts} chosen={choice?.pair} onPick={(pair) => onChoose({ template: "transfer", to_account_id: pair.account_id, pair })} />
+        <PairPicker url={pairsUrl} taken={taken} accounts={accounts} chosen={choice?.pair} duplicate={duplicate} onAddAsNew={onAddAsNew} onPick={(pair) => onChoose({ template: "transfer", to_account_id: pair.account_id, pair })} />
       )}
     </span>
   );
@@ -512,9 +541,9 @@ function usePairText() {
 
 // The rows and transfers this row can pair with, any date, nearest first; loaded when asked.
 // Those chosen on other rows (`taken`) are left out.
-type PairPickerProps = { url: string; taken: Set<string>; accounts: Account[]; chosen?: Pair; onPick: (pair: Pair) => void };
+type PairPickerProps = { url: string; taken: Set<string>; accounts: Account[]; chosen?: Pair; duplicate: number; onAddAsNew: () => void; onPick: (pair: Pair) => void };
 
-function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
+function PairPicker({ url, taken, accounts, chosen, duplicate, onAddAsNew, onPick }: PairPickerProps) {
   const { t } = useTranslation();
   const pairText = usePairText();
   const [pairs, setPairs] = useState<Pair[] | null>(null);
@@ -533,38 +562,60 @@ function PairPicker({ url, taken, accounts, chosen, onPick }: PairPickerProps) {
     if (response?.ok) setPairs(await response.json());
     else setError(unreachable());
   }
-  if (pairs === null)
-    return (
-      <span className="flex flex-col gap-1">
-        <button type="button" onClick={open} className="self-start text-sm text-accent hover:underline">
-          {t("imports.pairWith")}
+  // A tied row about to be confirmed as a duplicate: ask before.
+  const warning = duplicate > 0 && (
+    <span role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+      {t("imports.duplicate", { count: duplicate })}
+      {pairs === null && (
+        <button type="button" onClick={open} className="text-accent hover:underline">
+          {t("imports.pair")}
         </button>
-        {error && (
-          <span role="alert" className="text-sm text-danger">
-            {error}
-          </span>
-        )}
-      </span>
-    );
-  const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
-  if (free.length === 0)
+      )}
+      <button type="button" onClick={onAddAsNew} className="text-accent hover:underline">
+        {t("imports.addAsNew")}
+      </button>
+    </span>
+  );
+  function content() {
+    if (pairs === null)
+      return (
+        <span className="flex flex-col gap-1">
+          <button type="button" onClick={open} className="self-start text-sm text-accent hover:underline">
+            {t("imports.pairWith")}
+          </button>
+          {error && (
+            <span role="alert" className="text-sm text-danger">
+              {error}
+            </span>
+          )}
+        </span>
+      );
+    const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
+    if (free.length === 0)
+      return (
+        <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
+          {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
+        </span>
+      );
+    const chosenKey = chosen ? pairKey(chosen) : "";
     return (
-      <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
-        {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
-      </span>
-    );
-  const chosenKey = chosen ? pairKey(chosen) : "";
-  return (
-    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={rowSelect}>
-      <option value="" disabled>
-        {t("imports.choosePair")}
-      </option>
-      {free.map((pair) => (
-        <option key={pairKey(pair)} value={pairKey(pair)}>
-          {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
+      <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={rowSelect}>
+        <option value="" disabled>
+          {t("imports.choosePair")}
         </option>
-      ))}
-    </select>
+        {free.map((pair) => (
+          <option key={pairKey(pair)} value={pairKey(pair)}>
+            {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      {warning}
+      {content()}
+    </span>
   );
 }
 

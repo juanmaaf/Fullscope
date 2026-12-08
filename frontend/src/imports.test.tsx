@@ -517,3 +517,82 @@ test("a list that reappears on another row doesn't take the focus", async () => 
   await within(second).findByRole("combobox", { name: "Pair with" });
   expect(document.activeElement).toBe(picker);
 });
+
+const tiedTransfer = { 52: { several_pairs: true } };
+
+async function tieAsTransferToSavings(pairs: unknown[]) {
+  const calls = stubApi({
+    "GET /api/imports/5": withRows(tiedTransfer),
+    "GET /api/imports/5/rows/52/pairs": () => json(pairs),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "transfer" } });
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  return { calls, shop };
+}
+
+test("a tied row confirmed as a transfer to a candidate's account asks, and Pair opens Pair with", async () => {
+  const { calls, shop } = await tieAsTransferToSavings([pairRow]);
+  expect((await within(shop).findByRole("alert")).textContent).toContain("pair it with the transfer instead?");
+  expect(calls.some((c) => c.path === "/api/imports/5/confirm")).toBe(false);
+  fireEvent.click(within(shop).getByRole("button", { name: "Pair" }));
+  const picker = await within(shop).findByRole("combobox", { name: "Pair with" });
+  fireEvent.change(picker, { target: { value: "row-77" } });
+  expect(within(shop).queryByRole("alert")).toBeNull();
+});
+
+test("the warning shows when the Pair with list is already open", async () => {
+  const calls = stubApi({
+    "GET /api/imports/5": withRows(tiedTransfer),
+    "GET /api/imports/5/rows/52/pairs": () => json([pairRow]),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "transfer" } });
+  fireEvent.click(within(shop).getByRole("button", { name: "Pair with" }));
+  await within(shop).findByRole("combobox", { name: "Pair with" });
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  expect((await within(shop).findByRole("alert")).textContent).toContain("pair it with the transfer instead?");
+  expect(calls.some((c) => c.path === "/api/imports/5/confirm")).toBe(false);
+});
+
+test("changing the row clears the warning and the Add as new answer", async () => {
+  const calls = stubApi({
+    "GET /api/imports/5": withRows(tiedTransfer),
+    "GET /api/imports/5/rows/52/pairs": () => json([pairRow, { ...pairRow, row_id: 78, account_id: 3 }]),
+  });
+  renderAt("/imports/5");
+  const shop = await shopRow();
+  fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "transfer" } });
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  await within(shop).findByRole("alert");
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "3" } });
+  expect(within(shop).queryByRole("alert")).toBeNull();
+  // Add as new for account 2, then back to 2 after a change: asked again.
+  fireEvent.change(within(shop).getByLabelText("Other account"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm 1 row" }));
+  fireEvent.click(await within(shop).findByRole("button", { name: "Add as new" }));
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  expect(calls.filter((c) => c.path === "/api/imports/5/confirm")).toHaveLength(1);
+});
+
+test("Add as new confirms the transfer without a pair", async () => {
+  const { calls, shop } = await tieAsTransferToSavings([pairRow, { ...pairRow, row_id: 78 }]);
+  expect((await within(shop).findByRole("alert")).textContent).toContain("one of 2 transfers");
+  fireEvent.click(within(shop).getByRole("button", { name: "Add as new" }));
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  expect(JSON.parse(calls.find((c) => c.path === "/api/imports/5/confirm")!.body as string)).toEqual({
+    rows: [{ row_id: 52, template: "transfer", to_account_id: 2 }],
+  });
+});
+
+test("a tied row confirmed with a category, or to an account with no candidates, asks nothing", async () => {
+  const { calls } = await tieAsTransferToSavings([{ ...pairRow, account_id: 3 }]);
+  await screen.findByRole("button", { name: "Confirm 0 rows" });
+  expect(calls.some((c) => c.path === "/api/imports/5/confirm")).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
