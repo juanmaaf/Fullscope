@@ -144,9 +144,9 @@ def update_account(
         old_type = AccountType(account.type)
         balances = list(db.scalars(select(Balance).where(Balance.account_id == account_id)))
         flips = _flips_sign(old_type, account_type)
-        if flips and old_type == AccountType.PERSON and any(b.amount_minor > 0 for b in balances):
+        if flips and old_type == AccountType.PERSON and _ever_owes_you(db, account, balances):
             raise InvalidAccount(
-                "This person owes you on some recorded balances, so it can't become a liability."
+                "This person owes you on some dates, so it can't become a liability."
             )
         changes_kind = kind_of(account_type) != kind_of(old_type)
         if changes_kind and not flips and (balances or _has_entries(db, account_id)):
@@ -173,6 +173,29 @@ def _flips_sign(old: AccountType, new: AccountType) -> bool:
     """A liability (amount owed, positive) to a person (signed, negative when you owe), or back."""
     person = AccountType.PERSON
     return {kind_of(old), kind_of(new)} == {Kind.ASSET, Kind.LIABILITY} and person in (old, new)
+
+
+def _ever_owes_you(db: Session, person: Account, balances: list[Balance]) -> bool:
+    """Whether the person's amount, balances plus entries as net worth counts it (ADR-0024),
+    is positive on any date with a record: a liability can't show a negative amount owed."""
+    rows = db.execute(
+        select(Entry.date, Posting.amount_minor).join(Entry).where(Posting.account_id == person.id)
+    )
+    data = AccountData(
+        person.id,
+        person.name,
+        AccountType.PERSON,
+        person.currency,
+        [(b.date, b.amount_minor) for b in balances],
+        [(day, minor) for day, minor in rows],
+    )
+    for day in _record_dates(db, person.id):
+        amount = amount_on(data, day)
+        if amount is not None:
+            balance, changes = amount
+            if (balance[1] if balance else 0) + sum(changes) > 0:
+                return True
+    return False
 
 
 def _record_dates(db: Session, account_id: int) -> list[date]:

@@ -222,6 +222,23 @@ def test_a_person_who_owes_you_cant_become_a_liability(book: Book) -> None:
     assert book.net_worths() == before
 
 
+def test_a_person_who_owes_you_by_entries_alone_cant_become_a_liability(book: Book) -> None:
+    bank = book.account()
+    bea = book.account("Bea", "person")
+    book.balance(bank, "2026-03-01", "100.00")
+    book.balance(bea, "2026-03-01", "0.00")
+    book.entry(
+        template="transfer", date="2026-03-02", account_id=bank, to_account_id=bea, amount="30.00"
+    )
+    book.entry(
+        template="transfer", date="2026-03-05", account_id=bea, to_account_id=bank, amount="30.00"
+    )
+    response = switch(book, bea, "other_liability")
+    assert response.status_code == 422
+    assert "owes you" in response.json()["detail"]
+    assert stored(book, bea) == [("2026-03-01", "0.00")]
+
+
 def test_a_liability_with_records_still_cant_become_a_bank_account(book: Book) -> None:
     debt = book.account("Ana", "other_liability")
     book.balance(debt, "2026-03-01", "2000.00")
