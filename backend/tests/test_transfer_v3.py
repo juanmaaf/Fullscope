@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from tests.fake_caixabank import movement, xlsx
 from tests.test_imports_transfers import Import, Setup, entries, transfer
-from tests.test_transfer_v2 import export, restore
+from tests.test_transfer_v2 import export, restore, without_version_5
 
 FEE = movement("01/03/2026", expense=2, balance=998, label="FEE")
 SENT = movement("02/03/2026", expense=50, balance=948, label="TRANSFER TO SAVINGS")
@@ -60,7 +60,7 @@ def fill(s: Setup) -> tuple[Import, Import, Import]:
 def test_export_restore_export_gives_the_same_file(s: Setup) -> None:
     fill(s)
     before = export(s.client)
-    assert before["version"] == 4
+    assert before["version"] == 5
     assert before["closed_through"] == "2026-01-31"
     assert [r["text"] for r in before["rules"]] == ["FEE", "SHOP", "MARKET"]
     first, savings, second = before["imports"]
@@ -114,7 +114,7 @@ def test_a_version_2_file_imports_with_no_imports_rules_or_close(s: Setup) -> No
     data = export(s.client)
     for key in ("imports", "rules", "closed_through", "budget_limits"):
         del data[key]
-    assert restore(s.client, {**data, "version": 2}).status_code == 204
+    assert restore(s.client, {**without_version_5(data), "version": 2}).status_code == 204
     after = export(s.client)
     assert (after["imports"], after["rules"], after["closed_through"]) == ([], [], None)
     assert s.client.get("/api/close").json() == {"closed_through": None}

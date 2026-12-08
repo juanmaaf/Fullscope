@@ -51,6 +51,8 @@ def test_upgrading_a_v0_2_0_database_leaves_every_row_unchanged(tmp_path: Path) 
 
         command.upgrade(config, "head")
 
+        # #203 adds two empty columns to accounts: a fund's ISIN and units.
+        before["account"] = [row + (None, None) for row in before["account"]]
         assert {table: rows(connection, table) for table in V0_2_0_ROWS} == before
         assert rows(connection, "entry") == []
         assert rows(connection, "posting") == []

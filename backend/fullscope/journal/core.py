@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from fullscope.balances.core import MAX_MINOR, format_amount
-from fullscope.journal.chart import EXCHANGE_PREFIX, system_account
+from fullscope.journal.chart import EXCHANGE_PREFIX, UNREALISED, system_account
 from fullscope.money.currencies import MINOR_UNITS
 
 
@@ -16,7 +16,8 @@ class InvalidEntry(ValueError):
 @dataclass(frozen=True)
 class NewPosting:
     """Posts to exactly one of: a user's account (its currency, and its id when stored),
-    a system account (its code) or a category (its id; any currency, ADR-0021)."""
+    a system account (its code) or a category (its id; any currency, ADR-0021). A 133 posting
+    also names its fund (ADR-0018)."""
 
     currency: str
     amount_minor: int  # positive = debit, negative = credit
@@ -24,6 +25,7 @@ class NewPosting:
     system_code: str | None = None
     category_id: int | None = None
     account_id: int | None = None
+    fund_account_id: int | None = None
 
 
 def check_entry(postings: Sequence[NewPosting]) -> None:
@@ -54,6 +56,8 @@ def _check_posting(posting: NewPosting) -> None:
         raise InvalidEntry("A posting goes to exactly one account.")
     if posting.account_currency is not None and posting.account_currency != posting.currency:
         raise InvalidEntry(f"This account is in {posting.account_currency}.")
+    if (posting.fund_account_id is not None) != (posting.system_code == UNREALISED):
+        raise InvalidEntry("A 133 posting names its fund; no other posting does.")
     if posting.system_code is not None:
         if system_account(posting.system_code) is None:
             raise InvalidEntry(f"Unknown system account: {posting.system_code}.")

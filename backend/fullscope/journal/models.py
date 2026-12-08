@@ -26,6 +26,8 @@ class Entry(Base):
 
 # SQLite counts a true comparison as 1.
 ONE_TARGET = "(account_id IS NOT NULL) + (system_code IS NOT NULL) + (category_id IS NOT NULL) = 1"
+# A 133 posting names its fund, and no other posting does (ADR-0018).
+FUND_ON_133 = "(fund_account_id IS NOT NULL) = (system_code IS NOT NULL AND system_code = '133')"
 
 
 class Posting(Base):
@@ -33,7 +35,10 @@ class Posting(Base):
 
     __tablename__ = "posting"
     # Named: Alembic's batch mode on SQLite drops unnamed CHECK constraints.
-    __table_args__ = (CheckConstraint(ONE_TARGET, name="ck_posting_one_target"),)
+    __table_args__ = (
+        CheckConstraint(ONE_TARGET, name="ck_posting_one_target"),
+        CheckConstraint(FUND_ON_133, name="ck_posting_fund_on_133"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # The database deletes an entry's postings with it.
@@ -46,6 +51,10 @@ class Posting(Base):
     # A category with postings can't be deleted: merging is the way out (ADR-0016).
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("category.id", ondelete="RESTRICT"), index=True
+    )
+    # The fund whose 133 sub-account this is; a fund with one can't be deleted.
+    fund_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("account.id", ondelete="RESTRICT"), index=True
     )
     currency: Mapped[str] = mapped_column(String(3))
     # Integer minor units (ADR-0004): positive = debit, negative = credit.
