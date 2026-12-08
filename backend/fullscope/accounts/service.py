@@ -3,10 +3,10 @@
 from collections import defaultdict
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
-from fullscope.accounts.core import AccountType, kind_of
+from fullscope.accounts.core import FUNDS, AccountType, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.closing import service as closing
@@ -33,8 +33,13 @@ class HasEntries(Exception):
     pass
 
 
+def _mine(account_id: int) -> ColumnElement[bool]:
+    """The account's postings, and a fund's 133 postings (ADR-0018)."""
+    return or_(Posting.account_id == account_id, Posting.fund_account_id == account_id)
+
+
 def _has_entries(db: Session, account_id: int) -> bool:
-    return db.scalar(select(Posting.id).where(Posting.account_id == account_id)) is not None
+    return db.scalar(select(Posting.id).where(_mine(account_id))) is not None
 
 
 def list_accounts(db: Session) -> list[Account]:
@@ -141,6 +146,11 @@ def update_account(
                 "This account has balances or entries, so it can't switch between asset"
                 " and liability."
             )
+        names_fund = select(Posting.id).where(Posting.fund_account_id == account_id)
+        if account_type not in FUNDS and db.scalar(names_fund) is not None:
+            raise InvalidAccount(
+                "This fund has unrealised gain entries, so it stays a fund or pension plan."
+            )
         if account_type != account.type:
             closing.check_open(db, _record_dates(db, account_id), confirmed)
         account.type = account_type
@@ -151,7 +161,7 @@ def update_account(
 def _record_dates(db: Session, account_id: int) -> list[date]:
     """The dates of the account's balances and entries."""
     balances = select(Balance.date).where(Balance.account_id == account_id)
-    entries = select(Entry.date).join(Posting).where(Posting.account_id == account_id)
+    entries = select(Entry.date).join(Posting).where(_mine(account_id))
     return list(db.scalars(balances)) + list(db.scalars(entries))
 
 
