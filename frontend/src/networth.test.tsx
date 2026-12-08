@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import es from "./locales/es.json";
 import { afterEach, expect, test, vi } from "vitest";
 import { Breakdown, ChartTooltip, NetWorthChart, NetWorthHero, amountTick, chartDomain, chartSummary, dateTick, owed, type Point, type Summary } from "./networth";
 
@@ -73,9 +74,9 @@ test("a line counts the entries after its balance, or says there is no balance y
 
 const DAY = 24 * 60 * 60 * 1000;
 const points: Point[] = [
-  { date: "2026-01-31", net_worth: "1000.00", incomplete: false },
-  { date: "2026-02-28", net_worth: "-250.50", incomplete: true },
-  { date: "2026-12-31", net_worth: "1200.00", incomplete: false },
+  { date: "2026-01-31", net_worth: "1000.00", incomplete: false, started: [] },
+  { date: "2026-02-28", net_worth: "-250.50", incomplete: true, started: ["Savings", "Wallet"] },
+  { date: "2026-12-31", net_worth: "1200.00", incomplete: false, started: [] },
 ];
 
 test("the X axis ends after the last date, by 5% of the span", () => {
@@ -122,6 +123,25 @@ test("the tooltip shows the point's date and figure, and says when it's incomple
   rerender(<ChartTooltip active payload={row(points[1])} currency="EUR" />);
   expect(screen.getByText("-€250.50")).toBeTruthy();
   expect(screen.getByText("Incomplete: an exchange rate is missing")).toBeTruthy();
+});
+
+test("the tooltip names each new account, and has no line without any", () => {
+  const row = (point: Point) => [{ payload: { time: 0, value: 0, point } }];
+  const { rerender } = render(<ChartTooltip active payload={row(points[0])} currency="EUR" />);
+  expect(screen.queryByText(/New account/)).toBeNull();
+  rerender(<ChartTooltip active payload={row(points[1])} currency="EUR" />);
+  expect(screen.getByText("New account: Savings")).toBeTruthy();
+  expect(screen.getByText("New account: Wallet")).toBeTruthy();
+});
+
+test("only points with new accounts get a dot", async () => {
+  const { container } = render(<NetWorthChart points={points} currency="EUR" />);
+  await vi.waitFor(() => expect(container.querySelector(".recharts-line-curve")).toBeTruthy());
+  expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(1);
+});
+
+test("the tooltip text exists in Spanish", () => {
+  expect(es.netWorth.newAccount).toBe("Cuenta nueva: {{name}}");
 });
 
 test("the chart draws a step line with the text alternative beside it", async () => {

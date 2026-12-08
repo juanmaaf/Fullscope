@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Line as ChartLine, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Dot, type DotItemDotProps, Line as ChartLine, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatAmount, formatChange, formatDate, formatNumber } from "./format";
 import i18n from "./i18n";
 
@@ -26,7 +26,7 @@ export type Summary = {
   incomplete: string[];
   lines: Line[];
 };
-export type Point = { date: string; net_worth: string; incomplete: boolean };
+export type Point = { date: string; net_worth: string; incomplete: boolean; started: string[] }; // started: accounts whose first record is this date
 
 // A liability's value is an amount owed: shown with the opposite sign, as text.
 export function owed(value: string): string {
@@ -168,8 +168,19 @@ export function ChartTooltip({ active, payload, currency }: { active?: boolean; 
       <p className="text-muted">{formatDate(point.date)}</p>
       <p className="font-semibold">{formatAmount(point.net_worth, currency)}</p>
       {point.incomplete && <p className="text-warning">{t("netWorth.incompletePoint")}</p>}
+      {point.started.map((name) => (
+        <p key={name} className="text-muted">
+          {t("netWorth.newAccount", { name })}
+        </p>
+      ))}
     </div>
   );
+}
+
+// A dot where an account starts (#205), or on a lone point; nowhere else.
+function accountDot({ key, cx, cy, payload }: DotItemDotProps, alone: boolean) {
+  const marked = alone || (payload as Row).point.started.length > 0;
+  return marked ? <Dot key={key} cx={cx} cy={cy} r={4} fill="var(--color-accent)" /> : <g key={key} />;
 }
 
 // Net worth only changes on the dates in `points`, so it is drawn as steps (Recharts, ADR-0013).
@@ -200,7 +211,7 @@ export function NetWorthChart({ points, currency }: { points: Point[]; currency:
           <YAxis tickFormatter={(value: number) => amountTick(value, currency)} tick={muted} stroke="var(--color-border)" width={64} />
           {negative && <ReferenceLine y={0} stroke="var(--color-border)" />}
           <Tooltip content={<ChartTooltip currency={currency} />} cursor={{ stroke: "var(--color-border)" }} />
-          <ChartLine type="stepAfter" dataKey="value" stroke="var(--color-accent)" strokeWidth={2} dot={rows.length === 1} isAnimationActive={false} />
+          <ChartLine type="stepAfter" dataKey="value" stroke="var(--color-accent)" strokeWidth={2} dot={(props: DotItemDotProps) => accountDot(props, rows.length === 1)} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
       <figcaption className="sr-only">{chartSummary(points, currency)}</figcaption>

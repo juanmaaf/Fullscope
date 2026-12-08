@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 from fullscope.accounts.core import AccountType
@@ -151,7 +152,7 @@ def test_history_has_a_point_per_change_and_today() -> None:
     expected = ["2026-01-31", "2026-02-15", "2026-02-20", "2026-03-31", "2026-04-10"]
     assert [p.on.isoformat() for p in points] == expected
     for point in points:
-        assert point == net_worth(point.on, "EUR", accounts, rates(USD=usd))
+        assert replace(point, started=[]) == net_worth(point.on, "EUR", accounts, rates(USD=usd))
     assert [(p.net_minor, p.incomplete) for p in points][1:3] == [(10000, ["USD"]), (14500, [])]
 
 
@@ -159,3 +160,42 @@ def test_history_ignores_future_dates_and_rates_before_the_first_balance() -> No
     accounts = [account({"2026-01-31": 100, "2026-12-31": 200})]
     points = history("EUR", accounts, rates(USD={"2025-01-01": "1"}), D("2026-06-01"))
     assert [p.on.isoformat() for p in points] == ["2026-01-31", "2026-06-01"]
+
+
+def started(accounts: list[AccountData], today: str = "2026-12-31") -> dict[str, list[str]]:
+    points = history("EUR", accounts, {}, D(today))
+    return {p.on.isoformat(): p.started for p in points if p.started}
+
+
+def test_an_account_starts_on_its_first_balance_but_the_first_point_is_not_marked() -> None:
+    accounts = [
+        account({"2026-01-31": 100, "2026-03-31": 150}),
+        account({"2026-02-28": 50}, account_id=2),
+    ]
+    assert started(accounts) == {"2026-02-28": ["Account 2"]}
+    assert [p.net_minor for p in history("EUR", accounts, {}, D("2026-04-01"))] == [
+        100,
+        150,
+        200,
+        200,
+    ]
+
+
+def test_a_first_entry_without_a_balance_marks_the_start() -> None:
+    entry = replace(account({}, account_id=2), postings=[(D("2026-02-10"), 700)])
+    assert started([account({"2026-01-31": 100}), entry]) == {"2026-02-10": ["Account 2"]}
+
+
+def test_accounts_starting_the_same_day_are_all_listed() -> None:
+    accounts = [
+        account({"2026-01-31": 1}),
+        account({"2026-02-28": 2}, account_id=2),
+        account({"2026-02-28": 0}, account_id=3),
+    ]
+    assert started(accounts) == {"2026-02-28": ["Account 2", "Account 3"]}
+
+
+def test_a_start_after_today_and_money_in_transit_are_not_marked() -> None:
+    transit = AccountData(None, None, AccountType.CASH, "EUR", [], [(D("2026-02-01"), 500)])
+    accounts = [account({"2026-01-31": 1}), account({"2027-01-01": 9}, account_id=2), transit]
+    assert started(accounts, "2026-06-01") == {}

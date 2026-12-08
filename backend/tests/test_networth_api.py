@@ -63,11 +63,14 @@ def test_history_lists_each_change(signed_in: TestClient) -> None:
     cash = add_account(signed_in, "Cash", "cash", "EUR")
     put(signed_in, f"/api/accounts/{cash}/balances/2026-01-31", {"amount": "1000"})
     put(signed_in, f"/api/accounts/{cash}/balances/2026-02-28", {"amount": "1200"})
+    savings = add_account(signed_in, "Savings", "cash", "EUR")
+    put(signed_in, f"/api/accounts/{savings}/balances/2026-03-05", {"amount": "10"})
     points = signed_in.get("/api/net-worth/history", params={"until": "2026-03-10"}).json()
     assert points == [
-        {"date": "2026-01-31", "net_worth": "1000.00", "incomplete": False},
-        {"date": "2026-02-28", "net_worth": "1200.00", "incomplete": False},
-        {"date": "2026-03-10", "net_worth": "1200.00", "incomplete": False},
+        {"date": "2026-01-31", "net_worth": "1000.00", "incomplete": False, "started": []},
+        {"date": "2026-02-28", "net_worth": "1200.00", "incomplete": False, "started": []},
+        {"date": "2026-03-05", "net_worth": "1210.00", "incomplete": False, "started": ["Savings"]},
+        {"date": "2026-03-10", "net_worth": "1210.00", "incomplete": False, "started": []},
     ]
 
 

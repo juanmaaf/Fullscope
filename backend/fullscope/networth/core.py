@@ -19,7 +19,7 @@ Allocation (#11) groups the same lines by account type, so the two always agree.
 """
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
@@ -72,6 +72,7 @@ class NetWorth:
     net_minor: int
     incomplete: list[str]  # currencies with no rate on or before `on`
     lines: list[Line]
+    started: list[str] = field(default_factory=list[str])  # accounts whose first record is `on`
 
 
 def latest_on_or_before[T](items: list[tuple[date, T]], on: date) -> tuple[date, T] | None:
@@ -156,7 +157,8 @@ def net_worth(on: date, base: str, accounts: list[AccountData], rates: Rates) ->
 
 
 def history(base: str, accounts: list[AccountData], rates: Rates, today: date) -> list[NetWorth]:
-    """Net worth on each date something starts to apply, from the first record to today."""
+    """Net worth on each date something starts to apply, from the first record to today. A point
+    names the accounts that start on it (#205), so the chart can explain the step."""
     record_dates = {d for a in accounts for d, _ in a.balances + a.postings}
     if not record_dates:
         return []
@@ -165,7 +167,14 @@ def history(base: str, accounts: list[AccountData], rates: Rates, today: date) -
     dates = {d for d in record_dates | rate_dates if first <= d <= today}
     if first <= today:
         dates.add(today)
-    return [net_worth(d, base, accounts, rates) for d in sorted(dates)]
+    first_records: dict[date, list[str]] = defaultdict(list)
+    for a in accounts:
+        records = a.balances + a.postings
+        if a.name is not None and records:  # money in transit is not an account
+            first_records[min(d for d, _ in records)].append(a.name)
+    points = [net_worth(d, base, accounts, rates) for d in sorted(dates)]
+    # The first point is never marked: the line starts there anyway.
+    return [replace(p, started=sorted(first_records[p.on])) if p.on != first else p for p in points]
 
 
 @dataclass(frozen=True)
