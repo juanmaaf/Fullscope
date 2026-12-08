@@ -1,6 +1,7 @@
 """Create, read, replace and delete entries made from a template."""
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 
 from sqlalchemy import select
@@ -16,8 +17,10 @@ from fullscope.entries.core import (
     TRANSIT_TEMPLATES,
     AccountRef,
     Form,
+    Share,
     Template,
     check_form,
+    even_split,
     form_of,
     postings_for,
 )
@@ -42,6 +45,22 @@ def clean_note(text: str | None) -> str | None:
 
 
 @dataclass(frozen=True)
+class PersonShare:
+    account_id: int
+    amount: str | None = None  # None in an even split
+
+
+@dataclass(frozen=True)
+class SplitDraft:
+    """A split's shares as typed (ADR-0024). Even: computed, with me in it when the form
+    has a category."""
+
+    people: Sequence[PersonShare]
+    my_share: str | None = None  # None in an even split
+    even: bool = False
+
+
+@dataclass(frozen=True)
 class Draft:
     """The form as typed: amounts as decimal text in the accounts' currencies."""
 
@@ -53,10 +72,12 @@ class Draft:
     category_id: int | None = None
     to_account_id: int | None = None
     to_amount: str | None = None
+    split: SplitDraft | None = None
 
 
 _CATEGORY_KIND = {
     Template.EXPENSE: Kind.EXPENSE,
+    Template.SPLIT: Kind.EXPENSE,
     Template.REFUND: Kind.EXPENSE,
     Template.INCOME: Kind.INCOME,
 }
@@ -96,9 +117,40 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
         to,
         to_amount,
     )
+    form = with_split(db, form, draft.split)
     check_form(form)
     check_category(db, form, kept_category_id)
+    check_people(db, form)
     return form
+
+
+def with_split(db: Session, form: Form, split: SplitDraft | None) -> Form:
+    """The form with its split's shares, in the paying account's currency; check_form after."""
+    if split is None:
+        return form
+    if form.template != Template.SPLIT:
+        raise InvalidEntry("Only a split has shares.")
+    currency = form.account.currency
+    refs = [_ref(db, person.account_id) for person in split.people]
+    if split.even:
+        if split.my_share is not None or any(p.amount is not None for p in split.people):
+            raise InvalidEntry("An even split takes no amounts.")
+        with_me = form.category_id is not None
+        mine, amounts = even_split(form.amount_minor, len(refs), with_me)
+    else:
+        if split.my_share is None or any(p.amount is None for p in split.people):
+            raise InvalidEntry("Enter every share, or split it evenly.")
+        mine = _minor(split.my_share, currency)
+        amounts = [_minor(p.amount or "", currency) for p in split.people]
+    shares = tuple(Share(ref, minor) for ref, minor in zip(refs, amounts, strict=True))
+    return replace(form, my_share_minor=mine, shares=shares)
+
+
+def check_people(db: Session, form: Form) -> None:
+    """Only a person's account takes a share of a split (ADR-0024)."""
+    for share in form.shares:
+        if db.get_one(Account, share.account.id).type != AccountType.PERSON:
+            raise InvalidEntry("Only a person's account can take a share.")
 
 
 def to_posting(db: Session, account_id: int, change_minor: int) -> int:

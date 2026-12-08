@@ -11,7 +11,7 @@ from fullscope.auth.routes import require_session
 from fullscope.balances.core import format_amount
 from fullscope.db import get_db
 from fullscope.entries import service
-from fullscope.entries.core import Template
+from fullscope.entries.core import Form, Template
 from fullscope.imports import service as imports
 from fullscope.journal.core import InvalidEntry
 from fullscope.journal.models import Entry, Posting
@@ -19,6 +19,26 @@ from fullscope.money.currencies import MINOR_UNITS
 
 router = APIRouter(prefix="/api/entries", tags=["entries"], dependencies=[Depends(require_session)])
 Db = Annotated[Session, Depends(get_db)]
+
+
+class PersonShareIn(BaseModel):
+    account_id: int  # a person's account
+    amount: str | None = None  # None in an even split
+
+
+class SplitIn(BaseModel):
+    """A split's shares (ADR-0024). Even: computed; I'm in it when there's a category."""
+
+    people: list[PersonShareIn]
+    my_share: str | None = None  # 0 allowed; None in an even split
+    even: bool = False
+
+
+def split_draft(split: SplitIn | None) -> service.SplitDraft | None:
+    if split is None:
+        return None
+    people = [service.PersonShare(p.account_id, p.amount) for p in split.people]
+    return service.SplitDraft(people, split.my_share, split.even)
 
 
 class EntryIn(BaseModel):
@@ -31,6 +51,17 @@ class EntryIn(BaseModel):
     category_id: int | None = None  # an adjustment's: None means Unexplained changes (117)
     to_account_id: int | None = None
     to_amount: str | None = None  # a transfer across currencies
+    split: SplitIn | None = None  # a split's: `amount` is the total, `category_id` my share's
+
+
+class PersonShareOut(BaseModel):
+    account_id: int
+    amount: str
+
+
+class SplitOut(BaseModel):
+    people: list[PersonShareOut]
+    my_share: str
 
 
 class PostingOut(BaseModel):
@@ -55,6 +86,7 @@ class EntryRow(BaseModel):
     category_id: int | None
     to_account_id: int | None
     to_amount: str | None
+    split: SplitOut | None  # a split's shares, as entered or computed
 
 
 class BankText(BaseModel):
@@ -95,6 +127,20 @@ def _row(db: Session, entry: Entry) -> EntryRow:
         to_amount=None
         if to is None or form.to_amount_minor is None
         else _money(form.to_amount_minor, to.currency),
+        split=_split(form),
+    )
+
+
+def _split(form: Form) -> SplitOut | None:
+    if form.template != Template.SPLIT:
+        return None
+    currency = form.account.currency
+    return SplitOut(
+        people=[
+            PersonShareOut(account_id=s.account.id, amount=_money(s.amount_minor, currency))
+            for s in form.shares
+        ],
+        my_share=_money(form.my_share_minor, currency),
     )
 
 
@@ -129,6 +175,7 @@ def _draft(form: EntryIn) -> service.Draft:
         category_id=form.category_id,
         to_account_id=form.to_account_id,
         to_amount=form.to_amount,
+        split=split_draft(form.split),
     )
 
 

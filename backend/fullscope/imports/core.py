@@ -42,7 +42,7 @@ def to_minor(amount: Decimal, minor_units: int) -> int:
 
 
 _MONEY_IN = {Template.INCOME, Template.REFUND}
-_MONEY_OUT = {Template.EXPENSE}
+_MONEY_OUT = {Template.EXPENSE, Template.SPLIT}
 
 
 def form_for(

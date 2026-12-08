@@ -16,6 +16,7 @@ from fullscope.auth.routes import require_session
 from fullscope.balances.core import format_amount
 from fullscope.db import get_db
 from fullscope.entries.core import Template
+from fullscope.entries.routes import SplitIn, split_draft
 from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
 from fullscope.imports.match import Leg
@@ -234,6 +235,7 @@ class ChoiceIn(BaseModel):
     to_account_id: int | None = None  # a transfer's other account
     pair_row_id: int | None = None  # a transfer's other leg (#137): a row of another import
     pair_entry_id: int | None = None  # or a transfer entry already there
+    split: SplitIn | None = None  # a split of a money-out row: the shares add up to the row
 
 
 class ConfirmIn(BaseModel):
@@ -264,7 +266,10 @@ def _changed(db: Session, change: Callable[[], ImportBatch]) -> BatchDetail:
 
 @router.post("/api/imports/{batch_id}/confirm")
 def confirm(batch_id: int, form: ConfirmIn, db: Db, confirm_closed: bool = False) -> BatchDetail:
-    choices = [service.Choice(**choice.model_dump()) for choice in form.rows]
+    choices = [
+        service.Choice(**choice.model_dump(exclude={"split"}), split=split_draft(choice.split))
+        for choice in form.rows
+    ]
     return _changed(db, lambda: service.confirm(db, batch_id, choices, confirm_closed))
 
 
