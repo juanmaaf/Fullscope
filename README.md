@@ -21,6 +21,7 @@ Status: early development. The latest release, v0.5.0, records accounts, balance
 - [Export and restore](docs/using/guide.md#export-and-restore) of all your data as one JSON file.
 - [Bank imports with rules](docs/using/guide.md#imports-and-rules), [gaps to explain](docs/using/guide.md#gaps-to-explain) and the [monthly close](docs/using/guide.md#monthly-close).
 - The [income statement](docs/using/guide.md#income-statement), with [wallets](docs/using/guide.md#wallet) for cash and [vehicles](docs/using/guide.md#vehicle) that depreciate.
+- [Budgets](docs/using/guide.md#budgets) per expense line, and [balances with people](docs/using/guide.md#balances-with-people) with split payments.
 
 The full tour and the terms it uses: [How Fullscope works](docs/using/guide.md).
 

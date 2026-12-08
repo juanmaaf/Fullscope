@@ -4,6 +4,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Import MyInvestor's cash account, exported from inversis.com; the import form asks which bank the file is from (#178).
@@ -92,7 +94,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Allocation: assets and liabilities by account type, with shares.
 - Export all data to one JSON file, and import it into an empty install ([format](docs/using/export-format.md)).
 
-[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/juanmaaf/Fullscope/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.6.0
 [0.5.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.5.0
 [0.4.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.4.0
 [0.3.0]: https://github.com/juanmaaf/Fullscope/releases/tag/v0.3.0
