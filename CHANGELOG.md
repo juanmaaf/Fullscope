@@ -13,6 +13,10 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Export and import keep your budget limits ([format](docs/using/export-format.md) version 4). Exports from earlier versions still import (#189).
 - Balances with people: an account of type Person for each friend you lend to or owe, listed apart with "owes you" or "you owe". Its balance is signed, and net worth counts it as an asset or a liability by its sign ([ADR-0024](docs/adr/0024-balances-with-people-person-accounts-and-split-entries.md), #182).
 
+### Fixed
+
+- Equal transfers between the same two accounts, such as several top-ups of the same amount, now pair in date order on import instead of counting twice. Confirming a row that matches more than one as a new transfer asks first (#196).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
