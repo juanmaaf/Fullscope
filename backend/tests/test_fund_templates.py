@@ -386,8 +386,8 @@ def test_a_file_with_redemptions_switches_and_set_cost_round_trips(book: Book) -
     bought(book)
     other = book.account("Bond fund", "investment")
     book.redeem("2026-06-15", "300.00")
-    book.send("switch", "2026-06-16", "300.00", to_account_id=other)
-    book.send("set_cost", "2026-06-30", "500.00")
+    assert book.send("switch", "2026-06-16", "300.00", to_account_id=other).is_success
+    assert book.send("set_cost", "2026-06-30", "450.00").is_success  # cost 500.00 before
     before = export(book.client)
     funds_named = [p["fund"] for e in before["entries"] for p in e["postings"] if p["fund"]]
     assert funds_named == ["World fund", "World fund", "Bond fund", "World fund"]
