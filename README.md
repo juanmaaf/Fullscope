@@ -9,7 +9,7 @@ The open-source net worth observatory: a full-picture view of your financial lif
 
 You provide the financial facts; Fullscope builds the picture: what you own and owe, your net worth, and how it changes over time. It never moves money, and it never sends your data anywhere ([vision](docs/product/vision.md)).
 
-Status: early development. The latest release, v0.5.0, records accounts, balances and entries, imports bank files, and shows a monthly income statement ([CHANGELOG](CHANGELOG.md)).
+Status: early development. The latest release, v0.6.0, records accounts, balances and entries, imports bank files, shows a monthly income statement, and tracks budgets and balances with people ([CHANGELOG](CHANGELOG.md)).
 
 ## What it does
 
