@@ -164,6 +164,14 @@
     "importHint": "Only works on an empty Fullscope: no accounts, rates or base currency."
   },
   "settings": {
+    "appearanceTitle": "Appearance",
+    "appearanceHint": "Kept in this browser only; other browsers keep their own choice.",
+    "language": "Language",
+    "languageBrowser": "Browser",
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
     "baseTitle": "Base currency",
     "baseFixed": "It can't be changed: every exchange rate is relative to it.",
     "categoriesTitle": "Categories",
