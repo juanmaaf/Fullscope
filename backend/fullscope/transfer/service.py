@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from fullscope.accounts import service as accounts_service
-from fullscope.accounts.core import AccountType
+from fullscope.accounts.core import FUNDS, AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, format_amount, parse_amount
 from fullscope.balances.models import Balance
@@ -48,9 +48,10 @@ from fullscope.rules import service as rules_service
 from fullscope.rules.models import CategoryRule
 
 FORMAT = "fullscope"
-# 4 adds budget limits (#189); 3 imports, rules and the closed date (#155); 2 categories and
-# entries (#121). Earlier versions still import.
-VERSION = 4
+# 5 adds a fund's ISIN and units and the fund on 133 postings (#203); 4 budget limits (#189);
+# 3 imports, rules and the closed date (#155); 2 categories and entries (#121). Earlier
+# versions still import.
+VERSION = 5
 
 
 class _Strict(BaseModel):
@@ -67,6 +68,9 @@ class AccountItem(_Strict):
     type: AccountType
     currency: str
     balances: list[BalanceItem]
+    # Version 5 on; reference data, never in a calculation (ADR-0018).
+    isin: str | None = Field(default=None, pattern=r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+    units: str | None = Field(default=None, pattern=r"^\d{1,18}(\.\d{1,12})?$")
 
 
 class RateItem(_Strict):
@@ -95,6 +99,7 @@ class PostingItem(_Strict):
     account: str | None = None
     system_code: str | None = None
     category: CategoryRef | None = None
+    fund: str | None = None  # version 5 on: the fund (by name) of a 133 posting, only there
     currency: str
     amount: str  # positive = debit
 
@@ -161,7 +166,7 @@ class ImportItem(_Strict):
 
 class ExportFile(_Strict):
     format: Literal["fullscope"]
-    version: Literal[1, 2, 3, 4]
+    version: Literal[1, 2, 3, 4, 5]
     exported_at: datetime
     base_currency: str | None
     accounts: list[AccountItem]
@@ -200,6 +205,8 @@ def export(db: Session) -> ExportFile:
                 type=AccountType(a.type),
                 currency=a.currency,
                 balances=balances.get(a.id, []),
+                isin=a.isin,
+                units=a.units,
             )
             for a in db.scalars(select(Account).order_by(Account.name_key))
         ],
@@ -340,6 +347,8 @@ def _posting_item(db: Session, p: Posting) -> PostingItem:
         item.account = db.get_one(Account, p.account_id).name
     if p.category_id is not None:
         item.category = _category_ref(db.get_one(Category, p.category_id))
+    if p.fund_account_id is not None:
+        item.fund = db.get_one(Account, p.fund_account_id).name
     return item
 
 
@@ -351,7 +360,7 @@ def parse(data: Any) -> ExportFile:
     version = fields.get("version")
     # type() and not isinstance(): true is an int in Python, and Pydantic takes true or 1.0 as 1.
     if type(version) is not int:
-        raise InvalidImport("version: Input should be 1, 2, 3 or 4")
+        raise InvalidImport("version: Input should be 1, 2, 3, 4 or 5")
     if version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
@@ -382,8 +391,8 @@ def parse(data: Any) -> ExportFile:
         )
     if file.version < 4 and file.budget_limits is not None:
         raise InvalidImport(f"version: a version {file.version} file has no budget_limits.")
-    if file.version == 4 and file.budget_limits is None:
-        raise InvalidImport("version: a version 4 file needs budget_limits.")
+    if file.version >= 4 and file.budget_limits is None:
+        raise InvalidImport(f"version: a version {file.version} file needs budget_limits.")
     return file
 
 
@@ -420,7 +429,13 @@ def _write(db: Session, data: ExportFile) -> None:
 
     for i, item in enumerate(data.accounts):
         where = f"accounts.{i} ({item.name})"
-        account = Account(type=item.type, currency=_currency(item.currency, where), created_at=now)
+        account = Account(
+            type=item.type,
+            currency=_currency(item.currency, where),
+            isin=item.isin,
+            units=item.units,
+            created_at=now,
+        )
         try:
             accounts_service.set_name(db, account, item.name)
         except (accounts_service.InvalidAccount, accounts_service.DuplicateName) as e:
@@ -692,6 +707,11 @@ def _new_posting(db: Session, p: PostingItem, where: str) -> NewPosting:
         account = db.scalar(select(Account).where(Account.name == p.account))
         if account is None:
             raise InvalidImport(f"{where}: no account named {p.account!r}.")
+    fund = None
+    if p.fund is not None:
+        fund = db.scalar(select(Account).where(Account.name == p.fund))
+        if fund is None or fund.type not in FUNDS:
+            raise InvalidImport(f"{where}: no fund or pension plan named {p.fund!r}.")
     return NewPosting(
         currency,
         minor,
@@ -699,6 +719,7 @@ def _new_posting(db: Session, p: PostingItem, where: str) -> NewPosting:
         system_code=p.system_code,
         category_id=None if p.category is None else _category_id(db, p.category, where),
         account_id=None if account is None else account.id,
+        fund_account_id=None if fund is None else fund.id,
     )
 
 
@@ -728,6 +749,7 @@ def _write_entry(db: Session, item: EntryItem, where: str, now: datetime) -> Ent
             category_id=p.category_id,
             currency=p.currency,
             amount_minor=p.amount_minor,
+            fund_account_id=p.fund_account_id,
         )
         for p in new
     )

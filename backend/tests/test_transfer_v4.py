@@ -32,7 +32,7 @@ def fill(client: TestClient) -> dict[str, Any]:
 # 1. Round trip
 def test_export_restore_export_gives_the_same_file(api: TestClient) -> None:
     before = fill(api)
-    assert before["version"] == 4
+    assert before["version"] == 5
     assert before["budget_limits"] == [  # lines first, then categories, each by month
         {"category": None, "line": "629.EF", "month": "2026-03", "amount": "50.00"},
         {"category": None, "line": "629.EF", "month": "2026-06", "amount": None},

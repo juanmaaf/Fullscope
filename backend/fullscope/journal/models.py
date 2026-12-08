@@ -27,9 +27,7 @@ class Entry(Base):
 # SQLite counts a true comparison as 1.
 ONE_TARGET = "(account_id IS NOT NULL) + (system_code IS NOT NULL) + (category_id IS NOT NULL) = 1"
 # A 133 posting names its fund, and no other posting does (ADR-0018).
-FUND_ON_133 = (
-    "(fund_account_id IS NOT NULL) = (system_code IS NOT NULL AND system_code = '133')"
-)
+FUND_ON_133 = "(fund_account_id IS NOT NULL) = (system_code IS NOT NULL AND system_code = '133')"
 
 
 class Posting(Base):

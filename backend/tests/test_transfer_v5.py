@@ -19,7 +19,7 @@ def api(signed_in: TestClient) -> TestClient:
 
 def fill(client: TestClient) -> dict[str, Any]:
     """A bank account and a fund with a buy (a transfer); returns the export."""
-    ids = {}
+    ids: dict[str, int] = {}
     for name, account_type in [("Bank", "cash"), ("World fund", "investment")]:
         form = {"name": name, "type": account_type, "currency": "EUR"}
         ids[name] = client.post("/api/accounts", json=form).json()["id"]
@@ -96,13 +96,13 @@ def test_a_133_posting_naming_an_account_that_is_not_a_fund_is_refused(api: Test
 
 
 def test_a_133_posting_without_a_fund_is_refused(api: TestClient) -> None:
-    refused(api, a_133_posting(fill(api), None), "entries.0.postings.0")
+    refused(api, a_133_posting(fill(api), None), "entries.0")
 
 
 def test_a_fund_on_a_posting_other_than_133_is_refused(api: TestClient) -> None:
     data = fill(api)
     data["entries"][0]["postings"][0]["fund"] = "World fund"
-    refused(api, data, "entries.0.postings.0")
+    refused(api, data, "entries.0")
 
 
 @pytest.mark.parametrize(

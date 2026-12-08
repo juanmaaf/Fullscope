@@ -60,7 +60,7 @@ def fill(s: Setup) -> tuple[Import, Import, Import]:
 def test_export_restore_export_gives_the_same_file(s: Setup) -> None:
     fill(s)
     before = export(s.client)
-    assert before["version"] == 4
+    assert before["version"] == 5
     assert before["closed_through"] == "2026-01-31"
     assert [r["text"] for r in before["rules"]] == ["FEE", "SHOP", "MARKET"]
     first, savings, second = before["imports"]

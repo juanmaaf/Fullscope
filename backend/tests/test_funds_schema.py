@@ -1,7 +1,7 @@
 """The fund columns (#203, ADR-0018): the upgrade keeps every row, and only a 133 posting
 names a fund. Fake data only."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -34,7 +34,7 @@ def _foreign_keys_on(dbapi_connection: Any, _record: Any) -> None:
 
 
 @contextmanager
-def migrate(path: Path, revision: str, then: str | None = None) -> Iterator[Connection]:
+def migrate(path: Path, revision: str, then: str | None = None) -> Generator[Connection]:
     """A database at `revision` with DATA in it, then upgraded to `then`."""
     engine = create_engine(f"sqlite:///{path}")
     event.listen(engine, "connect", _foreign_keys_on)

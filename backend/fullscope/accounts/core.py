@@ -23,6 +23,9 @@ class AccountType(StrEnum):
     OTHER_LIABILITY = "other_liability"
 
 
+# Funds and pension plans: value, cost and unrealised gain per fund (ADR-0018).
+FUNDS = {AccountType.INVESTMENT, AccountType.PENSION}
+
 _LIABILITIES = {
     AccountType.LOAN,
     AccountType.MORTGAGE,

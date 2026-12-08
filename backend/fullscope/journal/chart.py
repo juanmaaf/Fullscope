@@ -84,6 +84,8 @@ CATEGORY_PARENTS = {
 TRANSIT = "572.TR"
 # The default counter-account of an adjustment (ADR-0017).
 UNEXPLAINED = "117"
+# Unrealised gains: a posting here names its fund (ADR-0018).
+UNREALISED = "133"
 
 # One exchange account per currency: 135.<ISO 4217 code> (ADR-0021).
 EXCHANGE_PREFIX = "135."

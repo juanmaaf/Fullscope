@@ -120,7 +120,7 @@ def test_export_then_import_restores_entries_categories_and_net_worth(
 ) -> None:
     fill(signed_in)
     before, worth = export(signed_in), net_worths(signed_in)
-    assert before["version"] == 4
+    assert before["version"] == 5
     assert restore(signed_in, before).status_code == 204
     assert export(signed_in) == before
     assert net_worths(signed_in) == worth
