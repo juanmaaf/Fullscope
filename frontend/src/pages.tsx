@@ -9,12 +9,14 @@ import { Balances } from "./balances";
 import { Categories } from "./categories";
 import { EditEntry, EntryForm } from "./entries";
 import { ComputedPeriods, Flags, type Computed, type Flag } from "./flags";
+import { type LanguageChoice, setLanguage, storedLanguage } from "./i18n";
 import { ImportView } from "./imports";
 import { JournalEntry } from "./journal";
 import { useBase } from "./layout";
 import { Breakdown, NetWorthChart, NetWorthHero, type Point, type Summary } from "./networth";
 import { Rates } from "./rates";
 import { Rules } from "./rules";
+import { setTheme, storedTheme, type ThemeChoice } from "./theme";
 import { Transfer } from "./transfer";
 
 // One component per URL (#38). Today's sections, moved as they are; the page issues redesign them.
@@ -161,6 +163,54 @@ export function RatesPage() {
   );
 }
 
+// Native selects, kept per browser (#206). Language names stay in their own language.
+function Appearance() {
+  const { t } = useTranslation();
+  const [language, setLanguageState] = useState(storedLanguage);
+  const [theme, setThemeState] = useState(storedTheme);
+  const field = "rounded border border-border bg-surface px-2 py-1";
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t("settings.appearanceTitle")}</h2>
+      <p className="text-muted">{t("settings.appearanceHint")}</p>
+      <div className="flex flex-wrap gap-6">
+        <label className="flex flex-col gap-1">
+          {t("settings.language")}
+          <select
+            value={language}
+            onChange={(e) => {
+              const choice = e.target.value as LanguageChoice;
+              setLanguageState(choice);
+              setLanguage(choice);
+            }}
+            className={field}
+          >
+            <option value="browser">{t("settings.languageBrowser")}</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          {t("settings.theme")}
+          <select
+            value={theme}
+            onChange={(e) => {
+              const choice = e.target.value as ThemeChoice;
+              setThemeState(choice);
+              setTheme(choice);
+            }}
+            className={field}
+          >
+            <option value="system">{t("settings.themeSystem")}</option>
+            <option value="light">{t("settings.themeLight")}</option>
+            <option value="dark">{t("settings.themeDark")}</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  );
+}
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const base = useBase();
@@ -168,6 +218,7 @@ export function SettingsPage() {
     <>
       <Title>{t("nav.settings")}</Title>
       <div className="flex flex-col gap-12">
+        <Appearance />
         {/* Before it's chosen, the shell's prompt asks for it instead (ADR-0010). */}
         {base && (
           <section className="flex flex-col gap-2">
