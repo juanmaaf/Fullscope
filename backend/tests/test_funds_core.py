@@ -72,9 +72,7 @@ def test_empty_history_has_no_position():
 
 
 def test_buy_without_a_value():
-    assert position([], [(d("03-01"), 100_000)], [], d("03-31")) == Position(
-        100_000, 100_000, 0
-    )
+    assert position([], [(d("03-01"), 100_000)], [], d("03-31")) == Position(100_000, 100_000, 0)
 
 
 def test_buy_then_a_value():
@@ -115,6 +113,4 @@ def test_unrealised_postings_move_gain_out():
     postings = [(d("05-01"), 100_000), (d("06-15"), -30_000)]
     unrealised = [(d("06-15"), 5_000)]
     assert position(values, postings, unrealised, d("06-15")) == Position(90_000, 75_000, 15_000)
-    assert position(values, postings, unrealised, d("06-14")) == Position(
-        120_000, 100_000, 20_000
-    )
+    assert position(values, postings, unrealised, d("06-14")) == Position(120_000, 100_000, 20_000)
