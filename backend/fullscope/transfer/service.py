@@ -714,6 +714,7 @@ def _write_entry(db: Session, item: EntryItem, where: str, now: datetime) -> Ent
         check_form(form)
         # A hidden category is fine: it was chosen before it was hidden.
         entries_service.check_category(db, form, kept_category_id=form.category_id)
+        entries_service.check_people(db, form)
         if Counter(postings_for(form)) != Counter(new):
             raise InvalidEntry(f"These postings don't make a {item.template}.")
         note = entries_service.clean_note(item.note)

@@ -219,6 +219,7 @@ class Choice:
     # A transfer's other leg (#137): an open row of another import, or a transfer entry.
     pair_row_id: int | None = None
     pair_entry_id: int | None = None
+    split: entries.SplitDraft | None = None
 
 
 class BalanceConflict(Exception):
@@ -269,8 +270,10 @@ def confirm(
                 continue
             to = None if choice.to_account_id is None else _ref(db, choice.to_account_id)
             form = form_for(row.amount_minor, account, choice.template, choice.category_id, to)
+            form = entries.with_split(db, form, choice.split)
             check_form(form)
             entries.check_category(db, form)
+            entries.check_people(db, form)
             pair = _pair_row(db, row, choice)
             touched += [row.date] if pair is None else [row.date, pair.date]
             if pair is not None and pair.date != row.date:

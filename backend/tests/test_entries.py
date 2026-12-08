@@ -201,6 +201,7 @@ def test_editing_replaces_the_postings_and_net_worth_follows(api: TestClient) ->
         "to_account_id": None,
         "amount": "20.00",
         "to_amount": None,
+        "split": None,
         "postings": None,
         "bank_texts": [],
     }
@@ -324,6 +325,7 @@ def test_the_journal_lists_each_entry_by_its_form(api: TestClient) -> None:
         "category_id": food,
         "to_account_id": None,
         "to_amount": None,
+        "split": None,
     }
 
 
