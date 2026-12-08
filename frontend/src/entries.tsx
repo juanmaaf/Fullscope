@@ -5,13 +5,14 @@ import type { Account } from "./accounts";
 import { attempt, send, today, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import { AdjustmentForm, type AdjustmentValues } from "./flags";
-import { amountInput, formatDate, parseAmount } from "./format";
+import { amountInput, formatDate, parseAmount, type Parsed } from "./format";
 
 // Entries API (backend/fullscope/entries/routes.py). Amounts are decimal strings.
 // transit_out and transit_in: the halves of an own transfer on two dates (#138), made by imports only.
 // adjustment: settles a flag (#138); its amount is signed, the change to the account's amount.
-export type Template = "expense" | "income" | "refund" | "transfer" | "transit_out" | "transit_in" | "adjustment";
-const TEMPLATES: Template[] = ["expense", "income", "refund", "transfer"];
+// split: I paid for others too (ADR-0024); `amount` is the total, `category_id` my share's.
+export type Template = "expense" | "income" | "refund" | "transfer" | "split" | "transit_out" | "transit_in" | "adjustment";
+const TEMPLATES: Template[] = ["expense", "income", "refund", "transfer", "split"];
 
 export type Entry = {
   id: number;
@@ -23,7 +24,57 @@ export type Entry = {
   category_id: number | null;
   to_account_id: number | null;
   to_amount: string | null;
+  split?: { people: { account_id: number; amount: string }[]; my_share: string } | null;
 };
+
+// A person's share of a split, as typed.
+export type Share = { account_id: number | null; amount: string };
+
+// One row per person: who, and their share unless the split is even.
+export function PeopleRows({ people, rows, amounts, onChange }: { people: Account[]; rows: Share[]; amounts: boolean; onChange: (rows: Share[]) => void }) {
+  const { t } = useTranslation();
+  const set = (index: number, part: Partial<Share>) => onChange(rows.map((row, i) => (i === index ? { ...row, ...part } : row)));
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.map((row, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2">
+          <select
+            name="person"
+            aria-label={t("entry.split.person")}
+            value={row.account_id ?? ""}
+            onChange={(e) => set(i, { account_id: Number(e.target.value) })}
+            required
+            className={`${input} max-w-60`}
+          >
+            <option value="" disabled>
+              {t("entry.split.choosePerson")}
+            </option>
+            {people
+              .filter((p) => p.id === row.account_id || !rows.some((r) => r.account_id === p.id))
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+          {amounts && (
+            <input name="share" aria-label={t("entry.split.share")} inputMode="decimal" value={row.amount} onChange={(e) => set(i, { amount: e.target.value })} required className={`${input} w-28`} />
+          )}
+          {rows.length > 1 && (
+            <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} className="text-sm text-muted hover:text-text">
+              {t("entry.split.removePerson")}
+            </button>
+          )}
+        </div>
+      ))}
+      {rows.length < people.length && (
+        <button type="button" onClick={() => onChange([...rows, { account_id: null, amount: "" }])} className="self-start text-accent hover:underline">
+          {t("entry.split.addPerson")}
+        </button>
+      )}
+    </div>
+  );
+}
 
 // Expense and refund take an expense category; income an income one (#119).
 const wantsExpense = (template: Template) => template !== "income";
@@ -46,6 +97,70 @@ function useBalanceDates(accountId: number | null): string[] {
 const field = "flex flex-col gap-1";
 const input = "rounded border border-border bg-surface px-2 py-1";
 
+// The split's fields: my share's category (none when I'm not in it), my share, and the people.
+function SplitFields({ people, choices, entry, currency }: { people: Account[]; choices: Category[]; entry?: Entry; currency?: string }) {
+  const { t } = useTranslation();
+  const [even, setEven] = useState(false);
+  const [category, setCategory] = useState(entry?.category_id ? String(entry.category_id) : "");
+  const [rows, setRows] = useState<Share[]>(entry?.split?.people.map((p) => ({ account_id: p.account_id, amount: amountInput(p.amount) })) ?? [{ account_id: null, amount: "" }]);
+  if (people.length === 0) {
+    return (
+      <p>
+        {t("entry.split.noPeople", { currency })}{" "}
+        <Link to="/accounts" className="text-accent hover:underline">
+          {t("overview.toAccounts")}
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <>
+      <label className={field}>
+        {t("entry.split.category")}
+        <select name="category_id" value={category} onChange={(e) => setCategory(e.target.value)} className={input}>
+          <option value="">{t("entry.split.notIn")}</option>
+          {choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {categoryName(c)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="even" checked={even} onChange={(e) => setEven(e.target.checked)} />
+        {t("entry.split.even")}
+      </label>
+      {!even && category && (
+        <label className={field}>
+          {t("entry.split.mine", { currency })}
+          <input name="my_share" inputMode="decimal" defaultValue={entry?.split ? amountInput(entry.split.my_share) : undefined} required className={`${input} self-start`} />
+        </label>
+      )}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1">{t("entry.split.people", { currency })}</legend>
+        <PeopleRows people={people} rows={rows} amounts={!even} onChange={setRows} />
+      </fieldset>
+    </>
+  );
+}
+
+type SplitBody = { category_id?: number; split: { people: { account_id: number; amount?: string }[]; my_share?: string; even: boolean } };
+
+// The split's part of the request, from the form's fields (ADR-0024, API in routes.py).
+function splitBody(data: FormData): SplitBody | Extract<Parsed, { error: string }> {
+  const even = data.has("even");
+  const category = String(data.get("category_id"));
+  const shares = even ? [] : data.getAll("share").map((v) => parseAmount(String(v)));
+  const mine = even ? undefined : parseAmount(category ? String(data.get("my_share")) : "0");
+  const typo = [...shares, ...(mine ? [mine] : [])].find((a) => "error" in a);
+  if (typo && "error" in typo) return typo;
+  const value = (a?: Parsed) => (a && "value" in a ? a.value : undefined);
+  return {
+    ...(category ? { category_id: Number(category) } : {}),
+    split: { even, people: data.getAll("person").map((id, i) => ({ account_id: Number(id), amount: value(shares[i]) })), my_share: value(mine) },
+  };
+}
+
 type FormProps = { entry?: Entry; accountId?: number };
 
 // The form for one entry: new, or editing `entry` (its template stays, as the API requires).
@@ -66,6 +181,8 @@ export function EntryForm({ entry, accountId }: FormProps) {
   const source = accounts.find((a) => a.id === from) ?? accounts[0];
   const target = accounts.find((a) => a.id === to && a.id !== source?.id) ?? accounts.find((a) => a.id !== source?.id);
   const transfer = template === "transfer";
+  const isSplit = template === "split";
+  const people = accounts.filter((a) => a.type === "person" && a.currency === source?.currency);
   const twoCurrencies = transfer && source && target && source.currency !== target.currency;
   // Hidden categories are left out, except the one this entry already uses.
   const choices = categories.filter((c) => isExpense(c) === wantsExpense(template) && (!c.hidden || c.id === entry?.category_id));
@@ -80,13 +197,15 @@ export function EntryForm({ entry, accountId }: FormProps) {
     const typo = amounts.find((a) => "error" in a);
     if (typo && "error" in typo) return setError(t(typo.error));
     const [amount, toAmount] = amounts.map((a) => ("value" in a ? a.value : ""));
+    const split = isSplit ? splitBody(data) : null;
+    if (split && "error" in split) return setError(t(split.error));
     const body = {
       template,
       date: data.get("date"),
       note: data.get("note"),
       account_id: Number(data.get("account_id")),
       amount,
-      ...(transfer ? { to_account_id: Number(data.get("to_account_id")) } : { category_id: Number(data.get("category_id")) }),
+      ...(transfer ? { to_account_id: Number(data.get("to_account_id")) } : (split ?? { category_id: Number(data.get("category_id")) })),
       ...(twoCurrencies && { to_amount: toAmount }),
     };
     await finish(
@@ -177,7 +296,7 @@ export function EntryForm({ entry, accountId }: FormProps) {
               ))}
           </select>
         </label>
-      ) : (
+      ) : isSplit ? null : (
         <label className={field}>
           {t("entry.category")}
           <select name="category_id" key={`${template}-${choices.length}`} defaultValue={entry?.category_id ?? undefined} required className={input}>
@@ -190,7 +309,7 @@ export function EntryForm({ entry, accountId }: FormProps) {
         </label>
       )}
       <label className={field}>
-        {t(twoCurrencies ? "entry.amountSent" : "entry.amount", { currency: source?.currency })}
+        {t(twoCurrencies ? "entry.amountSent" : isSplit ? "entry.split.total" : "entry.amount", { currency: source?.currency })}
         <input name="amount" inputMode="decimal" defaultValue={entry && amountInput(entry.amount)} required className={`${input} self-start`} />
       </label>
       {twoCurrencies && (
@@ -199,6 +318,7 @@ export function EntryForm({ entry, accountId }: FormProps) {
           <input name="to_amount" inputMode="decimal" defaultValue={entry?.to_amount ? amountInput(entry.to_amount) : undefined} required className={`${input} self-start`} />
         </label>
       )}
+      {isSplit && <SplitFields key={source?.id} people={people} choices={choices} entry={entry} currency={source?.currency} />}
       <label className={field}>
         {t("entry.note")}
         <input name="note" defaultValue={entry?.note ?? ""} maxLength={1000} className={input} />

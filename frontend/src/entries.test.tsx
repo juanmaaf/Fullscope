@@ -72,6 +72,69 @@ test("an expense posts the form for the account it was opened from, then returns
   });
 });
 
+const ana = { id: 4, name: "Ana", type: "person", kind: "asset", currency: "EUR" };
+const usd = { id: 5, name: "Bob", type: "person", kind: "asset", currency: "USD" };
+const withPeople = { "/api/accounts": [...accounts, ana, usd] };
+
+test("a split posts the total, my share and category, and each person's share", async () => {
+  const fetchMock = stubApi(withPeople);
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText("Split"));
+  expect(screen.queryByRole("option", { name: "Bob" })).toBeNull(); // another currency
+  type("Date", "2026-03-05");
+  type("Total paid, in EUR", "60.00");
+  type("Category of my share", "10");
+  type("My share, in EUR", "30.00");
+  type("Person", "4");
+  type("Share", "30.00");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  expect(await screen.findByText("Account page")).toBeTruthy();
+  expect(sent(fetchMock, "POST")).toEqual({
+    template: "split",
+    date: "2026-03-05",
+    note: "",
+    account_id: 1,
+    amount: "60.00",
+    category_id: 10,
+    split: { even: false, my_share: "30.00", people: [{ account_id: 4, amount: "30.00" }] },
+  });
+});
+
+test("an even split asks for no amounts; with no category I'm not in it", async () => {
+  const fetchMock = stubApi(withPeople);
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText("Split"));
+  type("Total paid, in EUR", "10.00");
+  fireEvent.click(screen.getByLabelText("Split evenly"));
+  expect(screen.queryByLabelText("Share")).toBeNull();
+  expect(screen.queryByLabelText("My share, in EUR")).toBeNull();
+  type("Person", "4");
+  fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toMatchObject({ template: "split", amount: "10.00", split: { even: true, people: [{ account_id: 4 }] } });
+  expect(sent(fetchMock, "POST")).not.toHaveProperty("category_id");
+});
+
+test("a split reopens with its shares, and without people it points to the accounts page", async () => {
+  stubApi(withPeople);
+  const entry: Entry = {
+    id: 7, template: "split", date: "2026-03-05", note: null, account_id: 1, amount: "60.00", category_id: 10, to_account_id: null, to_amount: null,
+    split: { my_share: "30.00", people: [{ account_id: 4, amount: "30.00" }] },
+  };
+  renderForm(<EntryForm entry={entry} />);
+  expect((await screen.findByLabelText<HTMLInputElement>("My share, in EUR")).value).toBe("30.00");
+  expect(screen.getByLabelText<HTMLSelectElement>("Person").value).toBe("4");
+  expect(screen.getByLabelText<HTMLInputElement>("Share").value).toBe("30.00");
+  cleanup();
+  stubApi();
+  renderForm(<EntryForm accountId={1} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText("Split"));
+  expect(screen.getByText(/Add a person with an account in EUR first/)).toBeTruthy();
+});
+
 test("each template offers only its own kind of category, never a hidden one", async () => {
   stubApi();
   renderForm(<EntryForm />);

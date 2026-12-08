@@ -12,6 +12,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 - Budgets: a monthly limit on an expense line, cash spending or a category, from a month until changed, with what you spent against it and a pace marker this month (#181).
 - Export and import keep your budget limits ([format](docs/using/export-format.md) version 4). Exports from earlier versions still import (#189).
 - Balances with people: an account of type Person for each friend you lend to or owe, listed apart with "owes you" or "you owe". Its balance is signed, and net worth counts it as an asset or a liability by its sign ([ADR-0024](docs/adr/0024-balances-with-people-person-accounts-and-split-entries.md), #182).
+- Split a payment with people: a new Split kind in the entry form and on a money-out row in import review. Set my share and each person's share, or split evenly in the form; my share can be 0 (#182).
 
 ### Fixed
 

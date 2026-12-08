@@ -51,7 +51,7 @@ export const inTransit = (entry: Entry) => entry.template === "transit_out" || e
 function amountOf(entry: Entry, accounts: Account[]): string {
   const account = accounts.find((a) => a.id === entry.account_id);
   const currency = account?.currency ?? "";
-  if (entry.template === "expense") return formatChange(`-${entry.amount}`, currency);
+  if (entry.template === "expense" || entry.template === "split") return formatChange(`-${entry.amount}`, currency);
   // An adjustment's amount is the change to what the account holds or owes; a debt it raises reads as money out.
   if (entry.template === "adjustment") return formatChange(account?.kind === "liability" ? owed(entry.amount) : entry.amount, currency);
   if (entry.template === "transfer" || inTransit(entry)) return formatAmount(entry.amount, currency);
