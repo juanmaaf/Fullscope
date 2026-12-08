@@ -4,6 +4,10 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Changed
+
+- Export files are now [format](docs/using/export-format.md) version 5: a fund's ISIN and units, and the fund behind each unrealised gain. Exports from earlier versions still import (#203).
+
 ## [0.6.0] - 2026-12-08
 
 ### Added
