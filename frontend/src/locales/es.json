@@ -118,7 +118,8 @@
     "chartLabel": "Patrimonio neto a lo largo del tiempo",
     "chartSummary": "Del {{from}} al {{to}}, el patrimonio neto pasó de {{start}} a {{end}}. Máximo de {{high}} el {{highDate}}, mínimo de {{low}} el {{lowDate}}.",
     "chartOne": "Patrimonio neto a {{date}}: {{value}}.",
-    "incompletePoint": "Incompleto: falta un tipo de cambio"
+    "incompletePoint": "Incompleto: falta un tipo de cambio",
+    "newAccount": "Cuenta nueva: {{name}}"
   },
   "breakdown": {
     "title": "Cómo se calcula",

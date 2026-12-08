@@ -66,6 +66,7 @@ class PointOut(BaseModel):
     date: date
     net_worth: str
     incomplete: bool
+    started: list[str]  # names of the accounts whose first record is this date (#205)
 
 
 def _today() -> date:
@@ -122,7 +123,12 @@ def history(db: Db, until: date | None = None) -> list[PointOut]:
     except service.NoBaseCurrency as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     return [
-        PointOut(date=p.on, net_worth=_money(p.net_minor, p.base), incomplete=bool(p.incomplete))
+        PointOut(
+            date=p.on,
+            net_worth=_money(p.net_minor, p.base),
+            incomplete=bool(p.incomplete),
+            started=p.started,
+        )
         for p in points
     ]
 
