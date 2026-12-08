@@ -110,6 +110,18 @@ def net_worths(client: TestClient) -> list[str]:
     return [client.get("/api/net-worth", params={"on": d}).json()["net_worth"] for d in DATES]
 
 
+def without_version_5(data: dict[str, Any]) -> dict[str, Any]:
+    """The file without the fields version 5 adds (#203): as an older Fullscope wrote it."""
+    data = copy.deepcopy(data)
+    for account in data["accounts"]:
+        del account["isin"], account["units"]
+    entries: list[dict[str, Any]] = data.get("entries") or []
+    for entry in entries:
+        for posting in entry["postings"]:
+            del posting["fund"]
+    return data
+
+
 def restore(client: TestClient, data: dict[str, Any]) -> Any:
     fresh_install()
     return client.post("/api/import", json={**data, "exported_at": "2026-03-09T00:00:00Z"})
@@ -177,6 +189,7 @@ def test_a_version_1_file_still_imports_and_keeps_the_defaults(signed_in: TestCl
     signed_in.put(f"/api/accounts/{bank}/balances/2026-02-28", json={"amount": "1000"})
     before = export(signed_in)
     version_1 = {k: v for k, v in before.items() if k not in ("categories", "entries", *V3)}
+    version_1 = without_version_5(version_1)
     assert restore(signed_in, {**version_1, "version": 1}).status_code == 204
     assert export(signed_in) == before
     assert len(signed_in.get("/api/categories").json()) == len(DEFAULTS)

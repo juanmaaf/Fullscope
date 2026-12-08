@@ -393,7 +393,16 @@ def parse(data: Any) -> ExportFile:
         raise InvalidImport(f"version: a version {file.version} file has no budget_limits.")
     if file.version >= 4 and file.budget_limits is None:
         raise InvalidImport(f"version: a version {file.version} file needs budget_limits.")
+    if file.version < 5 and _has_version_5_fields(file):
+        raise InvalidImport(f"version: a version {file.version} file has no isin, units or fund.")
     return file
+
+
+def _has_version_5_fields(file: ExportFile) -> bool:
+    """Even a null counts: an older file has no such field."""
+    accounts = ({"isin", "units"} & a.model_fields_set for a in file.accounts)
+    postings = ("fund" in p.model_fields_set for e in file.entries or [] for p in e.postings)
+    return any(accounts) or any(postings)
 
 
 def _is_empty(db: Session) -> bool:

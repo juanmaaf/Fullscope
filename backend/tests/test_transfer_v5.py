@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.test_transfer import without_time
-from tests.test_transfer_v2 import export, restore
+from tests.test_transfer_v2 import export, restore, without_version_5
 
 
 @pytest.fixture
@@ -74,12 +74,7 @@ def test_export_restore_export_gives_the_same_file(api: TestClient) -> None:
 
 # 2. Older files
 def test_a_version_4_file_without_the_new_fields_still_imports(api: TestClient) -> None:
-    data = fill(api)
-    for account in data["accounts"]:
-        del account["isin"], account["units"]
-    for entry in data["entries"]:
-        for posting in entry["postings"]:
-            del posting["fund"]
+    data = without_version_5(fill(api))
     assert restore(api, {**data, "version": 4}).status_code == 204
     after = export(api)
     assert [(a["isin"], a["units"]) for a in after["accounts"]] == [(None, None), (None, None)]
@@ -117,12 +112,8 @@ def test_a_wrong_isin_or_units_is_refused(api: TestClient, field: str, value: st
 
 @pytest.mark.parametrize("field", ["isin", "units", "fund"])
 def test_a_version_4_file_with_a_version_5_field_is_refused(api: TestClient, field: str) -> None:
-    data = fill(api)
+    data = without_version_5(fill(api))
     item = data["entries"][0]["postings"][0] if field == "fund" else data["accounts"][0]
-    for account in data["accounts"]:
-        del account["isin"], account["units"]
-    for posting in data["entries"][0]["postings"]:
-        del posting["fund"]
     item[field] = None  # even null: a version 4 file has no such field
     response = restore(api, {**data, "version": 4})
     assert response.status_code == 422
