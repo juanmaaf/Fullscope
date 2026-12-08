@@ -86,6 +86,8 @@ TRANSIT = "572.TR"
 UNEXPLAINED = "117"
 # Unrealised gains: a posting here names its fund (ADR-0018).
 UNREALISED = "133"
+# Realised gains: a redemption's gain moves here from the fund's 133 (ADR-0018).
+REALISED = "7632"
 
 # One exchange account per currency: 135.<ISO 4217 code> (ADR-0021).
 EXCHANGE_PREFIX = "135."

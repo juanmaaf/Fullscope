@@ -52,6 +52,9 @@ class EntryIn(BaseModel):
     to_account_id: int | None = None
     to_amount: str | None = None  # a transfer across currencies
     split: SplitIn | None = None  # a split's: `amount` is the total, `category_id` my share's
+    # A redemption or switch of the whole holding: removes all the fund's cost (ADR-0018).
+    # A set cost's `amount` is the new cost; its row shows the change.
+    whole: bool = False
 
 
 class PersonShareOut(BaseModel):
@@ -176,6 +179,7 @@ def _draft(form: EntryIn) -> service.Draft:
         to_account_id=form.to_account_id,
         to_amount=form.to_amount,
         split=split_draft(form.split),
+        whole=form.whole,
     )
 
 
