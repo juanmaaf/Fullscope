@@ -43,7 +43,7 @@ def funds_on(db: Session, on: date) -> list[Fund]:
     """Every fund or pension plan with a value or an entry on or before `on`, by name."""
     query = select(Account).where(Account.type.in_(FUNDS)).order_by(Account.name_key)
     accounts = db.scalars(query).all()
-    found = []
+    found: list[Fund] = []
     for account in accounts:
         held = position_of(db, account.id, on)
         if held is None:

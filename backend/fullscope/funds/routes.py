@@ -34,7 +34,7 @@ class FundOut(BaseModel):
 def funds(db: Db, on: date | None = None) -> list[FundOut]:
     # The browser passes its own date; this default is UTC.
     found = service.funds_on(db, on or datetime.now(UTC).date())
-    out = []
+    out: list[FundOut] = []
     for fund in found:
         units = MINOR_UNITS[fund.account.currency]
         out.append(
