@@ -21,7 +21,7 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const [light, dark] = css.split("@media (prefers-color-scheme: dark)").map(colors);
+const [light, dark] = css.split(':root[data-theme="dark"]').map(colors);
 const texts = ["text", "muted", "accent", "liability", "warning", "danger"];
 
 test.each([

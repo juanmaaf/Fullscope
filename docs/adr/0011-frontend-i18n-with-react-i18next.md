@@ -32,7 +32,7 @@ Chosen option: "react-i18next", because it is widely used (Actual Budget among c
 * Good, because adding a language is one JSON file.
 * Bad, because the runtime is larger than a compiler's output; acceptable for an app served on the local machine.
 * Translations are imported into the bundle; `i18next-http-backend` and any remote loading are not used.
-* The language follows the browser's preferred languages, falling back to English. A manual switch belongs to the page structure, not this ADR.
+* The language follows the browser's preferred languages, falling back to English, unless the user chose one in Settings (see the 2026-12-08 note).
 * Amounts are shown with `Intl.NumberFormat` from their decimal strings, never through `Number`. A string argument is formatted exactly ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#parameters)) in current Chrome, Firefox and Safari ([compatibility](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/format#browser_compatibility)); older browsers aren't supported.
 * Amount inputs accept only the UI language's decimal separator (`.` in English, `,` in Spanish) and no thousands separators, so an English `12,500` is rejected rather than read as 12.5; the frontend sends a decimal string with `.`, as today.
 
@@ -41,3 +41,4 @@ Chosen option: "react-i18next", because it is widely used (Actual Budget among c
 * react-intl lost because ICU syntax is harder to read for one maintainer and two languages. Lingui lost on build complexity (a Babel macro step). Paraglide lost on maturity and community size. No library lost because we would maintain plurals, fallback and a translation format ourselves.
 * Comparable apps: [Actual Budget](https://actualbudget.org/docs/contributing/i18n) uses i18next, with English text as keys, and translates on Weblate.
 * Revisit if bundle size becomes a real problem, or a later language needs something i18next lacks.
+* 2026-12-08 (#206): Settings can override the browser language (English or Spanish). The choice is kept in `localStorage` in this browser only; no key means the browser's language.

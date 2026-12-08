@@ -10,7 +10,7 @@ The visual rules for Fullscope's interface. Every UI pull request is checked aga
 
 ## Colour
 
-Tokens live in [`frontend/src/app.css`](../../frontend/src/app.css), with light values and dark values chosen by `prefers-color-scheme`. Each token becomes Tailwind utilities (`bg-surface`, `text-muted`, `border-border`).
+Tokens live in [`frontend/src/app.css`](../../frontend/src/app.css), with light values and dark values under `data-theme="dark"`, set from the system's `prefers-color-scheme` unless a theme is chosen in Settings. Each token becomes Tailwind utilities (`bg-surface`, `text-muted`, `border-border`).
 
 | Token | Use |
 |---|---|

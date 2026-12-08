@@ -4,6 +4,10 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+
+- Settings: choose the language (browser, English, Spanish) and the theme (system, light, dark). The choice is kept in this browser only (#206).
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

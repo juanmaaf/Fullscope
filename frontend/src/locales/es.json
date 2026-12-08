@@ -166,6 +166,14 @@
     "importHint": "Solo funciona en un Fullscope vacío: sin cuentas, tipos de cambio ni moneda base."
   },
   "settings": {
+    "appearanceTitle": "Apariencia",
+    "appearanceHint": "Se guarda solo en este navegador; cada navegador tiene su propia elección.",
+    "language": "Idioma",
+    "languageBrowser": "Navegador",
+    "theme": "Tema",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
     "baseTitle": "Moneda base",
     "baseFixed": "No se puede cambiar: todos los tipos de cambio se expresan respecto a ella.",
     "categoriesTitle": "Categorías",
