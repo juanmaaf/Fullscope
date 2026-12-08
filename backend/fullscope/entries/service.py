@@ -2,18 +2,20 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from fullscope.accounts.core import AccountType, kind_of
+from fullscope.accounts.core import FUNDS, AccountType, kind_of
 from fullscope.accounts.core import Kind as AccountKind
 from fullscope.accounts.models import Account
-from fullscope.balances.core import InvalidAmount, parse_amount
+from fullscope.balances.core import InvalidAmount, format_amount, parse_amount
 from fullscope.categories.models import Category
 from fullscope.closing import service as closing
 from fullscope.entries.core import (
+    FUND_TEMPLATES,
+    GAIN_TEMPLATES,
     TRANSIT_TEMPLATES,
     AccountRef,
     Form,
@@ -24,6 +26,8 @@ from fullscope.entries.core import (
     form_of,
     postings_for,
 )
+from fullscope.funds import service as funds
+from fullscope.funds.core import NeedsValue, cost_removed
 from fullscope.journal.chart import CATEGORY_PARENTS, Kind, system_account_of
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
@@ -73,12 +77,14 @@ class Draft:
     to_account_id: int | None = None
     to_amount: str | None = None
     split: SplitDraft | None = None
+    whole: bool = False  # a redemption or switch of the whole holding removes all the cost
 
 
 _CATEGORY_KIND = {
     Template.EXPENSE: Kind.EXPENSE,
     Template.SPLIT: Kind.EXPENSE,
     Template.REFUND: Kind.EXPENSE,
+    Template.REDEMPTION: Kind.EXPENSE,  # a fee taken by redeeming units (ADR-0018)
     Template.INCOME: Kind.INCOME,
 }
 
@@ -97,8 +103,11 @@ def _minor(text: str, currency: str) -> int:
         raise InvalidEntry(str(e)) from e
 
 
-def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> Form:
-    """Check the draft against the database and its template; `kept_category_id` may be hidden."""
+def _form(
+    db: Session, draft: Draft, kept_category_id: int | None = None, entry_id: int | None = None
+) -> Form:
+    """Check the draft against the database and its template; `kept_category_id` may be hidden,
+    `entry_id` is the entry being replaced."""
     if draft.template in TRANSIT_TEMPLATES:
         raise InvalidEntry("Money in transit comes from confirming an import.")
     account = _ref(db, draft.account_id)
@@ -118,6 +127,7 @@ def _form(db: Session, draft: Draft, kept_category_id: int | None = None) -> For
         to_amount,
     )
     form = with_split(db, form, draft.split)
+    form = with_fund_legs(db, form, draft.date, draft.whole, entry_id)
     check_form(form)
     check_category(db, form, kept_category_id)
     check_people(db, form)
@@ -144,6 +154,60 @@ def with_split(db: Session, form: Form, split: SplitDraft | None) -> Form:
         amounts = [_minor(p.amount or "", currency) for p in split.people]
     shares = tuple(Share(ref, minor) for ref, minor in zip(refs, amounts, strict=True))
     return replace(form, my_share_minor=mine, shares=shares)
+
+
+NEEDS_VALUE = "Record the fund's value first."
+
+
+def with_fund_legs(
+    db: Session, form: Form, on: date, whole: bool, entry_id: int | None = None
+) -> Form:
+    """A redemption's or switch's gain, or a set cost's change to the cost (typed: the new
+    cost), from the fund without `entry_id` (ADR-0018). A redemption or switch reads the fund
+    at the end of the day before it: a value on its own date is end of day, after it."""
+    if whole and form.template not in GAIN_TEMPLATES:
+        raise InvalidEntry("Only a redemption or a switch takes the whole holding.")
+    if form.template not in FUND_TEMPLATES:
+        return form
+    check_funds(db, form)
+    fund = form.account
+    if form.template == Template.SET_COST:
+        if form.amount_minor < 0:
+            raise InvalidEntry("A cost can't be below 0.")
+        now = funds.position_of(db, fund.id, on, entry_id)
+        if now is None:
+            raise InvalidEntry(NEEDS_VALUE)
+        if form.amount_minor == now.cost_minor:
+            cost = format_amount(now.cost_minor, MINOR_UNITS[fund.currency])
+            raise InvalidEntry(f"The fund's cost is already {cost}.")
+        return replace(form, amount_minor=form.amount_minor - now.cost_minor)
+    check_form(form)
+    before = funds.position_of(db, fund.id, on - timedelta(days=1), entry_id)
+    cost, book = (before.cost_minor, before.value_minor) if before else (0, 0)
+    try:
+        removed = cost_removed(cost, book, form.amount_minor, whole)
+    except NeedsValue as e:
+        raise InvalidEntry(NEEDS_VALUE) from e
+    return replace(form, gain_minor=form.amount_minor - removed)
+
+
+def check_funds(db: Session, form: Form) -> None:
+    """A redemption, switch or set cost is a fund's or pension plan's; a switch goes to one of
+    the same kind, a redemption out of the funds (ADR-0018)."""
+    if form.template not in FUND_TEMPLATES:
+        return
+    fund = db.get_one(Account, form.account.id)
+    if fund.type not in FUNDS:
+        raise InvalidEntry("Choose a fund or a pension plan.")
+    if form.account.currency != fund.currency:
+        raise InvalidEntry(f"This fund is in {fund.currency}.")
+    if form.to_account is None:
+        return
+    to = db.get_one(Account, form.to_account.id)
+    if form.template == Template.SWITCH and to.type != fund.type:
+        raise InvalidEntry("A switch goes to another fund of the same kind.")
+    if form.template == Template.REDEMPTION and to.type in FUNDS:
+        raise InvalidEntry("Between funds, use a switch.")
 
 
 def check_people(db: Session, form: Form) -> None:
@@ -188,6 +252,7 @@ def _postings(form: Form) -> list[Posting]:
             category_id=p.category_id,
             currency=p.currency,
             amount_minor=p.amount_minor,
+            fund_account_id=p.fund_account_id,
         )
         for p in new
     ]
@@ -209,6 +274,7 @@ def form_of_entry(entry: Entry) -> Form:
             system_code=p.system_code,
             category_id=p.category_id,
             account_id=p.account_id,
+            fund_account_id=p.fund_account_id,
         )
         for p in entry.postings
     ]
@@ -270,7 +336,9 @@ def list_entries(
         .order_by(Entry.date.desc(), Entry.id.desc())
     )
     if account_id is not None:
-        query = query.where(Entry.postings.any(Posting.account_id == account_id))
+        # A fund's own entries include its set costs, which post only to its 133 (ADR-0018).
+        mine = or_(Posting.account_id == account_id, Posting.fund_account_id == account_id)
+        query = query.where(Entry.postings.any(mine))
     if template is not None:
         query = query.where(Entry.template == template)
     if start is not None:
@@ -289,7 +357,8 @@ def replace_entry(db: Session, entry_id: int, draft: Draft, confirmed: bool = Fa
         raise InvalidEntry(HALF)
     if draft.template != entry.template:
         raise InvalidEntry("An entry keeps its template: delete it and add a new one.")
-    postings = _postings(_form(db, draft, kept_category_id=form_of_entry(entry).category_id))
+    kept = form_of_entry(entry).category_id
+    postings = _postings(_form(db, draft, kept_category_id=kept, entry_id=entry.id))
     closing.check_open(db, [entry.date, draft.date], confirmed)
     entry.date, entry.note = draft.date, clean_note(draft.note)
     entry.postings.clear()
