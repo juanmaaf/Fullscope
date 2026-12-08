@@ -152,3 +152,10 @@ def test_equal_legs_across_different_account_pairs_stay_ties() -> None:
     legs = [row(A, 0, -4000), row(C, 0, -4000), row(B, 0, 4000), row(B, 0, 4000)]
     matches = match(legs)
     assert matches.pairs == {} and matches.ties == frozenset(legs)
+
+
+def test_equal_legs_whose_date_order_pairs_two_entries_stay_ties() -> None:
+    legs = [row(A, 0, -4000), row(A, 0, -4000), entry_leg(A, 0, -4000, B)]
+    legs += [row(B, 0, 4000), row(B, 0, 4000), entry_leg(B, 0, 4000, A)]
+    matches = match(legs)
+    assert matches.pairs == {} and matches.ties == frozenset(legs)

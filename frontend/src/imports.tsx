@@ -279,6 +279,9 @@ export function ImportView({ id }: { id: string }) {
 
   // Changing a row's choice ticks it: it's ready to confirm.
   function choose(row: Row, choice: Choice) {
+    // A new choice drops the duplicate warning and the "Add as new" answer for this row.
+    if (duplicate?.rowId === row.id) setDuplicate(null);
+    addAsNew.current.delete(row.id);
     setReview({ ...review, choices: { ...choices, [row.id]: choice }, selected: new Set(selected).add(row.id) });
     // A category chosen by hand, other than the suggestion's, offers a rule. Bizum rows never
     // get one: a rule wouldn't apply to them.
@@ -573,39 +576,46 @@ function PairPicker({ url, taken, accounts, chosen, duplicate, onAddAsNew, onPic
       </button>
     </span>
   );
-  if (pairs === null)
+  function content() {
+    if (pairs === null)
+      return (
+        <span className="flex flex-col gap-1">
+          <button type="button" onClick={open} className="self-start text-sm text-accent hover:underline">
+            {t("imports.pairWith")}
+          </button>
+          {error && (
+            <span role="alert" className="text-sm text-danger">
+              {error}
+            </span>
+          )}
+        </span>
+      );
+    const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
+    if (free.length === 0)
+      return (
+        <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
+          {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
+        </span>
+      );
+    const chosenKey = chosen ? pairKey(chosen) : "";
     return (
-      <span className="flex flex-col gap-1">
-        {warning}
-        <button type="button" onClick={open} className="self-start text-sm text-accent hover:underline">
-          {t("imports.pairWith")}
-        </button>
-        {error && (
-          <span role="alert" className="text-sm text-danger">
-            {error}
-          </span>
-        )}
-      </span>
-    );
-  const free = pairs.filter((pair) => !taken.has(pairKey(pair)));
-  if (free.length === 0)
-    return (
-      <span role="status" tabIndex={-1} ref={focusOnce} className="text-sm text-muted">
-        {t(pairs.length === 0 ? "imports.noPairs" : "imports.pairsTaken")}
-      </span>
-    );
-  const chosenKey = chosen ? pairKey(chosen) : "";
-  return (
-    <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={rowSelect}>
-      <option value="" disabled>
-        {t("imports.choosePair")}
-      </option>
-      {free.map((pair) => (
-        <option key={pairKey(pair)} value={pairKey(pair)}>
-          {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
+      <select ref={focusOnce} aria-label={t("imports.pairWith")} value={free.some((p) => pairKey(p) === chosenKey) ? chosenKey : ""} onChange={(e) => onPick(free.find((p) => pairKey(p) === e.target.value)!)} className={rowSelect}>
+        <option value="" disabled>
+          {t("imports.choosePair")}
         </option>
-      ))}
-    </select>
+        {free.map((pair) => (
+          <option key={pairKey(pair)} value={pairKey(pair)}>
+            {accounts.find((a) => a.id === pair.account_id)?.name ?? ""} · {pairText(pair)}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      {warning}
+      {content()}
+    </span>
   );
 }
 
