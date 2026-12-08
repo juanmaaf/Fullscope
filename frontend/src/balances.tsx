@@ -5,7 +5,7 @@ import { formatAmount, formatDate, parseAmount } from "./format";
 
 // Balances API (backend/fullscope/balances/routes.py). Amounts are decimal strings, never numbers.
 type Balance = { date: string; amount: string };
-export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string };
+export type BalanceAccount = { id: number; name: string; kind: "asset" | "liability"; currency: string; type?: string };
 
 
 // onChange: called after a balance is saved or deleted. as: a wallet's balances are counts (#160),
@@ -54,6 +54,8 @@ export function Balances({ account, onChange, as }: { account: BalanceAccount; o
             {t("balances.save")}
           </button>
         </div>
+        {/* A person's balance is signed (ADR-0024). */}
+        {account.type === "person" && <p className="text-sm text-muted">{t("balances.personHint")}</p>}
         {(typo || error) && (
           <p role="alert" className="text-danger">
             {typo || error}

@@ -14,18 +14,23 @@ type ListedAccount = Account & { latest_balance: { date: string; amount: string 
 
 type AccountType = keyof typeof en.accountType;
 
-const types: Record<Kind, AccountType[]> = {
+// A person (552, ADR-0024) is listed apart: its balance is an asset or a liability by sign.
+type Section = Kind | "person";
+const types: Record<Section, AccountType[]> = {
   asset: ["cash", "wallet", "investment", "property", "vehicle", "pension", "other_asset"],
   liability: ["loan", "mortgage", "credit_card", "other_liability"],
+  person: ["person"],
 };
+const sectionOf = (account: Account): Section => (account.type === "person" ? "person" : account.kind);
 
 export function typeLabel(type: string): string {
   return i18n.t(`accountType.${type as AccountType}`, { defaultValue: type });
 }
 
-const sections: [Kind, "common.assets" | "common.liabilities"][] = [
+const sections: [Section, "common.assets" | "common.liabilities" | "accounts.people"][] = [
   ["asset", "common.assets"],
   ["liability", "common.liabilities"],
+  ["person", "accounts.people"],
 ];
 
 function TypeSelect({ value }: { value?: string }) {
@@ -53,6 +58,7 @@ function formData(event: FormEvent<HTMLFormElement>): Record<string, FormDataEnt
 function AccountRow({ account }: { account: ListedAccount }) {
   const { t } = useTranslation();
   const latest = account.latest_balance;
+  if (account.type === "person") return <PersonRow account={account} />;
   const liability = account.kind === "liability";
   return (
     <li className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-3 last:border-0">
@@ -67,6 +73,35 @@ function AccountRow({ account }: { account: ListedAccount }) {
           <>
             <p className={liability ? "text-liability" : ""}>{formatAmount(latest.amount, account.currency)}</p>
             <p className="text-sm text-muted">{t(liability ? "accounts.owedOn" : "accounts.balanceOn", { date: formatDate(latest.date) })}</p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">{t("accounts.noBalance")}</p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// A person's balance is signed: positive, they owe you; negative, you owe them (ADR-0024).
+function PersonRow({ account }: { account: ListedAccount }) {
+  const { t } = useTranslation();
+  const latest = account.latest_balance;
+  const settled = latest !== null && /^-?0(\.0+)?$/.test(latest.amount);
+  const owe = !settled && (latest?.amount.startsWith("-") ?? false);
+  const said = settled ? "accounts.settledOn" : owe ? "accounts.youOweOn" : "accounts.owesYouOn";
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-border py-3 last:border-0">
+      <div className="min-w-0 grow">
+        <Link to={`/accounts/${account.id}`} className="font-medium text-accent hover:underline">
+          {account.name}
+        </Link>
+        <p className="text-sm text-muted">{account.currency}</p>
+      </div>
+      <div className="ml-auto text-right">
+        {latest ? (
+          <>
+            <p className={owe ? "text-liability" : ""}>{formatAmount(latest.amount.replace(/^-/, ""), account.currency)}</p>
+            <p className="text-sm text-muted">{t(said, { date: formatDate(latest.date) })}</p>
           </>
         ) : (
           <p className="text-sm text-muted">{t("accounts.noBalance")}</p>
@@ -134,9 +169,10 @@ export function AccountHeader({ account, error, onChange }: HeaderProps) {
   );
 }
 
-const empty: Record<Kind, "accounts.noAssets" | "accounts.noLiabilities"> = {
+const empty: Record<Section, "accounts.noAssets" | "accounts.noLiabilities" | "accounts.noPeople"> = {
   asset: "accounts.noAssets",
   liability: "accounts.noLiabilities",
+  person: "accounts.noPeople",
 };
 
 // `base`: the base currency, once chosen; new accounts start with it (#32).
@@ -157,7 +193,7 @@ export function Accounts({ base }: { base?: string }) {
   return (
     <div className="flex flex-col gap-12">
       {sections.map(([kind, title]) => {
-        const listed = accounts.filter((account) => account.kind === kind);
+        const listed = accounts.filter((account) => sectionOf(account) === kind);
         return (
           <section key={kind} className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold">{t(title)}</h2>

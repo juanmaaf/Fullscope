@@ -10,6 +10,7 @@ An account is anything you own or owe, in one currency.
 |---|---|
 | `cash` (a bank account), `wallet` (physical cash), `investment`, `property`, `vehicle`, `pension`, `other_asset` | Asset: what you own |
 | `loan`, `mortgage`, `credit_card`, `other_liability` | Liability: what you owe |
+| `person` | By sign: an asset while they owe you, a liability while you owe them |
 
 Accounts lists each one with its latest balance. An account's page holds its balances and links to its entries.
 
@@ -33,6 +34,15 @@ Record a vehicle's value now and then, as a balance ([ADR-0022](../adr/0022-vehi
 - What the value fell between two values is depreciation, an expense on the income statement; a rise lowers it.
 - Buying or selling it is a transfer with your bank, followed by a value (zero once sold), so only the fall counts.
 - A car recorded as Other asset until now can become a vehicle: edit its type. Its past falls turn into depreciation.
+
+## Balances with people
+
+Add an account of type Person for each friend or relative you lend to or owe ([ADR-0024](../adr/0024-balances-with-people-person-accounts-and-split-entries.md)). Accounts lists them apart, each with "owes you" or "you owe".
+
+- Its balance is signed: positive, they owe you; negative, with a minus sign, you owe them. Net worth counts it on that side.
+- Lending or paying back, by Bizum or in cash, is a transfer between the person and your bank or wallet. In an import's review, choose Transfer and the person as the other account.
+- A bill they paid for you is an expense paid from their account: you now owe it.
+- A balance you record that doesn't match the entries ("Ana says it's 20") shows as a gap to explain.
 
 ## Entries
 

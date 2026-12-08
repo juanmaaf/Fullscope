@@ -100,6 +100,7 @@ _BY_TYPE = {
     AccountType.MORTGAGE: "170",
     AccountType.CREDIT_CARD: "520.TC",
     AccountType.OTHER_LIABILITY: "521",
+    AccountType.PERSON: "552",
 }
 
 

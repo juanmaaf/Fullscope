@@ -59,9 +59,9 @@
 | `format`, `version` | Always `"fullscope"`; `4` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
-| `accounts[].type` | `cash`, `wallet`, `investment`, `property`, `vehicle`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities). |
+| `accounts[].type` | `cash`, `wallet`, `investment`, `property`, `vehicle`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities); `person` (by sign, ADR-0024). |
 | `accounts[].currency` | ISO 4217 code. |
-| `balances[].amount` | A decimal **string**, never a number, with at most the currency's decimals. Liabilities are the amount owed. |
+| `balances[].amount` | A decimal **string**, never a number, with at most the currency's decimals. Liabilities are the amount owed; a person's is negative when you owe them. |
 | `rates[].rate` | 1 unit of `currency` = `rate` units of the base currency, from `date` on. A decimal string. |
 | `categories[]` | Every category. A default has its `default_key` and a `name` only if renamed; your own have a `name` and no key. `parent_code` is the income statement line ([ADR-0016](../adr/0016-chart-of-accounts-and-categories.md)). |
 | `entries[]` | Every entry, by date, then the order added. `template` is the form that edits it: `expense`, `income`, `refund`, `transfer` or `adjustment` (settles a gap between two balances, against `117` Unexplained changes or a category); `transit_out` and `transit_in` are the two halves of a transfer that arrives on a later day, through money in transit (`572.TR`). |

@@ -57,6 +57,27 @@ test("shows each latest balance with its date; a liability's says owed", async (
   expect(liabilities.getByText("owed on Feb 28, 2026")).toBeTruthy();
 });
 
+test("people are listed apart, each saying who owes whom", async () => {
+  const person = (id: number, name: string, amount: string) => ({ id, name, type: "person", kind: "asset", currency: "EUR", latest_balance: { date: "2026-03-09", amount } });
+  stubApi([savings, person(3, "Ana", "30.00"), person(4, "Bea", "-20.00"), person(5, "Carla", "0.00")]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  await screen.findByText("Ana");
+  expect(within(section("Assets")).queryByText("Ana")).toBeNull();
+  const people = within(section("Balances with people"));
+  expect(people.getByText("€30.00")).toBeTruthy();
+  expect(people.getByText("owes you, Mar 9, 2026")).toBeTruthy();
+  expect(people.getByText("€20.00").className).toContain("text-liability");
+  expect(people.getByText("you owe, Mar 9, 2026")).toBeTruthy();
+  expect(people.getByText("settled, Mar 9, 2026")).toBeTruthy();
+});
+
+test("with no people, the section says how to start", async () => {
+  stubApi([savings]);
+  render(<Accounts />, { wrapper: MemoryRouter });
+  await screen.findByText("Savings");
+  expect(within(section("Balances with people")).getByText("No one yet. Add a person to track what you lend and owe.")).toBeTruthy();
+});
+
 test("an account without balances says so", async () => {
   stubApi([{ ...savings, latest_balance: null }]);
   render(<Accounts />, { wrapper: MemoryRouter });

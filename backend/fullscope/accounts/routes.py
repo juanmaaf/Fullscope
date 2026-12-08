@@ -48,7 +48,9 @@ class LatestBalance(BaseModel):
 
 
 class ListedAccount(AccountOut):
-    latest_balance: LatestBalance | None  # latest on or before `on`; None without one
+    # Latest on or before `on`; None without one. A person's: the amount with entries since,
+    # dated on its last change.
+    latest_balance: LatestBalance | None
 
 
 def _out(account: Account) -> AccountOut:
@@ -73,7 +75,9 @@ def _http_error(e: Exception) -> HTTPException:
 @router.get("")
 def list_accounts(db: Db, on: date | None = None) -> list[ListedAccount]:
     # The browser passes its own date; the default is UTC, as for net worth.
-    latest = service.latest_balances(db, on or datetime.now(UTC).date())
+    on = on or datetime.now(UTC).date()
+    # A person's is what they owe now, entries included (ADR-0024): most have no balance.
+    latest = service.latest_balances(db, on) | service.person_amounts(db, on)
     listed: list[ListedAccount] = []
     for account in service.list_accounts(db):
         found = latest.get(account.id)

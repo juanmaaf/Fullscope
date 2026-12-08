@@ -12,7 +12,7 @@ from fullscope.balances.models import Balance
 from fullscope.closing import service as closing
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
-from fullscope.networth.core import latest_on_or_before
+from fullscope.networth.core import AccountData, amount_on, latest_on_or_before
 
 NAME_MAX = 100
 
@@ -48,6 +48,43 @@ def latest_balances(db: Session, on: date) -> dict[int, tuple[date, int]]:
         by_account[balance.account_id].append((balance.date, balance.amount_minor))
     found = {id_: latest_on_or_before(items, on) for id_, items in by_account.items()}
     return {id_: item for id_, item in found.items() if item is not None}
+
+
+def person_amounts(db: Session, on: date) -> dict[int, tuple[date, int]]:
+    """Person id -> (date of the last change, signed minor units) on `on`: the latest balance
+    plus the entries since, as net worth counts it (ADR-0024). Most people have entries only."""
+    people = {
+        a.id: a for a in db.scalars(select(Account).where(Account.type == AccountType.PERSON))
+    }
+    balances: dict[int, list[tuple[date, int]]] = defaultdict(list)
+    for b in db.scalars(select(Balance).where(Balance.account_id.in_(people))):
+        balances[b.account_id].append((b.date, b.amount_minor))
+    postings: dict[int, list[tuple[date, int]]] = defaultdict(list)
+    rows = db.execute(
+        select(Posting.account_id, Entry.date, Posting.amount_minor)
+        .join(Entry)
+        .where(Posting.account_id.in_(people))
+    )
+    for account_id, day, minor in rows:
+        if account_id is not None:  # always, by the filter; for the type checker
+            postings[account_id].append((day, minor))
+    found: dict[int, tuple[date, int]] = {}
+    for id_, person in people.items():
+        data = AccountData(
+            id_, person.name, AccountType.PERSON, person.currency, balances[id_], postings[id_]
+        )
+        amount = amount_on(data, on)
+        if amount is None:
+            continue
+        balance, changes = amount
+        days: list[date] = [
+            d for d, _ in postings[id_] if d <= on and (balance is None or d > balance[0])
+        ]
+        if balance is not None:
+            days.append(balance[0])
+        last = max(days)
+        found[id_] = (last, (balance[1] if balance else 0) + sum(changes))
+    return found
 
 
 def set_name(db: Session, account: Account, name: str) -> None:

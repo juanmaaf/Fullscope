@@ -16,6 +16,7 @@ class AccountType(StrEnum):
     PENSION = "pension"
     VEHICLE = "vehicle"
     OTHER_ASSET = "other_asset"
+    PERSON = "person"  # 552: they owe you when positive, you owe them when negative (ADR-0024)
     LOAN = "loan"
     MORTGAGE = "mortgage"
     CREDIT_CARD = "credit_card"
@@ -31,4 +32,6 @@ _LIABILITIES = {
 
 
 def kind_of(account_type: AccountType) -> Kind:
+    """How postings change the amount. A person's change as an asset's do; net worth puts a
+    person on the side its sign says (networth.core.side, ADR-0024)."""
     return Kind.LIABILITY if account_type in _LIABILITIES else Kind.ASSET
