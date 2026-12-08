@@ -86,6 +86,7 @@ def match(legs: Sequence[Leg]) -> Matches:
     with_entry = [c for c in candidates if c[1].entry_id is not None or c[2].entry_id is not None]
     rows_only = [c for c in candidates if c not in with_entry]
     for phase in (with_entry, rows_only):
+        before = set(ties)
         for days in range(WINDOW_DAYS + 1):
             level = [
                 (a, b) for d, a, b in phase if d == days and not {a, b} & (pairs.keys() | ties)
@@ -96,7 +97,38 @@ def match(legs: Sequence[Leg]) -> Matches:
                     pairs[a], pairs[b] = b, a
                 else:
                     ties.update((a, b))
+        for a, b in _equal_runs(ties - before):
+            ties -= {a, b}
+            pairs[a], pairs[b] = b, a
     return Matches(pairs, frozenset(ties))
+
+
+def _equal_runs(tied: set[Leg]) -> list[tuple[Leg, Leg]]:
+    """Pairs for tied legs that are a run of equal transfers, in date order.
+
+    Equal legs out of one account and into one other can be swapped without changing a
+    balance, so the choice is arbitrary: pair them earliest with earliest. A run pairs only
+    when both sides have as many legs and every pair is inside its window.
+    """
+    groups: dict[tuple[str, int], list[Leg]] = {}
+    for leg in tied:
+        groups.setdefault((leg.currency, abs(leg.amount_minor)), []).append(leg)
+    found: list[tuple[Leg, Leg]] = []
+    for group in groups.values():
+        outs = sorted((x for x in group if x.amount_minor < 0), key=_order)
+        ins = sorted((x for x in group if x.amount_minor > 0), key=_order)
+        if len(outs) != len(ins) or len({(x.account_id, x.pair_account_id) for x in outs}) > 1:
+            continue
+        if len({(x.account_id, x.pair_account_id) for x in ins}) > 1:
+            continue
+        run = list(zip(outs, ins, strict=True))
+        if all(can_pair(a, b) and _days(a, b) is not None for a, b in run):
+            found += run
+    return found
+
+
+def _order(leg: Leg) -> tuple[date, int, int]:
+    return (leg.date, leg.row_id or 0, leg.entry_id or 0)
 
 
 def pairs_for(leg: Leg, legs: Sequence[Leg]) -> list[Leg]:

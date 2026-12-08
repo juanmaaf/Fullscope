@@ -123,3 +123,32 @@ def test_rows_link_to_an_entry_before_pairing_with_each_other() -> None:
 def test_pairs_by_hand_list_an_entry_before_a_row_at_the_same_gap() -> None:
     out, leg, into = row(A, 0, -5000), entry_leg(A, 0, -5000, pair_account=B), row(B, 0, 5000)
     assert pairs_for(into, [out, leg]) == [leg, out]
+
+
+# 4. Runs of equal transfers pair in date order (#196)
+def test_equal_entries_and_rows_pair_in_date_order() -> None:
+    outs = [entry_leg(A, d, -4000, B) for d in (4, 5, 5, 8, 10)]
+    ins = [row(B, d, 4000) for d in (3, 4, 4, 7, 9)]
+    matches = match(outs + ins)
+    assert matches.ties == frozenset()
+    assert all(paired(matches, o, i) for o, i in zip(outs, ins, strict=True))
+
+
+def test_equal_rows_on_both_sides_pair_in_date_order() -> None:
+    outs = [row(A, d, -4000) for d in (4, 4, 7, 9)]
+    ins = [row(B, d, 4000) for d in (5, 5, 8, 10)]
+    matches = match(outs + ins)
+    assert matches.ties == frozenset()
+    assert all(paired(matches, o, i) for o, i in zip(outs, ins, strict=True))
+
+
+def test_equal_legs_in_different_numbers_stay_ties() -> None:
+    legs = [row(A, 0, -4000) for _ in range(3)] + [row(B, 1, 4000) for _ in range(2)]
+    matches = match(legs)
+    assert matches.pairs == {} and matches.ties == frozenset(legs)
+
+
+def test_equal_legs_across_different_account_pairs_stay_ties() -> None:
+    legs = [row(A, 0, -4000), row(C, 0, -4000), row(B, 0, 4000), row(B, 0, 4000)]
+    matches = match(legs)
+    assert matches.pairs == {} and matches.ties == frozenset(legs)
