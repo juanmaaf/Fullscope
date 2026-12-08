@@ -9,7 +9,13 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 
-from fullscope.journal.chart import EXCHANGE_PREFIX, TRANSIT, UNEXPLAINED
+from fullscope.journal.chart import (
+    EXCHANGE_PREFIX,
+    REALISED,
+    TRANSIT,
+    UNEXPLAINED,
+    UNREALISED,
+)
 from fullscope.journal.core import InvalidEntry, NewPosting
 
 
@@ -25,9 +31,18 @@ class Template(StrEnum):
     TRANSIT_IN = "transit_in"  # 572.TR -A, account +A
     # Settles a flag (ADR-0017): account +A, category or 117 -A; A is signed (#138).
     ADJUSTMENT = "adjustment"
+    # Funds and pension plans (ADR-0018); G is the gain, computed by the service from the
+    # fund's cost and book value. A gain of 0 posts no gain legs.
+    # fund -A; account or fee category +A; 133.fund +G; 7632 -G
+    REDEMPTION = "redemption"
+    SWITCH = "switch"  # fund -A; fund B +A; 133.fund +G; 133.B -G
+    # The cost check with a typed figure: 133.fund +C; 117 -C; C is the change to the cost.
+    SET_COST = "set_cost"
 
 
 TRANSIT_TEMPLATES = (Template.TRANSIT_OUT, Template.TRANSIT_IN)
+GAIN_TEMPLATES = (Template.REDEMPTION, Template.SWITCH)
+FUND_TEMPLATES = (*GAIN_TEMPLATES, Template.SET_COST)
 
 
 @dataclass(frozen=True)
@@ -48,14 +63,16 @@ class Share:
 class Form:
     template: Template
     account: AccountRef  # a transfer's "from"
-    # In the account's currency, above 0; an adjustment's is the signed posting to the account.
+    # In the account's currency, above 0; an adjustment's is the signed posting to the account,
+    # a set cost's the signed change to the fund's cost.
     amount_minor: int
-    category_id: int | None = None  # expense, income, refund
-    to_account: AccountRef | None = None  # transfer
+    category_id: int | None = None  # expense, income, refund; a redemption's fee category
+    to_account: AccountRef | None = None  # transfer, switch, redemption (or a category)
     to_amount_minor: int | None = None  # transfer across currencies, in the "to" currency
     # split: my share (0 or above; the category's) and the people's, in the account's currency
     my_share_minor: int = 0
     shares: tuple[Share, ...] = ()
+    gain_minor: int = 0  # redemption: realised; switch: carried; signed, a loss below 0
 
 
 def even_split(total_minor: int, people: int, with_me: bool) -> tuple[int, list[int]]:
@@ -82,17 +99,28 @@ def _exchange(currency: str, minor: int) -> NewPosting:
     return NewPosting(currency, minor, system_code=EXCHANGE_PREFIX + currency)
 
 
+def _unrealised(fund: AccountRef, minor: int) -> NewPosting:
+    return NewPosting(fund.currency, minor, system_code=UNREALISED, fund_account_id=fund.id)
+
+
 def check_form(form: Form) -> None:
     """Raise InvalidEntry when the form doesn't fit its template."""
     if form.template == Template.ADJUSTMENT:
         if form.amount_minor == 0:
             raise InvalidEntry("An adjustment can't be 0.")
+    elif form.template == Template.SET_COST:
+        if form.amount_minor == 0:
+            raise InvalidEntry("The fund's cost doesn't change.")
     elif form.amount_minor <= 0:
         raise InvalidEntry("Enter an amount above 0.")
     if form.template != Template.SPLIT and (form.shares or form.my_share_minor):
         raise InvalidEntry("Only a split has shares.")
+    if form.template not in GAIN_TEMPLATES and form.gain_minor:
+        raise InvalidEntry("Only a redemption or a switch moves a gain.")
     if form.template == Template.SPLIT:
         _check_split(form)
+    elif form.template in GAIN_TEMPLATES:
+        _check_fund_move(form)
     elif form.template == Template.TRANSFER:
         to = form.to_account
         if to is None:
@@ -111,8 +139,29 @@ def check_form(form: Form) -> None:
         if form.template in TRANSIT_TEMPLATES:
             if form.category_id is not None:
                 raise InvalidEntry("Money in transit has no category.")
+        elif form.template == Template.SET_COST:
+            if form.category_id is not None:
+                raise InvalidEntry("Setting a fund's cost takes no category.")
         elif form.category_id is None and form.template != Template.ADJUSTMENT:
             raise InvalidEntry("Choose a category.")
+
+
+def _check_fund_move(form: Form) -> None:
+    """A redemption or a switch, in the fund's currency only (#203)."""
+    to, name = form.to_account, form.template.value
+    if form.template == Template.SWITCH:
+        if to is None:
+            raise InvalidEntry("Choose the fund the money goes to.")
+        if form.category_id is not None:
+            raise InvalidEntry("A switch has no category.")
+    elif (to is None) == (form.category_id is None):
+        raise InvalidEntry("Choose the account the money goes to, or a fee category.")
+    if to is not None and to.id == form.account.id:
+        raise InvalidEntry("Choose two different accounts.")
+    if form.to_amount_minor is not None or (
+        to is not None and to.currency != form.account.currency
+    ):
+        raise InvalidEntry(f"A {name} stays in the fund's currency, {form.account.currency}.")
 
 
 def _check_split(form: Form) -> None:
@@ -179,6 +228,26 @@ def postings_for(form: Form) -> list[NewPosting]:
             return [_account(account, -a), NewPosting(account.currency, a, system_code=TRANSIT)]
         case Template.TRANSIT_IN:
             return [NewPosting(account.currency, -a, system_code=TRANSIT), _account(account, a)]
+        case Template.REDEMPTION:
+            target = (
+                NewPosting(account.currency, a, category_id=form.category_id)
+                if to is None
+                else _account(to, a)
+            )
+            g = form.gain_minor
+            gain = [_unrealised(account, g), NewPosting(account.currency, -g, system_code=REALISED)]
+            return [_account(account, -a), target, *(gain if g else [])]
+        case Template.SWITCH:
+            if to is None:
+                raise InvalidEntry("Choose the fund the money goes to.")
+            g = form.gain_minor
+            gain = [_unrealised(account, g), _unrealised(to, -g)]
+            return [_account(account, -a), _account(to, a), *(gain if g else [])]
+        case Template.SET_COST:
+            return [
+                _unrealised(account, a),
+                NewPosting(account.currency, -a, system_code=UNEXPLAINED),
+            ]
         case Template.TRANSFER:
             if to is None:
                 raise InvalidEntry("Choose the account the money goes to.")
@@ -207,6 +276,20 @@ def form_of(template: Template, postings: Sequence[NewPosting]) -> Form:
         target, received = next(item for item in accounts if item[1] > 0)
         to_amount = received if target.currency != source.currency else None
         return Form(template, source, -sent, None, target, to_amount)
+    if template in GAIN_TEMPLATES:
+        [(fund, out)] = [item for item in accounts if item[1] < 0]
+        to = next((ref for ref, minor in accounts if minor > 0), None)
+        gain = sum(
+            p.amount_minor
+            for p in postings
+            if p.system_code == UNREALISED and p.fund_account_id == fund.id
+        )
+        return Form(template, fund, -out, category_id, to, gain_minor=gain)
+    if template == Template.SET_COST:
+        [leg] = [p for p in postings if p.system_code == UNREALISED]
+        if leg.fund_account_id is None:
+            raise InvalidEntry("A 133 posting names its fund.")
+        return Form(template, AccountRef(leg.fund_account_id, leg.currency), leg.amount_minor)
     if template == Template.SPLIT:
         [(payer, paid)] = [item for item in accounts if item[1] < 0]
         mine = next((p.amount_minor for p in postings if p.category_id is not None), 0)
