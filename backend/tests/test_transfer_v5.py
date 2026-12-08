@@ -113,3 +113,17 @@ def test_a_wrong_isin_or_units_is_refused(api: TestClient, field: str, value: st
     data = with_reference(fill(api))
     data["accounts"][1][field] = value
     refused(api, data, f"accounts.1.{field}")
+
+
+@pytest.mark.parametrize("field", ["isin", "units", "fund"])
+def test_a_version_4_file_with_a_version_5_field_is_refused(api: TestClient, field: str) -> None:
+    data = fill(api)
+    item = data["entries"][0]["postings"][0] if field == "fund" else data["accounts"][0]
+    for account in data["accounts"]:
+        del account["isin"], account["units"]
+    for posting in data["entries"][0]["postings"]:
+        del posting["fund"]
+    item[field] = None  # even null: a version 4 file has no such field
+    response = restore(api, {**data, "version": 4})
+    assert response.status_code == 422
+    assert response.json()["detail"] == "version: a version 4 file has no isin, units or fund."
