@@ -185,6 +185,7 @@
       "income": "Ingreso",
       "refund": "Devolución",
       "transfer": "Traspaso",
+      "split": "Gasto compartido",
       "transit_out": "Traspaso enviado, en tránsito",
       "transit_in": "Traspaso recibido, desde tránsito",
       "adjustment": "Ajuste"
@@ -198,6 +199,21 @@
     "amountSent": "Importe enviado, en {{currency}}",
     "amountReceived": "Importe recibido, en {{currency}}",
     "note": "Nota (opcional)",
+    "split": {
+      "total": "Total pagado, en {{currency}}",
+      "category": "Categoría de mi parte",
+      "notIn": "Ninguna, yo no participo",
+      "even": "Dividir a partes iguales",
+      "mine": "Mi parte, en {{currency}}",
+      "people": "Personas, en {{currency}}",
+      "person": "Persona",
+      "share": "Parte",
+      "choosePerson": "Elige una persona",
+      "addPerson": "Añadir una persona",
+      "removePerson": "Quitar",
+      "noPeople": "Añade antes una persona con una cuenta en {{currency}}.",
+      "mineLeft": "Mi parte: {{amount}}"
+    },
     "balanceOnDate": "{{account}} ya tiene un saldo el {{date}}. Ese saldo incluye este movimiento, así que el patrimonio neto de ese día no cambiará.",
     "save": "Guardar movimiento",
     "confirmDelete": "¿Eliminar este movimiento?",
@@ -319,6 +335,7 @@
       "income": "{{category}}, en {{account}}",
       "refund": "Devolución de {{category}}, en {{account}}",
       "transfer": "De {{account}} a {{to}}",
+      "split": "Gasto compartido, desde {{account}}",
       "transit_out": "De {{account}} a dinero en tránsito",
       "transit_in": "De dinero en tránsito a {{account}}",
       "adjustment": "Ajuste en {{account}}"

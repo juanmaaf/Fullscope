@@ -182,6 +182,7 @@
       "income": "Income",
       "refund": "Refund",
       "transfer": "Transfer",
+      "split": "Split",
       "transit_out": "Transfer sent, in transit",
       "transit_in": "Transfer received, from transit",
       "adjustment": "Adjustment"
@@ -195,6 +196,21 @@
     "amountSent": "Amount sent, in {{currency}}",
     "amountReceived": "Amount received, in {{currency}}",
     "note": "Note (optional)",
+    "split": {
+      "total": "Total paid, in {{currency}}",
+      "category": "Category of my share",
+      "notIn": "None, I'm not in it",
+      "even": "Split evenly",
+      "mine": "My share, in {{currency}}",
+      "people": "People, in {{currency}}",
+      "person": "Person",
+      "share": "Share",
+      "choosePerson": "Choose a person",
+      "addPerson": "Add a person",
+      "removePerson": "Remove",
+      "noPeople": "Add a person with an account in {{currency}} first.",
+      "mineLeft": "My share: {{amount}}"
+    },
     "balanceOnDate": "{{account}} already has a balance on {{date}}. That balance includes this entry, so net worth on that date won't change.",
     "save": "Save entry",
     "confirmDelete": "Delete this entry?",
@@ -314,6 +330,7 @@
       "income": "{{category}}, into {{account}}",
       "refund": "{{category}} refund, into {{account}}",
       "transfer": "{{account}} to {{to}}",
+      "split": "Split, from {{account}}",
       "transit_out": "{{account}} to money in transit",
       "transit_in": "Money in transit to {{account}}",
       "adjustment": "Adjustment to {{account}}"

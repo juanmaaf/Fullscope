@@ -4,8 +4,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import type { Account } from "./accounts";
 import { attempt, send, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
-import type { Template } from "./entries";
-import { formatAmount, formatChange, formatDate } from "./format";
+import { PeopleRows, type Share, type Template } from "./entries";
+import { addAmounts, formatAmount, formatChange, formatDate, parseAmount } from "./format";
 import { TEXT_MAX } from "./rules";
 
 // Importing a bank file (#134, #135, #136, #137): upload, review each row (filled from its
@@ -57,7 +57,8 @@ type Suggestion = {
 };
 type Detail = Batch & { rows: Row[] };
 type Upload = { batch: Batch | null; new: number; already_imported: number; conflicts: number };
-type Choice = { template: Template; category_id?: number; to_account_id?: number; pair?: Pair };
+// shares: a split's people as typed; my share is what the row leaves (ADR-0024).
+type Choice = { template: Template; category_id?: number; to_account_id?: number; pair?: Pair; shares?: Share[] };
 // After a category is chosen by hand: "Always use it for rows containing <text>?"
 // `before`: the rule that suggested something else, which the new rule must come before.
 type Offer = { rowId: number; categoryId: number; text: string; before: number | null };
@@ -70,8 +71,37 @@ const samePair = (a?: Pair, b?: Pair) => a?.row_id === b?.row_id && a?.entry_id 
 const pairKey = (pair: Pair) => (pair.row_id !== null ? `row-${pair.row_id}` : `entry-${pair.entry_id}`);
 const sameChoice = (a: Choice | undefined, b: Choice) =>
   a?.template === b.template && a.category_id === b.category_id && a.to_account_id === b.to_account_id && samePair(a.pair, b.pair);
-// What confirm sends for a row: the pair as its id.
-const toSend = ({ pair, ...choice }: Choice) => ({ ...choice, pair_row_id: pair?.row_id ?? undefined, pair_entry_id: pair?.entry_id ?? undefined });
+
+// My share of a money-out row split with these people: its amount less theirs, null while a share isn't a number.
+function myShare(row: Row, shares: Share[]): string | null {
+  const parsed = shares.map((s) => parseAmount(s.amount));
+  const values = parsed.flatMap((p) => ("value" in p ? [p.value] : []));
+  return values.length < parsed.length ? null : addAmounts([row.amount.slice(1), ...values.map((v) => `-${v}`)]);
+}
+const positive = (value: string) => !value.startsWith("-") && /[1-9]/.test(value);
+
+// What confirm sends for a split row, null while it is incomplete: every share is a person and
+// a positive amount, and my share, whatever is left, is not negative and has a category if above 0.
+function splitOf(row: Row, choice: Choice) {
+  const shares = choice.shares ?? [];
+  const mine = myShare(row, shares);
+  if (mine === null || mine.startsWith("-") || shares.length === 0) return null;
+  if (positive(mine) && choice.category_id === undefined) return null;
+  const people = shares.map((s) => ({ account_id: s.account_id, amount: parseAmount(s.amount) }));
+  if (people.some((p) => p.account_id === null || !("value" in p.amount) || !positive(p.amount.value))) return null;
+  return {
+    category_id: positive(mine) ? choice.category_id : undefined,
+    split: { my_share: mine, people: people.map((p) => ({ account_id: p.account_id, amount: "value" in p.amount ? p.amount.value : "" })) },
+  };
+}
+
+// What confirm sends for a row: the pair as its id, a split's shares as the API takes them.
+const toSend = (row: Row, { pair, shares, ...choice }: Choice) => ({
+  ...choice,
+  pair_row_id: pair?.row_id ?? undefined,
+  pair_entry_id: pair?.entry_id ?? undefined,
+  ...(choice.template === "split" ? splitOf(row, { ...choice, shares }) : {}),
+});
 
 // The rows' choices, the ticked rows, and what each row was filled with from its suggestion.
 type Review = { choices: Record<number, Choice>; selected: Set<number>; filled: Record<number, Choice> };
@@ -105,7 +135,7 @@ const rowSelect = `${input} max-w-60`;
 const primary = "rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60";
 
 // The kinds of entry a row can become: its sign says whether money came in or went out.
-const templatesFor = (amount: string): Template[] => (amount.startsWith("-") ? ["expense", "transfer"] : ["income", "refund", "transfer"]);
+const templatesFor = (amount: string): Template[] => (amount.startsWith("-") ? ["expense", "split", "transfer"] : ["income", "refund", "transfer"]);
 const wantsExpense = (template: Template) => template !== "income";
 const isExpense = (category: Category) => category.parent_code.startsWith("6");
 
@@ -286,7 +316,7 @@ export function ImportView({ id }: { id: string }) {
     // A category chosen by hand, other than the suggestion's, offers a rule. Bizum rows never
     // get one: a rule wouldn't apply to them.
     const suggested = row.suggestion && choice.category_id === row.suggestion.category_id;
-    if (choice.category_id !== undefined && !suggested && !row.bizum)
+    if (choice.category_id !== undefined && choice.template !== "split" && !suggested && !row.bizum)
       setOffer({ rowId: row.id, categoryId: choice.category_id, text: row.label, before: row.suggestion?.rule_id ?? null });
     else if (offer?.rowId === row.id) setOffer(null);
   }
@@ -324,8 +354,10 @@ export function ImportView({ id }: { id: string }) {
     new Set(Object.entries(choices).flatMap(([other, choice]) => (Number(other) !== rowId && choice.pair ? [pairKey(choice.pair)] : [])));
 
   // Confirm waits until every ticked row has its category or other account.
-  const complete = (choice?: Choice) => choice?.category_id !== undefined || choice?.to_account_id !== undefined;
-  const ready = selected.size > 0 && [...selected].every((rowId) => complete(choices[rowId]));
+  const rowOf = (rowId: number) => (batch as Detail).rows.find((r) => r.id === rowId) as Row;
+  const complete = (row: Row, choice?: Choice) =>
+    choice?.template === "split" ? splitOf(row, choice) !== null : choice?.category_id !== undefined || choice?.to_account_id !== undefined;
+  const ready = selected.size > 0 && [...selected].every((rowId) => complete(rowOf(rowId), choices[rowId]));
   // A tied row confirmed as a transfer with no pair can duplicate one already there: ask first.
   async function confirm() {
     for (const rowId of selected) {
@@ -344,7 +376,7 @@ export function ImportView({ id }: { id: string }) {
     confirmNow();
   }
   const confirmNow = () =>
-    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...toSend(choices[rowId]) })) }));
+    act(send("POST", `/api/imports/${id}/confirm`, { rows: [...selected].map((rowId) => ({ row_id: rowId, ...toSend(rowOf(rowId), choices[rowId]) })) }));
   const skip = (rowIds: number[], back = false) => act(send("POST", `/api/imports/${id}/${back ? "unskip" : "skip"}`, { row_ids: rowIds }));
 
   async function undo() {
@@ -431,6 +463,8 @@ export function ImportView({ id }: { id: string }) {
                     choice={choices[row.id]}
                     accounts={accounts.filter((a) => a.id !== batch.account_id && a.currency === currency)}
                     categories={categories}
+                    people={accounts.filter((a) => a.type === "person" && a.currency === currency)}
+                    currency={currency}
                     onChoose={(c) => choose(row, c)}
                     duplicate={duplicate?.rowId === row.id ? duplicate.count : 0}
                     onAddAsNew={() => {
@@ -465,13 +499,15 @@ export function ImportView({ id }: { id: string }) {
   );
 }
 
-type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; onChoose: (choice: Choice) => void; duplicate: number; onAddAsNew: () => void };
+type RowChoiceProps = { row: Row; pairsUrl: string; taken: Set<string>; choice?: Choice; accounts: Account[]; categories: Category[]; people: Account[]; currency: string; onChoose: (choice: Choice) => void; duplicate: number; onAddAsNew: () => void };
 
-function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoose, duplicate, onAddAsNew }: RowChoiceProps) {
+function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, people, currency, onChoose, duplicate, onAddAsNew }: RowChoiceProps) {
   const { t } = useTranslation();
   const templates = templatesFor(row.amount);
   const template = choice?.template ?? templates[0];
   const moneyIn = !row.amount.startsWith("-");
+  const shares = choice?.shares ?? [{ account_id: null, amount: "" }];
+  const mine = template === "split" ? myShare(row, shares) : null;
   const options = categories.filter((c) => !c.hidden && isExpense(c) === wantsExpense(template));
   const pairText = usePairText();
   const suggestion = row.suggestion;
@@ -498,8 +534,8 @@ function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoos
               </option>
             ))}
           </select>
-        ) : (
-          <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value) })} className={rowSelect}>
+        ) : mine !== null && !positive(mine) ? null : (
+          <select aria-label={t("entry.category")} value={choice?.category_id ?? ""} onChange={(e) => onChoose({ template, category_id: Number(e.target.value), shares: choice?.shares })} className={rowSelect}>
             <option value="" disabled>
               {t("imports.chooseCategory")}
             </option>
@@ -511,6 +547,15 @@ function RowChoice({ row, pairsUrl, taken, choice, accounts, categories, onChoos
           </select>
         )}
       </span>
+      {template === "split" &&
+        (people.length === 0 ? (
+          <span className="text-sm text-muted">{t("entry.split.noPeople", { currency })}</span>
+        ) : (
+          <>
+            <PeopleRows people={people} rows={shares} amounts onChange={(next) => onChoose({ template, category_id: choice?.category_id, shares: next })} />
+            {mine !== null && <span className="text-sm text-muted">{t("entry.split.mineLeft", { amount: formatAmount(mine, currency) })}</span>}
+          </>
+        ))}
       {choice?.pair ? (
         <span className="text-sm text-muted">{pairText(choice.pair)}</span>
       ) : (

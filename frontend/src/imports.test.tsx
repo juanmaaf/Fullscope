@@ -182,6 +182,48 @@ test("choosing a category ticks the row, and confirm sends each choice", async (
   expect(JSON.parse(confirm.body as string)).toEqual({ rows: [{ row_id: 52, template: "expense", category_id: 10 }] });
 });
 
+const ana = { id: 4, name: "Ana", type: "person", kind: "asset", currency: "EUR" };
+const withAna = { "GET /api/accounts": () => json([...accounts, ana]) };
+
+async function splitRow(calls = stubApi(withAna)) {
+  renderAt("/imports/5");
+  const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
+  await within(shop).findByRole("option", { name: "Groceries" });
+  fireEvent.change(within(shop).getByLabelText("Kind of entry"), { target: { value: "split" } });
+  return { shop, calls };
+}
+
+test("a split row sends the people's shares and my share, what the row leaves", async () => {
+  const { shop, calls } = await splitRow();
+  const button = () => screen.getByRole("button", { name: "Confirm 1 row" }) as HTMLButtonElement;
+  fireEvent.change(within(shop).getByLabelText("Category"), { target: { value: "10" } });
+  fireEvent.change(within(shop).getByLabelText("Person"), { target: { value: "4" } });
+  expect(button().disabled).toBe(true);
+  fireEvent.change(within(shop).getByLabelText("Share"), { target: { value: "5.00" } });
+  expect(within(shop).getByText(/My share: .*7\.50/)).toBeTruthy();
+  expect(button().disabled).toBe(false);
+  expect(await confirmed(calls)).toEqual({
+    rows: [{ row_id: 52, template: "split", category_id: 10, split: { my_share: "7.50", people: [{ account_id: 4, amount: "5.00" }] } }],
+  });
+});
+
+test("a split of the whole row leaves me out: no category, my share 0", async () => {
+  const { shop, calls } = await splitRow();
+  fireEvent.change(within(shop).getByLabelText("Person"), { target: { value: "4" } });
+  fireEvent.change(within(shop).getByLabelText("Share"), { target: { value: "12.50" } });
+  expect(within(shop).queryByLabelText("Category")).toBeNull();
+  expect(await confirmed(calls)).toEqual({
+    rows: [{ row_id: 52, template: "split", split: { my_share: "0.00", people: [{ account_id: 4, amount: "12.50" }] } }],
+  });
+});
+
+test("a split whose shares exceed the row can't be confirmed", async () => {
+  const { shop } = await splitRow();
+  fireEvent.change(within(shop).getByLabelText("Person"), { target: { value: "4" } });
+  fireEvent.change(within(shop).getByLabelText("Share"), { target: { value: "13" } });
+  expect((screen.getByRole("button", { name: "Confirm 1 row" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
 test("confirm waits until every ticked row has its category or account", async () => {
   stubApi();
   renderAt("/imports/5");
@@ -199,7 +241,7 @@ test("a money-out row offers expense or transfer to an account in the same curre
   renderAt("/imports/5");
   const shop = (await screen.findByText("CARD ****1234")).closest("tr")!;
   const kinds = within(shop).getByLabelText("Kind of entry");
-  expect(within(kinds).getAllByRole("option").map((o) => o.textContent)).toEqual(["Expense", "Transfer to"]);
+  expect(within(kinds).getAllByRole("option").map((o) => o.textContent)).toEqual(["Expense", "Split", "Transfer to"]);
   fireEvent.change(kinds, { target: { value: "transfer" } });
   const other = within(shop).getByLabelText("Other account");
   expect(within(other).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose an account", "Savings"]);
