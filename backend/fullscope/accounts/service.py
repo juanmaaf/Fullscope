@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fullscope.accounts.core import AccountType, kind_of
+from fullscope.accounts.core import AccountType, Kind, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.closing import service as closing
@@ -126,26 +126,43 @@ def update_account(
     """Change the name or type.
 
     The currency is fixed, and with balances or entries recorded so is the kind: both give
-    the recorded amounts their meaning (1000 held must not become 1000 owed). A new type
-    changes allocation and which gaps are flagged, so with records in a closed month it needs
-    the user's confirmation (#139).
+    the recorded amounts their meaning (1000 held must not become 1000 owed). One exception:
+    a liability and a person (#211, ADR-0024) hold the same debt with opposite signs, so the
+    switch negates the recorded balances; entries already change both the same way. A new
+    type changes allocation and which gaps are flagged, so with records in a closed month it
+    needs the user's confirmation (#139).
     """
     account = _get(db, account_id)
     if name is not None:
         set_name(db, account, name)
     if account_type is not None:
-        changes_kind = kind_of(account_type) != kind_of(AccountType(account.type))
-        has_balances = db.scalar(select(Balance.id).where(Balance.account_id == account_id))
-        if changes_kind and (has_balances is not None or _has_entries(db, account_id)):
+        old_type = AccountType(account.type)
+        balances = list(db.scalars(select(Balance).where(Balance.account_id == account_id)))
+        flips = _flips_sign(old_type, account_type)
+        if flips and old_type == AccountType.PERSON and any(b.amount_minor > 0 for b in balances):
+            raise InvalidAccount(
+                "This person owes you on some recorded balances, so it can't become a liability."
+            )
+        changes_kind = kind_of(account_type) != kind_of(old_type)
+        if changes_kind and not flips and (balances or _has_entries(db, account_id)):
             raise InvalidAccount(
                 "This account has balances or entries, so it can't switch between asset"
                 " and liability."
             )
         if account_type != account.type:
             closing.check_open(db, _record_dates(db, account_id), confirmed)
+        if flips:
+            for balance in balances:
+                balance.amount_minor = -balance.amount_minor
         account.type = account_type
     db.commit()
     return account
+
+
+def _flips_sign(old: AccountType, new: AccountType) -> bool:
+    """A liability (amount owed, positive) to a person (signed, negative when you owe), or back."""
+    person = AccountType.PERSON
+    return {kind_of(old), kind_of(new)} == {Kind.ASSET, Kind.LIABILITY} and person in (old, new)
 
 
 def _record_dates(db: Session, account_id: int) -> list[date]:
