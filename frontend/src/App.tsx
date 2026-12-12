@@ -5,6 +5,7 @@ import { post, unreachable } from "./api";
 import { AuthForm, setupFields, signInFields, type AuthStatus } from "./auth";
 import { ClosePage } from "./close";
 import { BudgetsPage } from "./budgets";
+import { FundsPage } from "./funds";
 import { StatementPage } from "./statement";
 import { Layout } from "./layout";
 import { Wordmark } from "./logo";
@@ -39,6 +40,7 @@ export default function App() {
             <Route index element={<Overview />} />
             <Route path="accounts" element={<AccountsPage />} />
             <Route path="accounts/:id" element={<AccountPage />} />
+            <Route path="funds" element={<FundsPage />} />
             <Route path="entries/new" element={<NewEntryPage />} />
             <Route path="entries/:id" element={<EditEntryPage />} />
             <Route path="journal" element={<Journal />} />

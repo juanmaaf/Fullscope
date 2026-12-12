@@ -7,6 +7,7 @@ import { BaseCurrencyPrompt } from "./rates";
 const pages = [
   ["/", "nav.overview"],
   ["/accounts", "nav.accounts"],
+  ["/funds", "nav.funds"],
   ["/journal", "nav.journal"],
   ["/imports", "nav.imports"],
   ["/close", "nav.close"],
@@ -63,8 +64,8 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
           >
             {t("nav.menu")}
           </button>
-          {/* The links take their own row (order-last): nine don't fit beside the wordmark. */}
-          <ul id="nav-links" className={`${menuOpen ? "flex" : "hidden"} order-last w-full flex-col gap-2 md:flex md:flex-row md:flex-wrap md:gap-x-4 md:gap-y-1`}>
+          {/* The links take their own row (order-last): ten don't fit beside the wordmark. */}
+          <ul id="nav-links" className={`${menuOpen ? "flex" : "hidden"} order-last w-full flex-col gap-2 md:flex md:flex-row md:flex-wrap md:gap-x-3 md:gap-y-1`}>
             {pages.map(([path, label]) => (
               <li key={path}>
                 <NavLink

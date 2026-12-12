@@ -26,7 +26,8 @@
     "imports": "Imports",
     "close": "Month close",
     "statement": "Income statement",
-    "budgets": "Budgets"
+    "budgets": "Budgets",
+    "funds": "Funds"
   },
   "notFound": {
     "title": "Page not found",
@@ -504,6 +505,25 @@
     "expenses": "Expenses",
     "totalIncome": "Total income",
     "totalExpenses": "Total expenses"
+  },
+  "funds": {
+    "title": "Funds and pension plans",
+    "summary": "Value on {{date}}. Cost {{cost}}, unrealised gain {{gain}}.",
+    "summaryLoss": "Value on {{date}}. Cost {{cost}}, unrealised loss {{gain}}.",
+    "empty": "No fund has a value or a purchase yet.",
+    "fund": "Fund",
+    "value": "Value",
+    "cost": "Cost",
+    "gain": "Unrealised gain",
+    "total": "Total",
+    "valueOn": "on {{date}}",
+    "noValue": "No value yet",
+    "since_one": "and {{count}} entry since",
+    "since_other": "and {{count}} entries since",
+    "entries_one": "{{count}} entry",
+    "entries_other": "{{count}} entries",
+    "noEntries": "No entries: same as the value",
+    "noRate": "No rate: not in the total"
   },
   "budgets": {
     "title": "Budgets",

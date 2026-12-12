@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fullscope.money.currencies import MINOR_UNITS
+from fullscope.networth.core import Rates
 from fullscope.rates.core import check_rate
 from fullscope.rates.models import BaseCurrency, ExchangeRate
 
@@ -48,6 +49,14 @@ def list_rates(db: Session) -> list[ExchangeRate]:
         ExchangeRate.currency, ExchangeRate.date.desc()
     )
     return list(db.scalars(by_currency_newest_first))
+
+
+def by_currency(db: Session) -> Rates:
+    """Every rate, as the conversion rule in networth.core takes them."""
+    rates: Rates = {}
+    for r in list_rates(db):
+        rates.setdefault(r.currency, []).append((r.date, r.rate))
+    return rates
 
 
 def _find(db: Session, currency: str, on: date) -> ExchangeRate | None:

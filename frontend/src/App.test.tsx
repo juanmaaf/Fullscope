@@ -105,6 +105,7 @@ function signedInAt(url: string, lines: unknown[] = [line]) {
     "/api/allocation": { date: "2026-01-31", currency: "EUR", incomplete: [], assets: [], liabilities: [] },
     "/api/accounts": [{ id: 1, name: "Savings", type: "cash", kind: "asset", currency: "EUR" }],
     "/api/close": { closed_through: null },
+    "/api/funds": { funds: [], totals: { currency: "EUR", value: "0.00", cost: "0.00", gain: "0.00", incomplete: [] } },
   };
   const fetchMock = vi.fn((path: string) => Promise.resolve(json(responses[path.split("?")[0]] ?? [])));
   vi.stubGlobal("fetch", fetchMock);
@@ -117,6 +118,7 @@ test.each([
   ["/", "Net worth on Jan 31, 2026", "How it's calculated", "Overview"],
   ["/accounts", "Accounts", "Assets", "Accounts"],
   ["/accounts/1", "Savings", "Balances", "Accounts"],
+  ["/funds", "Funds and pension plans", "No fund has a value or a purchase yet.", "Funds"],
   ["/rates", "Exchange rates", "Exchange rates", "Exchange rates"],
   ["/settings", "Settings", "Export", "Settings"],
   ["/settings/categories", "Categories", "Add a category", "Settings"],
