@@ -400,7 +400,7 @@ test("editing a fee taken from a fund keeps its category", async () => {
 
 test("editing a set cost starts from the fund's cost, not from the change", async () => {
   const set: Entry = { ...entry, template: "set_cost", account_id: 6, amount: "-200.00", category_id: null };
-  const funds = [{ account_id: 6, cost: "1000.00" }];
+  const funds = { funds: [{ account_id: 6, cost: "1000.00" }], totals: null };
   const fetchMock = stubApi({ ...withFunds, "/api/entries/7": set, "/api/funds?on=2026-03-05": funds }, json(set));
   renderForm(<EditEntry id="7" />);
   expect((await screen.findByLabelText<HTMLInputElement>("Cost of what you hold, in EUR")).value).toBe("1000.00");

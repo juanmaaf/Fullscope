@@ -13,7 +13,6 @@ from fullscope.journal.chart import TRANSIT
 from fullscope.journal.models import Entry, Posting
 from fullscope.networth import core
 from fullscope.rates import service as rates_service
-from fullscope.rates.models import ExchangeRate
 
 
 class NoBaseCurrency(Exception):
@@ -59,10 +58,7 @@ def _load(db: Session) -> tuple[str, list[core.AccountData], core.Rates]:
         core.AccountData(None, None, AccountType.CASH, currency, [], transit[currency])
         for currency in sorted(transit)
     ]
-    rates: core.Rates = defaultdict(list)
-    for r in db.scalars(select(ExchangeRate)):
-        rates[r.currency].append((r.date, r.rate))
-    return base, accounts, rates
+    return base, accounts, rates_service.by_currency(db)
 
 
 def on_date(db: Session, on: date) -> core.NetWorth:

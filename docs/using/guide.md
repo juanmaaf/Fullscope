@@ -54,6 +54,12 @@ Add an account of type Investment or Pension for each fund, and record its value
 - **Fund switch** moves money to another fund of the same type. The cost and the gain go along, with nothing on the income statement.
 - Redemptions and switches need a value or a purchase dated on an earlier day, and stay in the fund's currency. Say when it's all of the fund: its whole cost goes. Editing one asks again.
 
+The Funds page shows what each fund is worth today, its cost and its unrealised gain (value minus cost), with totals in your base currency.
+
+- Open the fund's name for its recorded values, or its entries for what is behind the cost.
+- A fund with no entries has a cost equal to its value, so no gain: use Set cost.
+- A fund in another currency counts in the totals at the latest rate. With none, it's left out and its currency named.
+
 ## Entries
 
 An entry records money moving on a date: an expense, an income, a refund or a transfer between your accounts. Add one from the overview or an account's page.

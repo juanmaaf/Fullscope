@@ -26,7 +26,8 @@
     "imports": "Importaciones",
     "close": "Cierre de mes",
     "statement": "Cuenta de resultados",
-    "budgets": "Presupuestos"
+    "budgets": "Presupuestos",
+    "funds": "Fondos"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -512,6 +513,27 @@
     "expenses": "Gastos",
     "totalIncome": "Total de ingresos",
     "totalExpenses": "Total de gastos"
+  },
+  "funds": {
+    "title": "Fondos y planes de pensiones",
+    "summary": "Valor a {{date}}. Coste {{cost}}, plusvalía latente {{gain}}.",
+    "summaryLoss": "Valor a {{date}}. Coste {{cost}}, minusvalía latente {{gain}}.",
+    "empty": "Ningún fondo tiene aún un valor o una compra.",
+    "fund": "Fondo",
+    "value": "Valor",
+    "cost": "Coste",
+    "gain": "Plusvalía latente",
+    "total": "Total",
+    "valueOn": "a {{date}}",
+    "noValue": "Aún sin valor",
+    "since_one": "y {{count}} movimiento posterior",
+    "since_many": "y {{count}} movimientos posteriores",
+    "since_other": "y {{count}} movimientos posteriores",
+    "entries_one": "{{count}} movimiento",
+    "entries_many": "{{count}} movimientos",
+    "entries_other": "{{count}} movimientos",
+    "noEntries": "Sin movimientos: igual al valor",
+    "noRate": "Sin tipo: fuera del total"
   },
   "budgets": {
     "title": "Presupuestos",

@@ -6,6 +6,7 @@ import { attempt, send, today, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import { AdjustmentForm, type AdjustmentValues } from "./flags";
 import { amountInput, formatDate, parseAmount, type Parsed } from "./format";
+import { useFunds } from "./funds";
 
 // Entries API (backend/fullscope/entries/routes.py). Amounts are decimal strings.
 // transit_out and transit_in: the halves of an own transfer on two dates (#138), made by imports only.
@@ -435,7 +436,7 @@ function EditAdjustment({ entry }: { entry: Entry }) {
 // The API lists a set cost as the change it made; the form asks for the cost itself. The fund's
 // cost at the end of the entry's date includes the entry, so saving it unchanged changes nothing.
 function EditSetCost({ entry }: { entry: Entry }) {
-  const { items: funds, error, loaded } = useList<{ account_id: number; cost: string }>(`/api/funds?on=${entry.date}`);
+  const { data, error } = useFunds(entry.date);
   if (error) {
     return (
       <p role="alert" className="text-danger">
@@ -443,7 +444,7 @@ function EditSetCost({ entry }: { entry: Entry }) {
       </p>
     );
   }
-  return loaded && <EntryForm entry={{ ...entry, amount: funds.find((f) => f.account_id === entry.account_id)?.cost ?? "" }} />;
+  return data && <EntryForm entry={{ ...entry, amount: data.funds.find((f) => f.account_id === entry.account_id)?.cost ?? "" }} />;
 }
 
 // Loads the entry to edit, then shows its form.

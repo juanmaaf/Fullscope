@@ -1,6 +1,5 @@
 """Load a month's postings, cash spending, depreciation and rates, then apply core."""
 
-from collections import defaultdict
 from datetime import date
 
 from sqlalchemy import select
@@ -10,9 +9,7 @@ from fullscope.categories.models import Category
 from fullscope.flags import service as flags
 from fullscope.journal.chart import CATEGORY_PARENTS, Kind, system_account
 from fullscope.journal.models import Entry
-from fullscope.networth.core import Rates
 from fullscope.rates import service as rates_service
-from fullscope.rates.models import ExchangeRate
 from fullscope.statement import core
 
 CASH_SPENDING = "629.EF"
@@ -81,7 +78,4 @@ def month(db: Session, start: date, end: date) -> core.Statement:
     base = rates_service.get_base(db)
     if base is None:
         raise NoBaseCurrency("Choose the currency for totals first.")
-    rates: Rates = defaultdict(list)
-    for r in db.scalars(select(ExchangeRate)):
-        rates[r.currency].append((r.date, r.rate))
-    return core.statement(start, end, base, _items(db, start, end), rates)
+    return core.statement(start, end, base, _items(db, start, end), rates_service.by_currency(db))
