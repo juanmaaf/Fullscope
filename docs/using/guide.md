@@ -44,6 +44,16 @@ Add an account of type Person for each friend or relative you lend to or owe ([A
 - A bill they paid for you is an expense paid from their account: you now owe it.
 - A balance you record that doesn't match the entries ("Ana says it's 20") shows as a gap to explain.
 
+## Funds and pension plans
+
+Add an account of type Investment or Pension for each fund, and record its value now and then, as a balance ([ADR-0018](../adr/0018-investments-value-and-cost-per-fund.md)). Its ISIN and units are for reference only.
+
+- **Buying** is a transfer from your bank to the fund: its cost rises by that amount.
+- **Set cost** records what you paid for what you still hold, for a fund you had before using Fullscope.
+- **Redemption** moves money from the fund to an account, or to a bank fees category when units were sold to pay a fee. The gain goes to the income statement: an estimate, not a tax figure.
+- **Fund switch** moves money to another fund of the same type. The cost and the gain go along, with nothing on the income statement.
+- Redemptions and switches need a value or a purchase dated on an earlier day, and stay in the fund's currency. Say when it's all of the fund: its whole cost goes. Editing one asks again.
+
 ## Entries
 
 An entry records money moving on a date: an expense, an income, a refund or a transfer between your accounts. Add one from the overview or an account's page.

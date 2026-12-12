@@ -57,6 +57,18 @@ test("each entry says what happened, with spending signed and a transfer unsigne
   expect(within(second).getByText("Market")).toBeTruthy();
 });
 
+test("a fund's entries: a redemption is unsigned, a fee is spending, a set cost shows the change", async () => {
+  const redemption = { ...transfer, id: 20, template: "redemption" };
+  const fee = { ...expense, id: 21, template: "redemption" };
+  const cost = { ...expense, id: 22, template: "set_cost", category_id: null, amount: "-200.00" };
+  stubApi({ entries: [redemption, fee, cost], more: false });
+  renderAt("/journal");
+  const row = async (name: string) => within((await screen.findByRole("link", { name })).closest("tr")!);
+  expect((await row("Redemption from Bank to Dollars")).getByText("€100.00")).toBeTruthy();
+  expect((await row("Groceries, from Card")).getByText("-€45.00")).toBeTruthy();
+  expect((await row("Cost of Card set")).getByText("-€200.00")).toBeTruthy();
+});
+
 test("entries that arrive before the accounts wait for them", async () => {
   let sendAccounts: (r: Response) => void = () => {};
   vi.stubGlobal(

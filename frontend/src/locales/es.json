@@ -59,6 +59,9 @@
     "name": "Nombre",
     "newName": "Nombre de la nueva cuenta",
     "currency": "Moneda",
+    "isin": "ISIN (opcional)",
+    "units": "Participaciones (opcional)",
+    "unitsHeld": "Participaciones: {{units}}",
     "currencyPlaceholder": "Moneda, p. ej. EUR",
     "add": "Añadir cuenta",
     "confirmDelete": "¿Eliminar «{{name}}» y todos sus saldos?",
@@ -93,6 +96,19 @@
     "countsTitle": "Recuentos",
     "notCounted": "Aún no se incluye",
     "personHint": "En positivo: te debe. En negativo, con un signo menos: le debes."
+  },
+  "serverErrors": {
+    "needsValue": "Este fondo no tiene un valor del que partir. Registra antes su valor en un día anterior.",
+    "sameCost": "El fondo ya tiene ese coste en esta fecha.",
+    "negativeCost": "Un coste no puede ser menor que 0.",
+    "aboveZero": "Introduce un importe mayor que 0.",
+    "decimals": "Esta moneda admite {{decimals}} decimales como máximo.",
+    "notFund": "Elige un fondo o un plan de pensiones.",
+    "switchKind": "Un traspaso entre fondos va a otro fondo del mismo tipo.",
+    "useSwitch": "Entre fondos, usa «Traspaso entre fondos».",
+    "staysFund": "Este fondo tiene movimientos de plusvalía o de coste, así que sigue siendo un fondo o plan de pensiones.",
+    "isin": "Un ISIN tiene 12 caracteres, como IE00B0000001.",
+    "units": "Las participaciones son un número, 0 o mayor, con 12 decimales como máximo."
   },
   "amount": {
     "wrongSeparator": "Usa una coma para los decimales, p. ej. 1234,56.",
@@ -195,6 +211,9 @@
       "refund": "Devolución",
       "transfer": "Traspaso",
       "split": "Gasto compartido",
+      "redemption": "Reembolso",
+      "switch": "Traspaso entre fondos",
+      "set_cost": "Fijar coste",
       "transit_out": "Traspaso enviado, en tránsito",
       "transit_in": "Traspaso recibido, desde tránsito",
       "adjustment": "Ajuste"
@@ -208,6 +227,17 @@
     "amountSent": "Importe enviado, en {{currency}}",
     "amountReceived": "Importe recibido, en {{currency}}",
     "note": "Nota (opcional)",
+    "fund": {
+      "fund": "Fondo",
+      "howMuch": "¿Qué parte del fondo?",
+      "part": "Una parte",
+      "whole": "Todo",
+      "chooseAgain": "Elígelo de nuevo: Fullscope no guarda esta respuesta y, al guardar, calcula con ella la plusvalía. Todo quita el coste completo del fondo.",
+      "fees": "Comisiones, pagadas con participaciones",
+      "noOther": "Añade antes otra cuenta del mismo tipo en {{currency}}.",
+      "cost": "Coste de lo que tienes, en {{currency}}",
+      "costHint": "Lo que pagaste por lo que aún tienes al final de ese día. Ni el valor del fondo ni tu patrimonio neto cambian."
+    },
     "split": {
       "total": "Total pagado, en {{currency}}",
       "category": "Categoría de mi parte",
@@ -345,6 +375,9 @@
       "refund": "Devolución de {{category}}, en {{account}}",
       "transfer": "De {{account}} a {{to}}",
       "split": "Gasto compartido, desde {{account}}",
+      "redemption": "Reembolso de {{account}} a {{to}}",
+      "switch": "Traspaso de {{account}} a {{to}}",
+      "set_cost": "Coste de {{account}} fijado",
       "transit_out": "De {{account}} a dinero en tránsito",
       "transit_in": "De dinero en tránsito a {{account}}",
       "adjustment": "Ajuste en {{account}}"

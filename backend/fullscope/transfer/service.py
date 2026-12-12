@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from fullscope.accounts import service as accounts_service
-from fullscope.accounts.core import FUNDS, AccountType
+from fullscope.accounts.core import FUNDS, ISIN_PATTERN, UNITS_PATTERN, AccountType
 from fullscope.accounts.models import Account
 from fullscope.balances.core import InvalidAmount, format_amount, parse_amount
 from fullscope.balances.models import Balance
@@ -69,8 +69,8 @@ class AccountItem(_Strict):
     currency: str
     balances: list[BalanceItem]
     # Version 5 on; reference data, never in a calculation (ADR-0018).
-    isin: str | None = Field(default=None, pattern=r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
-    units: str | None = Field(default=None, pattern=r"^\d{1,18}(\.\d{1,12})?$")
+    isin: str | None = Field(default=None, pattern=ISIN_PATTERN)
+    units: str | None = Field(default=None, pattern=UNITS_PATTERN)
 
 
 class RateItem(_Strict):

@@ -7,6 +7,7 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Added
 
 - Settings: choose the language (browser, English, Spanish) and the theme (system, light, dark). The choice is kept in this browser only (#206).
+- Funds and pension plans: three new kinds of entry. A redemption and a fund switch work out the gain from the fund's cost, and Set cost records what you paid for a fund you already had. Their accounts take an ISIN and units, for reference ([ADR-0018](docs/adr/0018-investments-value-and-cost-per-fund.md), #203).
 
 ### Changed
 

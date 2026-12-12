@@ -189,3 +189,25 @@ def test_each_account_gets_its_own_latest_balance(signed_in: TestClient) -> None
         "Loan": {"date": "2026-02-01", "amount": "50.00"},
         "Savings": {"date": "2026-03-01", "amount": "100.00"},
     }
+
+
+def test_a_funds_isin_and_units_are_kept_changed_and_cleared(signed_in: TestClient) -> None:
+    form = {"name": "World fund", "type": "investment", "currency": "EUR"}
+    reference = {"isin": " ie00b0000001 ", "units": "12.345678"}
+    fund = signed_in.post("/api/accounts", json=form | reference).json()
+    assert (fund["isin"], fund["units"]) == ("IE00B0000001", "12.345678")
+    path = f"/api/accounts/{fund['id']}"
+    renamed = signed_in.patch(path, json={"name": "World"}).json()
+    assert (renamed["isin"], renamed["units"]) == ("IE00B0000001", "12.345678")
+    changed = signed_in.patch(path, json={"isin": "", "units": "20"}).json()
+    assert (changed["isin"], changed["units"]) == (None, "20")
+
+
+@pytest.mark.parametrize(
+    "bad", [{"isin": "IE00B000001"}, {"isin": "1E00B0000001"}, {"units": "-1"}, {"units": "1,5"}]
+)
+def test_a_bad_isin_or_units_is_rejected(signed_in: TestClient, bad: dict[str, str]) -> None:
+    form = {"name": "World fund", "type": "investment", "currency": "EUR"}
+    assert signed_in.post("/api/accounts", json=form | bad).status_code == 422
+    account_id = signed_in.post("/api/accounts", json=form).json()["id"]
+    assert signed_in.patch(f"/api/accounts/{account_id}", json=bad).status_code == 422

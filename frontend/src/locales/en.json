@@ -59,6 +59,9 @@
     "name": "Name",
     "newName": "New account name",
     "currency": "Currency",
+    "isin": "ISIN (optional)",
+    "units": "Units (optional)",
+    "unitsHeld": "Units: {{units}}",
     "currencyPlaceholder": "Currency, e.g. EUR",
     "add": "Add account",
     "confirmDelete": "Delete \"{{name}}\" and all its balances?",
@@ -93,6 +96,19 @@
     "countsTitle": "Counts",
     "notCounted": "Not counted yet",
     "personHint": "Positive: they owe you. Negative, with a minus sign: you owe them."
+  },
+  "serverErrors": {
+    "needsValue": "This fund has no value to work from. Record its value on an earlier day first.",
+    "sameCost": "The fund already has that cost on this date.",
+    "negativeCost": "A cost can't be below 0.",
+    "aboveZero": "Enter an amount above 0.",
+    "decimals": "This currency has {{decimals}} decimals at most.",
+    "notFund": "Choose a fund or a pension plan.",
+    "switchKind": "A switch goes to another fund of the same type.",
+    "useSwitch": "Between funds, use a fund switch instead.",
+    "staysFund": "This fund has gain or cost entries, so it stays a fund or pension plan.",
+    "isin": "An ISIN has 12 characters, such as IE00B0000001.",
+    "units": "Units are a number, 0 or above, with 12 decimals at most."
   },
   "amount": {
     "wrongSeparator": "Use a point for decimals, e.g. 1234.56.",
@@ -192,6 +208,9 @@
       "refund": "Refund",
       "transfer": "Transfer",
       "split": "Split",
+      "redemption": "Redemption",
+      "switch": "Fund switch",
+      "set_cost": "Set cost",
       "transit_out": "Transfer sent, in transit",
       "transit_in": "Transfer received, from transit",
       "adjustment": "Adjustment"
@@ -205,6 +224,17 @@
     "amountSent": "Amount sent, in {{currency}}",
     "amountReceived": "Amount received, in {{currency}}",
     "note": "Note (optional)",
+    "fund": {
+      "fund": "Fund",
+      "howMuch": "How much of the fund?",
+      "part": "Part of it",
+      "whole": "All of it",
+      "chooseAgain": "Choose again: Fullscope doesn't keep this answer, and saving works out the gain from it. All of it removes the fund's whole cost.",
+      "fees": "Fees, paid by selling units",
+      "noOther": "Add another account of the same type in {{currency}} first.",
+      "cost": "Cost of what you hold, in {{currency}}",
+      "costHint": "What you paid for what you still hold at the end of that day. The fund's value and your net worth don't change."
+    },
     "split": {
       "total": "Total paid, in {{currency}}",
       "category": "Category of my share",
@@ -340,6 +370,9 @@
       "refund": "{{category}} refund, into {{account}}",
       "transfer": "{{account}} to {{to}}",
       "split": "Split, from {{account}}",
+      "redemption": "Redemption from {{account}} to {{to}}",
+      "switch": "Switch from {{account}} to {{to}}",
+      "set_cost": "Cost of {{account}} set",
       "transit_out": "{{account}} to money in transit",
       "transit_in": "Money in transit to {{account}}",
       "adjustment": "Adjustment to {{account}}"
