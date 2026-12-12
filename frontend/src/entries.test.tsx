@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { Category } from "./categories";
 import { EditEntry, EntryForm, type Entry } from "./entries";
+import i18n from "./i18n";
 
 afterEach(() => {
   cleanup();
@@ -280,4 +281,130 @@ test("Cancel goes back to the overview when the form wasn't opened from an accou
   stubApi();
   renderForm(<EntryForm />);
   expect((await screen.findByRole("link", { name: "Cancel" })).getAttribute("href")).toBe("/");
+});
+
+// Funds (ADR-0018).
+const world = { id: 6, name: "World fund", type: "investment", kind: "asset", currency: "EUR" };
+const bonds = { id: 7, name: "Bond fund", type: "investment", kind: "asset", currency: "EUR" };
+const plan = { id: 8, name: "Pension plan", type: "pension", kind: "asset", currency: "EUR" };
+const bankFees: Category = { id: 30, default_key: "bank_fees", name: null, parent_code: "626", hidden: false, posting_count: 0 };
+const withFunds = { "/api/accounts": [...accounts, world, bonds, plan], "/api/categories": [...categories, bankFees] };
+const optionsOf = (label: string) => [...screen.getByLabelText<HTMLSelectElement>(label).options].map((o) => o.text);
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+
+async function openNew(template: string, accountId?: number, changeResponse?: Response) {
+  const fetchMock = stubApi(withFunds, changeResponse);
+  renderForm(<EntryForm accountId={accountId} />);
+  await screen.findByRole("option", { name: "Groceries" });
+  fireEvent.click(screen.getByLabelText(template));
+  return fetchMock;
+}
+
+test("the fund kinds of entry appear only with a fund or pension plan", async () => {
+  stubApi();
+  renderForm(<EntryForm />);
+  await screen.findByRole("option", { name: "Groceries" });
+  expect(screen.queryByLabelText("Redemption")).toBeNull();
+  expect(screen.queryByLabelText("Fund switch")).toBeNull();
+  expect(screen.queryByLabelText("Set cost")).toBeNull();
+});
+
+test("a redemption goes from a fund to an account in its currency, in part unless said", async () => {
+  const fetchMock = await openNew("Redemption", 6);
+  expect(optionsOf("From")).toEqual(["World fund (EUR)", "Bond fund (EUR)", "Pension plan (EUR)"]);
+  expect(optionsOf("To")).toEqual(["Bank (EUR)", "Savings (EUR)", "Bank fees"]);
+  type("Date", "2026-06-15");
+  type("To", "2");
+  type("Amount in EUR", "300.00");
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toEqual({
+    template: "redemption", date: "2026-06-15", note: "", account_id: 6, amount: "300.00", to_account_id: 2, whole: false,
+  });
+});
+
+test("a fee taken by selling units is a redemption to a fee category", async () => {
+  const fetchMock = await openNew("Redemption", 6);
+  type("To", "fee-30");
+  type("Amount in EUR", "10");
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toMatchObject({ template: "redemption", category_id: 30 });
+  expect(sent(fetchMock, "POST")).not.toHaveProperty("to_account_id");
+});
+
+test("a switch of the whole holding goes to a fund of the same type", async () => {
+  const fetchMock = await openNew("Fund switch", 6);
+  expect(optionsOf("To")).toEqual(["Bond fund (EUR)"]);
+  type("Amount in EUR", "600");
+  fireEvent.click(screen.getByLabelText("All of it"));
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toMatchObject({ template: "switch", account_id: 6, to_account_id: 7, whole: true });
+});
+
+test("a switch without another fund of that type says so and can't be saved", async () => {
+  await openNew("Fund switch", 8);
+  expect(screen.getByText("Add another account of the same type in EUR first.")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save entry" }).disabled).toBe(true);
+});
+
+test("set cost sends the fund and its cost only", async () => {
+  const fetchMock = await openNew("Set cost", 6);
+  type("Date", "2026-06-30");
+  type("Cost of what you hold, in EUR", "1000");
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "POST")).toEqual({ template: "set_cost", date: "2026-06-30", note: "", account_id: 6, amount: "1000" });
+});
+
+test("a refusal about a fund is said in the UI's language", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    stubApi(withFunds, json({ detail: "Record the fund's value first." }, 422));
+    renderForm(<EntryForm accountId={6} />);
+    fireEvent.click(await screen.findByLabelText("Reembolso"));
+    type("Importe en EUR", "1,50");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar movimiento" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Este fondo no tiene un valor del que partir. Registra antes su valor en un día anterior.");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+const redeemed: Entry = { ...entry, template: "redemption", account_id: 6, amount: "1203.17", category_id: null, to_account_id: 2 };
+
+test("editing a redemption asks again whether it was the whole holding", async () => {
+  const fetchMock = stubApi({ ...withFunds, "/api/entries/7": redeemed }, json(redeemed));
+  renderForm(<EditEntry id="7" />);
+  const whole = await screen.findByLabelText<HTMLInputElement>("All of it");
+  expect(whole.checked).toBe(false);
+  expect(screen.getByLabelText<HTMLInputElement>("Part of it").checked).toBe(false);
+  save(); // refused: no answer yet
+  expect(sent(fetchMock, "PUT")).toBeUndefined();
+  fireEvent.click(whole);
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "PUT")).toMatchObject({ template: "redemption", to_account_id: 2, amount: "1203.17", whole: true });
+});
+
+test("editing a fee taken from a fund keeps its category", async () => {
+  const fee = { ...redeemed, category_id: 30, to_account_id: null };
+  const fetchMock = stubApi({ ...withFunds, "/api/entries/7": fee }, json(fee));
+  renderForm(<EditEntry id="7" />);
+  fireEvent.click(await screen.findByLabelText("Part of it"));
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "PUT")).toMatchObject({ category_id: 30, whole: false });
+});
+
+test("editing a set cost starts from the fund's cost, not from the change", async () => {
+  const set: Entry = { ...entry, template: "set_cost", account_id: 6, amount: "-200.00", category_id: null };
+  const funds = [{ account_id: 6, cost: "1000.00" }];
+  const fetchMock = stubApi({ ...withFunds, "/api/entries/7": set, "/api/funds?on=2026-03-05": funds }, json(set));
+  renderForm(<EditEntry id="7" />);
+  expect((await screen.findByLabelText<HTMLInputElement>("Cost of what you hold, in EUR")).value).toBe("1000.00");
+  save();
+  await screen.findByText("Account page");
+  expect(sent(fetchMock, "PUT")).toMatchObject({ template: "set_cost", account_id: 6, amount: "1000.00" });
 });

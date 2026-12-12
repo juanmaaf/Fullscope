@@ -33,11 +33,14 @@ export function systemName(code: string): string {
   return i18n.t(`systemNames.${code.replace(".", "_")}` as "systemNames.572", { defaultValue: code });
 }
 
+const isFundFee = (entry: Entry) => entry.template === "redemption" && entry.category_id !== null;
+
 // One line saying what happened: "Groceries, from Bank".
 function describe(entry: Entry, accounts: Account[], categories: Category[]): string {
   const account = (id: number | null) => accounts.find((a) => a.id === id)?.name ?? "";
   const category = categories.find((c) => c.id === entry.category_id);
-  return i18n.t(`journal.summary.${entry.template}`, {
+  // A fee taken by selling units of a fund reads as the expense it is (ADR-0018).
+  return i18n.t(`journal.summary.${isFundFee(entry) ? "expense" : entry.template}`, {
     account: account(entry.account_id),
     to: account(entry.to_account_id),
     category: category ? categoryName(category) : "",
@@ -47,14 +50,14 @@ function describe(entry: Entry, accounts: Account[], categories: Category[]): st
 // The halves of an own transfer on two dates (#138): edited only by deleting them.
 export const inTransit = (entry: Entry) => entry.template === "transit_out" || entry.template === "transit_in";
 
-// Spending shows its minus, money in its plus; a transfer only moves money, so it has no sign.
+// Spending shows its minus, money in its plus; a transfer, also out of a fund, only moves money, so it has no sign.
 function amountOf(entry: Entry, accounts: Account[]): string {
   const account = accounts.find((a) => a.id === entry.account_id);
   const currency = account?.currency ?? "";
-  if (entry.template === "expense" || entry.template === "split") return formatChange(`-${entry.amount}`, currency);
+  if (entry.template === "expense" || entry.template === "split" || isFundFee(entry)) return formatChange(`-${entry.amount}`, currency);
   // An adjustment's amount is the change to what the account holds or owes; a debt it raises reads as money out.
   if (entry.template === "adjustment") return formatChange(account?.kind === "liability" ? owed(entry.amount) : entry.amount, currency);
-  if (entry.template === "transfer" || inTransit(entry)) return formatAmount(entry.amount, currency);
+  if (["transfer", "redemption", "switch"].includes(entry.template) || inTransit(entry)) return formatAmount(entry.amount, currency);
   return formatChange(entry.amount, currency);
 }
 

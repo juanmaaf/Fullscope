@@ -40,11 +40,34 @@ export function post(path: string, body: unknown = {}): Promise<Response> {
   return send("POST", path, body);
 }
 
+// The server's messages are in English; these are the ones the fund forms can meet (ADR-0018),
+// said in the UI's language. Any other shows as it comes.
+const translated = [
+  [/^Record the fund's value first/, "serverErrors.needsValue"],
+  [/^The fund's cost is already/, "serverErrors.sameCost"],
+  [/^A cost can't be below 0/, "serverErrors.negativeCost"],
+  [/^Enter an amount above 0/, "serverErrors.aboveZero"],
+  [/^This currency has (\d+) decimals/, "serverErrors.decimals"],
+  [/^Choose a fund or a pension plan/, "serverErrors.notFund"],
+  [/^A switch goes to another fund/, "serverErrors.switchKind"],
+  [/^Between funds, use a switch/, "serverErrors.useSwitch"],
+  [/^This fund has unrealised gain entries/, "serverErrors.staysFund"],
+  [/^An ISIN has/, "serverErrors.isin"],
+  [/^Units are a number/, "serverErrors.units"],
+] as const;
+
+function translate(detail: string): string {
+  for (const [pattern, key] of translated) {
+    const match = pattern.exec(detail);
+    if (match) return i18n.t(key, { decimals: match[1] });
+  }
+  return detail;
+}
+
 async function errorMessage(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
   const detail = (body as { detail?: unknown } | null)?.detail;
-  // The server's messages are in English for now.
-  if (typeof detail === "string") return detail;
+  if (typeof detail === "string") return translate(detail);
   if ((detail as { code?: unknown } | null)?.code === "closed_month") return i18n.t("close.notChanged");
   return i18n.t("common.genericError");
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import type { Account } from "./accounts";
+import { isFund, type Account } from "./accounts";
 import { attempt, send, today, unreachable, useList } from "./api";
 import { categoryName, type Category } from "./categories";
 import { AdjustmentForm, type AdjustmentValues } from "./flags";
@@ -11,8 +11,10 @@ import { amountInput, formatDate, parseAmount, type Parsed } from "./format";
 // transit_out and transit_in: the halves of an own transfer on two dates (#138), made by imports only.
 // adjustment: settles a flag (#138); its amount is signed, the change to the account's amount.
 // split: I paid for others too (ADR-0024); `amount` is the total, `category_id` my share's.
-export type Template = "expense" | "income" | "refund" | "transfer" | "split" | "transit_out" | "transit_in" | "adjustment";
+// redemption, switch, set_cost: a fund's or pension plan's (ADR-0018); the server works out the gain.
+export type Template = "expense" | "income" | "refund" | "transfer" | "split" | "redemption" | "switch" | "set_cost" | "transit_out" | "transit_in" | "adjustment";
 const TEMPLATES: Template[] = ["expense", "income", "refund", "transfer", "split"];
+const FUND_TEMPLATES: Template[] = ["redemption", "switch", "set_cost"];
 
 export type Entry = {
   id: number;
@@ -161,9 +163,30 @@ function splitBody(data: FormData): SplitBody | Extract<Parsed, { error: string 
   };
 }
 
+// Whether a redemption or switch takes the whole holding, which removes all the fund's cost.
+// The server doesn't keep the answer, so an edit has none chosen and asks for it again.
+function WholeHolding({ editing }: { editing: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1">{t("entry.fund.howMuch")}</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {(["part", "whole"] as const).map((option) => (
+          <label key={option} className="flex items-center gap-2">
+            <input type="radio" name="holding" value={option} defaultChecked={!editing && option === "part"} required />
+            {t(`entry.fund.${option}`)}
+          </label>
+        ))}
+      </div>
+      {editing && <p className="text-sm text-muted">{t("entry.fund.chooseAgain")}</p>}
+    </fieldset>
+  );
+}
+
 type FormProps = { entry?: Entry; accountId?: number };
 
 // The form for one entry: new, or editing `entry` (its template stays, as the API requires).
+// A set cost's `entry.amount` is the fund's cost here, not the change the API lists (EditSetCost).
 export function EntryForm({ entry, accountId }: FormProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -172,22 +195,35 @@ export function EntryForm({ entry, accountId }: FormProps) {
   const [template, setTemplate] = useState<Template>(entry?.template ?? "expense");
   const [from, setFrom] = useState<number | null>(entry?.account_id ?? accountId ?? null);
   const [to, setTo] = useState<number | null>(entry?.to_account_id ?? null);
+  const [fee, setFee] = useState<number | null>(entry?.category_id ?? null); // a redemption's, instead of `to`
   const [date, setDate] = useState(entry?.date ?? today());
   const [error, setError] = useState("");
   // While a request runs, Save and Delete wait: a second click must not record it twice.
   const [saving, setSaving] = useState(false);
 
   // Until the accounts arrive, pick the first one once they do.
-  const source = accounts.find((a) => a.id === from) ?? accounts[0];
-  const target = accounts.find((a) => a.id === to && a.id !== source?.id) ?? accounts.find((a) => a.id !== source?.id);
   const transfer = template === "transfer";
+  const redemption = template === "redemption";
+  const isSwitch = template === "switch";
+  const setCost = template === "set_cost";
+  const hasTarget = transfer || redemption || isSwitch;
+  const sources = FUND_TEMPLATES.includes(template) ? accounts.filter((a) => isFund(a) || a.id === entry?.account_id) : accounts;
+  const source = sources.find((a) => a.id === from) ?? sources[0];
+  // A switch stays in the same kind of fund and a redemption leaves the funds, both in one currency.
+  // The entry's own account stays listed whatever its type is now: the server says if it can't be.
+  const fits = (a: Account) => transfer || a.id === entry?.to_account_id || (a.currency === source?.currency && (isSwitch ? a.type === source.type : !isFund(a)));
+  const targets = accounts.filter((a) => hasTarget && a.id !== source?.id && fits(a));
+  const target = targets.find((a) => a.id === to) ?? targets[0];
+  const fees = categories.filter((c) => (c.parent_code === "626" && !c.hidden) || c.id === entry?.category_id);
+  const feeId = redemption ? (fee ?? (target ? null : (fees[0]?.id ?? null))) : null;
   const isSplit = template === "split";
   const people = accounts.filter((a) => a.type === "person" && a.currency === source?.currency);
   const twoCurrencies = transfer && source && target && source.currency !== target.currency;
   // Hidden categories are left out, except the one this entry already uses.
   const choices = categories.filter((c) => isExpense(c) === wantsExpense(template) && (!c.hidden || c.id === entry?.category_id));
-  const sourceBalances = useBalanceDates(source?.id ?? null);
-  const targetBalances = useBalanceDates(transfer ? (target?.id ?? null) : null);
+  // Setting a cost moves no money, so no balance includes it.
+  const sourceBalances = useBalanceDates(setCost ? null : (source?.id ?? null));
+  const targetBalances = useBalanceDates(feeId === null ? (target?.id ?? null) : null);
   const balanceOnDate = [...(sourceBalances.includes(date) ? [source] : []), ...(targetBalances.includes(date) ? [target] : [])];
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -199,13 +235,16 @@ export function EntryForm({ entry, accountId }: FormProps) {
     const [amount, toAmount] = amounts.map((a) => ("value" in a ? a.value : ""));
     const split = isSplit ? splitBody(data) : null;
     if (split && "error" in split) return setError(t(split.error));
+    const category = isSplit || setCost ? {} : { category_id: feeId ?? Number(data.get("category_id")) };
     const body = {
       template,
       date: data.get("date"),
       note: data.get("note"),
       account_id: Number(data.get("account_id")),
       amount,
-      ...(transfer ? { to_account_id: Number(data.get("to_account_id")) } : (split ?? { category_id: Number(data.get("category_id")) })),
+      ...(hasTarget && feeId === null ? { to_account_id: target?.id } : category),
+      ...split,
+      ...((redemption || isSwitch) && { whole: data.get("holding") === "whole" }),
       ...(twoCurrencies && { to_amount: toAmount }),
     };
     await finish(
@@ -254,7 +293,7 @@ export function EntryForm({ entry, accountId }: FormProps) {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-semibold">{t("entry.what")}</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {TEMPLATES.map((option) => (
+          {[...TEMPLATES, ...(accounts.some(isFund) || FUND_TEMPLATES.includes(template) ? FUND_TEMPLATES : [])].map((option) => (
             <label key={option} className="flex items-center gap-2">
               <input
                 type="radio"
@@ -274,29 +313,57 @@ export function EntryForm({ entry, accountId }: FormProps) {
         <input name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required className={`${input} self-start`} />
       </label>
       <label className={field}>
-        {t(transfer ? "entry.from" : "entry.account")}
+        {t(setCost ? "entry.fund.fund" : hasTarget ? "entry.from" : "entry.account")}
         <select name="account_id" value={source?.id} onChange={(e) => setFrom(Number(e.target.value))} className={input}>
-          {accounts.map((a) => (
+          {sources.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} ({a.currency})
             </option>
           ))}
         </select>
       </label>
-      {transfer ? (
+      {isSwitch && !target ? (
+        <p>{t("entry.fund.noOther", { currency: source?.currency })}</p>
+      ) : redemption ? (
         <label className={field}>
           {t("entry.to")}
-          <select name="to_account_id" value={target?.id} onChange={(e) => setTo(Number(e.target.value))} className={input}>
-            {accounts
-              .filter((a) => a.id !== source?.id)
-              .map((a) => (
+          <select
+            value={feeId !== null ? `fee-${feeId}` : target?.id}
+            onChange={(e) => {
+              const [, feeChosen] = e.target.value.split("fee-");
+              setFee(feeChosen ? Number(feeChosen) : null);
+              if (!feeChosen) setTo(Number(e.target.value));
+            }}
+            className={input}
+          >
+            <optgroup label={t("nav.accounts")}>
+              {targets.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} ({a.currency})
                 </option>
               ))}
+            </optgroup>
+            <optgroup label={t("entry.fund.fees")}>
+              {fees.map((c) => (
+                <option key={c.id} value={`fee-${c.id}`}>
+                  {categoryName(c)}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
-      ) : isSplit ? null : (
+      ) : hasTarget ? (
+        <label className={field}>
+          {t("entry.to")}
+          <select name="to_account_id" value={target?.id} onChange={(e) => setTo(Number(e.target.value))} className={input}>
+            {targets.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} ({a.currency})
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : isSplit || setCost ? null : (
         <label className={field}>
           {t("entry.category")}
           <select name="category_id" key={`${template}-${choices.length}`} defaultValue={entry?.category_id ?? undefined} required className={input}>
@@ -309,9 +376,11 @@ export function EntryForm({ entry, accountId }: FormProps) {
         </label>
       )}
       <label className={field}>
-        {t(twoCurrencies ? "entry.amountSent" : isSplit ? "entry.split.total" : "entry.amount", { currency: source?.currency })}
+        {t(twoCurrencies ? "entry.amountSent" : isSplit ? "entry.split.total" : setCost ? "entry.fund.cost" : "entry.amount", { currency: source?.currency })}
         <input name="amount" inputMode="decimal" defaultValue={entry && amountInput(entry.amount)} required className={`${input} self-start`} />
       </label>
+      {setCost && <p className="text-sm text-muted">{t("entry.fund.costHint")}</p>}
+      {(redemption || isSwitch) && <WholeHolding editing={entry !== undefined} />}
       {twoCurrencies && (
         <label className={field}>
           {t("entry.amountReceived", { currency: target.currency })}
@@ -332,7 +401,7 @@ export function EntryForm({ entry, accountId }: FormProps) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={saving} className="rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60">
+        <button type="submit" disabled={saving || (isSwitch && !target)} className="rounded bg-accent px-3 py-1 font-semibold text-bg disabled:opacity-60">
           {t("entry.save")}
         </button>
         <Link to={back} className="px-3 py-1">
@@ -363,6 +432,20 @@ function EditAdjustment({ entry }: { entry: Entry }) {
   return <AdjustmentForm account={account} initial={entry} onSave={save} onCancel={() => navigate(back)} />;
 }
 
+// The API lists a set cost as the change it made; the form asks for the cost itself. The fund's
+// cost at the end of the entry's date includes the entry, so saving it unchanged changes nothing.
+function EditSetCost({ entry }: { entry: Entry }) {
+  const { items: funds, error, loaded } = useList<{ account_id: number; cost: string }>(`/api/funds?on=${entry.date}`);
+  if (error) {
+    return (
+      <p role="alert" className="text-danger">
+        {error}
+      </p>
+    );
+  }
+  return loaded && <EntryForm entry={{ ...entry, amount: funds.find((f) => f.account_id === entry.account_id)?.cost ?? "" }} />;
+}
+
 // Loads the entry to edit, then shows its form.
 export function EditEntry({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -388,7 +471,7 @@ export function EditEntry({ id }: { id: string }) {
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold">{t("entry.editTitle")}</h1>
-      {entry.template === "adjustment" ? <EditAdjustment entry={entry} /> : <EntryForm entry={entry} />}
+      {entry.template === "adjustment" ? <EditAdjustment entry={entry} /> : entry.template === "set_cost" ? <EditSetCost entry={entry} /> : <EntryForm entry={entry} />}
     </>
   );
 }

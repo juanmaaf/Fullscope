@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { AccountHeader, Accounts } from "./accounts";
+import { AccountHeader, Accounts, type Account } from "./accounts";
 
 afterEach(() => {
   cleanup();
@@ -135,14 +135,14 @@ test("list rows have no Edit or Delete: those are on the account page", async ()
 });
 
 // The account page header (#52), on /accounts/1, with the accounts page behind it.
-function renderHeader(changeResponse: Response, error = "") {
+function renderHeader(changeResponse: Response, error = "", account: Account = savings) {
   const fetchMock = stubApi([], changeResponse);
   const onChange = vi.fn(async (request: Promise<Response>) => (await request).ok);
   render(
     <MemoryRouter initialEntries={["/accounts/1"]}>
       <Routes>
         <Route path="/accounts" element={<p>Accounts page</p>} />
-        <Route path="/accounts/:id" element={<AccountHeader account={savings} error={error} onChange={onChange} />} />
+        <Route path="/accounts/:id" element={<AccountHeader account={account} error={error} onChange={onChange} />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -224,4 +224,35 @@ test("the currency follows a base currency that arrives later", () => {
   const { rerender } = render(<Accounts />, { wrapper: MemoryRouter });
   rerender(<Accounts base="EUR" />);
   expect((screen.getByLabelText("Currency") as HTMLInputElement).value).toBe("EUR");
+});
+
+const fund: Account = { id: 1, name: "World fund", type: "investment", kind: "asset", currency: "EUR", isin: "IE00B0000001", units: "12.5" };
+
+test("a new fund takes an ISIN and units; a bank account doesn't ask", async () => {
+  const fetchMock = stubApi([], json(fund, 201));
+  render(<Accounts base="EUR" />, { wrapper: MemoryRouter });
+  expect(screen.queryByLabelText("ISIN (optional)")).toBeNull();
+  fireEvent.change(screen.getByLabelText("New account name"), { target: { value: "World fund" } });
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "investment" } });
+  fireEvent.change(screen.getByLabelText("ISIN (optional)"), { target: { value: "IE00B0000001" } });
+  fireEvent.change(screen.getByLabelText("Units (optional)"), { target: { value: "12,5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("12");
+  expect(fetchMock).not.toHaveBeenCalledWith("/api/accounts", expect.anything());
+  fireEvent.change(screen.getByLabelText("Units (optional)"), { target: { value: "12.5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/accounts", expect.anything()));
+  const init = fetchMock.mock.calls.find(([path]) => path === "/api/accounts")![1];
+  expect(JSON.parse(init!.body as string)).toEqual({ name: "World fund", type: "investment", currency: "EUR", isin: "IE00B0000001", units: "12.5" });
+});
+
+test("a fund's header shows its ISIN and units, and Edit can clear them", async () => {
+  const { fetchMock } = renderHeader(json(fund), "", fund);
+  expect(screen.getByText("ISIN IE00B0000001")).toBeTruthy();
+  expect(screen.getByText("Units: 12.5")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("Units (optional)"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toEqual({ name: "World fund", type: "investment", isin: "IE00B0000001", units: "" });
 });
