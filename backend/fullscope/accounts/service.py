@@ -1,12 +1,13 @@
 """Create, list, change and delete accounts."""
 
+import re
 from collections import defaultdict
 from datetime import UTC, date, datetime
 
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
-from fullscope.accounts.core import FUNDS, AccountType, Kind, kind_of
+from fullscope.accounts.core import FUNDS, ISIN_PATTERN, UNITS_PATTERN, AccountType, Kind, kind_of
 from fullscope.accounts.models import Account
 from fullscope.balances.models import Balance
 from fullscope.closing import service as closing
@@ -103,12 +104,34 @@ def set_name(db: Session, account: Account, name: str) -> None:
     account.name, account.name_key = name, key
 
 
-def create_account(db: Session, name: str, account_type: AccountType, currency: str) -> Account:
+def _set_reference(account: Account, isin: str | None, units: str | None) -> None:
+    """A fund's ISIN and units (ADR-0018): None keeps what is there, blank clears it."""
+    if isin is not None:
+        isin = isin.strip().upper()
+        if isin and not re.fullmatch(ISIN_PATTERN, isin):
+            raise InvalidAccount("An ISIN has 12 characters, such as IE00B0000001.")
+        account.isin = isin or None
+    if units is not None:
+        units = units.strip()
+        if units and not re.fullmatch(UNITS_PATTERN, units):
+            raise InvalidAccount("Units are a number, 0 or above, with 12 decimals at most.")
+        account.units = units or None
+
+
+def create_account(
+    db: Session,
+    name: str,
+    account_type: AccountType,
+    currency: str,
+    isin: str | None = None,
+    units: str | None = None,
+) -> Account:
     currency = currency.strip().upper()
     if currency not in MINOR_UNITS:
         raise InvalidAccount(f"{currency!r} is not an ISO 4217 currency code.")
     account = Account(type=account_type, currency=currency, created_at=datetime.now(UTC))
     set_name(db, account, name)
+    _set_reference(account, isin, units)
     db.add(account)
     db.commit()
     return account
@@ -127,8 +150,10 @@ def update_account(
     name: str | None,
     account_type: AccountType | None,
     confirmed: bool = False,
+    isin: str | None = None,
+    units: str | None = None,
 ) -> Account:
-    """Change the name or type.
+    """Change the name, the type, or a fund's ISIN and units.
 
     The currency is fixed, and with balances or entries recorded so is the kind: both give
     the recorded amounts their meaning (1000 held must not become 1000 owed). One exception:
@@ -140,6 +165,7 @@ def update_account(
     account = _get(db, account_id)
     if name is not None:
         set_name(db, account, name)
+    _set_reference(account, isin, units)
     if account_type is not None:
         old_type = AccountType(account.type)
         balances = list(db.scalars(select(Balance).where(Balance.account_id == account_id)))

@@ -25,6 +25,8 @@ class AccountIn(BaseModel):
     name: str
     type: AccountType
     currency: str
+    isin: str | None = None  # a fund's reference data (ADR-0018), as `units`: a decimal string
+    units: str | None = None
 
 
 class AccountChange(BaseModel):
@@ -32,6 +34,8 @@ class AccountChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = None
     type: AccountType | None = None
+    isin: str | None = None  # blank clears it, as for `units`
+    units: str | None = None
 
 
 class AccountOut(BaseModel):
@@ -40,6 +44,8 @@ class AccountOut(BaseModel):
     type: AccountType
     kind: Kind
     currency: str
+    isin: str | None
+    units: str | None
 
 
 class LatestBalance(BaseModel):
@@ -61,6 +67,8 @@ def _out(account: Account) -> AccountOut:
         type=account_type,
         kind=kind_of(account_type),
         currency=account.currency,
+        isin=account.isin,
+        units=account.units,
     )
 
 
@@ -93,7 +101,9 @@ def list_accounts(db: Db, on: date | None = None) -> list[ListedAccount]:
 @router.post("", status_code=201)
 def create_account(form: AccountIn, db: Db) -> AccountOut:
     try:
-        return _out(service.create_account(db, form.name, form.type, form.currency))
+        return _out(
+            service.create_account(db, form.name, form.type, form.currency, form.isin, form.units)
+        )
     except (service.InvalidAccount, service.DuplicateName) as e:
         raise _http_error(e) from e
 
@@ -104,7 +114,15 @@ def update_account(
 ) -> AccountOut:
     try:
         return _out(
-            service.update_account(db, account_id, change.name, change.type, confirm_closed)
+            service.update_account(
+                db,
+                account_id,
+                change.name,
+                change.type,
+                confirm_closed,
+                change.isin,
+                change.units,
+            )
         )
     except (service.InvalidAccount, service.DuplicateName, service.NotFound) as e:
         raise _http_error(e) from e

@@ -25,6 +25,9 @@ class AccountType(StrEnum):
 
 # Funds and pension plans: value, cost and unrealised gain per fund (ADR-0018).
 FUNDS = {AccountType.INVESTMENT, AccountType.PENSION}
+# A fund's reference data, as text (ADR-0018).
+ISIN_PATTERN = r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+UNITS_PATTERN = r"^[0-9]{1,18}(\.[0-9]{1,12})?$"
 
 _LIABILITIES = {
     AccountType.LOAN,
