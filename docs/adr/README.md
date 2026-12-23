@@ -33,3 +33,4 @@
 | [0022](0022-vehicle-depreciation-from-recorded-values.md) | Vehicle depreciation: a vehicle's recorded values, their fall as an expense | accepted |
 | [0023](0023-budgets-monthly-limits-valid-until-changed.md) | Budgets: monthly limits on expense categories or PGC parents, valid until changed | accepted |
 | [0024](0024-balances-with-people-person-accounts-and-split-entries.md) | Balances with people: a person account each, and a split entry for shared bills | accepted |
+| [0025](0025-importing-fund-operations.md) | Importing fund operations: order number as identity, their own staging table, switches grouped only when unambiguous | accepted |
