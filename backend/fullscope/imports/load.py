@@ -4,6 +4,7 @@ Each source's export comes in one of these shapes; its profile names the loader.
 """
 
 import csv
+import re
 from collections.abc import Sequence
 from html.parser import HTMLParser
 from io import BytesIO, StringIO
@@ -13,6 +14,7 @@ from python_calamine import CalamineError, CalamineWorkbook
 from fullscope.imports.profile import InvalidFile
 
 Rows = Sequence[Sequence[object]]
+MAX_COLUMNS = 100  # of an HTML table row; a huge colspan would fill the memory
 
 
 def spreadsheet(data: bytes) -> Rows:
@@ -35,11 +37,15 @@ class _Table(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "tr":
+            self._end_row()  # HTML allows leaving out </td> and </tr>
             self._row = []
         elif tag in ("td", "th") and self._row is not None:
+            self._end_cell()
             self._lines = [""]
             span = dict(attrs).get("colspan") or "1"
-            self._span = int(span) if span.isdigit() and int(span) > 0 else 1
+            if re.fullmatch(r"[1-9][0-9]{0,2}", span) is None:
+                raise self._too_wide()
+            self._span = int(span)
         elif tag == "br" and self._lines is not None:
             self._lines.append("")
 
@@ -48,21 +54,39 @@ class _Table(HTMLParser):
             self._lines[-1] += data
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in ("td", "th") and self._row is not None and self._lines is not None:
-            lines = [" ".join(line.split()) for line in self._lines]
-            if len(lines) == self._span:  # a header spanning n columns, one line each
-                self._row.extend(lines)
-            else:
-                self._row.extend(
-                    [" ".join(line for line in lines if line)] + [""] * (self._span - 1)
-                )
-            self._lines = None
-        elif tag == "tr" and self._row is not None:
+        if tag in ("td", "th"):
+            self._end_cell()
+        elif tag in ("tr", "table"):
+            self._end_row()
+
+    def close(self) -> None:
+        super().close()
+        if self._row is not None:  # its last cell may be cut short: 300.00 read as 30
+            raise InvalidFile("the file ends in the middle of a row", len(self.rows) + 1)
+
+    def _end_cell(self) -> None:
+        if self._row is None or self._lines is None:
+            return
+        if len(self._row) + self._span > MAX_COLUMNS:
+            raise self._too_wide()
+        lines = [" ".join(line.split()) for line in self._lines]
+        if len(lines) == self._span:  # a header spanning n columns, one line each
+            self._row.extend(lines)
+        else:
+            self._row.extend([" ".join(line for line in lines if line)] + [""] * (self._span - 1))
+        self._lines = None
+
+    def _end_row(self) -> None:
+        self._end_cell()
+        if self._row is not None:
             self.rows.append(self._row)
             self._row = None
 
+    def _too_wide(self) -> InvalidFile:
+        return InvalidFile(f"expected 1 to {MAX_COLUMNS} columns", len(self.rows) + 1)
 
-def html_table(data: bytes) -> Rows:
+
+def html_table(data: bytes) -> list[list[str]]:
     """Every <tr> of an HTML page saved as .xls (ISO-8859-1), one cell per column.
 
     A cell spanning n columns fills the first and leaves the rest empty, unless its text has

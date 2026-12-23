@@ -142,7 +142,20 @@ def test_a_spanning_cell_fills_its_first_column() -> None:
     assert opening == ["01/03/2026", "Saldo Inicio", "", "", "", "", "100,00"]
 
 
-# 6. The wrong source
+# 6. Limits on colspan: a tiny file must not fill the memory
+@pytest.mark.parametrize("span", ["100000", "²", "0", "101"])
+def test_a_colspan_that_is_not_1_to_100_is_refused(span: str) -> None:
+    page = f'<table><tr></tr><tr><td colspan="{span}">x</td></tr></table>'
+    assert str(refused(page.encode("iso-8859-1"))) == "Row 2: expected 1 to 100 columns"
+
+
+def test_cells_that_add_up_to_more_than_100_columns_are_refused() -> None:
+    cell = b'<td colspan="50">x</td>'
+    assert len(html_table(b"<tr>" + cell * 2 + b"</tr>")[0]) == 100
+    assert str(refused(b"<tr>" + cell * 3 + b"</tr>")) == "Row 1: expected 1 to 100 columns"
+
+
+# 7. The wrong source
 def test_a_caixabank_file_read_as_inversis_is_refused() -> None:
     error = refused(xlsx([caixabank_movement()]))
     assert str(error) == "No row has the expected column names."

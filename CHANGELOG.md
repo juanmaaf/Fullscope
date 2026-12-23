@@ -17,6 +17,8 @@ Notable changes for people running Fullscope. Format: [Keep a Changelog](https:/
 ### Fixed
 
 - A liability with balances or entries can now become a Person account, and a person you owe can become a liability; recorded balances change sign and net worth stays the same (#211).
+- Importing an HTML bank file with an invalid or very large `colspan` is refused with a message, instead of failing or using up the memory (#204).
+- Importing an HTML bank file no longer drops a row with a missing end tag, and refuses a file cut in the middle of a row (#204).
 
 ## [0.6.0] - 2026-12-08
 
