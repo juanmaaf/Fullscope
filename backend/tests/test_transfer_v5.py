@@ -62,7 +62,7 @@ def refused(client: TestClient, data: dict[str, Any], where: str) -> None:
 # 1. Round trip
 def test_export_restore_export_gives_the_same_file(api: TestClient) -> None:
     before = with_reference(fill(api))
-    assert before["version"] == 5
+    assert before["version"] == 6
     assert [(a["name"], a["isin"], a["units"]) for a in before["accounts"]] == [
         ("Bank", None, None),
         ("World fund", "IE00B0000001", "12.345678"),

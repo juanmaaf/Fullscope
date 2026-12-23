@@ -8,6 +8,7 @@ No account credentials or sessions are exported.
 import json
 from collections import Counter
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationError
@@ -37,8 +38,8 @@ from fullscope.entries.core import (
     postings_for,
 )
 from fullscope.imports.core import StagedRow, repeat_of, row_hash
-from fullscope.imports.models import ImportBatch, ImportRow
-from fullscope.imports.service import SOURCES
+from fullscope.imports.models import FundRowEntry, ImportBatch, ImportRow, StagedFundRow
+from fullscope.imports.service import FUND_SOURCE, SOURCES
 from fullscope.journal.core import InvalidEntry, NewPosting, check_entry
 from fullscope.journal.models import Entry, Posting
 from fullscope.money.currencies import MINOR_UNITS
@@ -48,10 +49,11 @@ from fullscope.rules import service as rules_service
 from fullscope.rules.models import CategoryRule
 
 FORMAT = "fullscope"
-# 5 adds a fund's ISIN and units and the fund on 133 postings (#203); 4 budget limits (#189);
+# 6 adds the rows of fund operations imports (#204); 5 a fund's ISIN and units and the
+# fund on 133 postings (#203); 4 budget limits (#189);
 # 3 imports, rules and the closed date (#155); 2 categories and entries (#121). Earlier
 # versions still import.
-VERSION = 5
+VERSION = 6
 
 
 class _Strict(BaseModel):
@@ -142,6 +144,29 @@ class RowItem(_Strict):
     repeat: NonNegativeInt
 
 
+class FundLinkItem(_Strict):
+    entry: int  # the index in `entries` of an entry it made or was linked to
+    linked: bool
+
+
+class FundRowItem(_Strict):
+    """A row of a fund operations file (ADR-0025), with the same limits as its reader."""
+
+    operation_date: date
+    settlement_date: date
+    order_number: str = Field(pattern=r"^[0-9]{1,12}$")
+    market: str
+    kind: str = Field(min_length=1)
+    isin: str = Field(pattern=ISIN_PATTERN)
+    fund: str = Field(min_length=1)
+    units: str = Field(pattern=r"^[0-9]{1,18}(\.[0-9]{1,7})?$")
+    currency: str  # the account's
+    price: str = Field(pattern=r"^-?[0-9]{1,18}(\.[0-9]{1,8})?$")
+    amount: str
+    skipped: bool
+    entries: list[FundLinkItem]
+
+
 class BalanceOfferItem(_Strict):
     date: date
     recorded: str
@@ -162,11 +187,12 @@ class ImportItem(_Strict):
     created_at: datetime
     rows: list[RowItem]
     balance_offers: list[BalanceOfferItem] = []  # #180; missing from older version 3 files
+    fund_rows: list[FundRowItem] = []  # version 6 on; an import has these or `rows`
 
 
 class ExportFile(_Strict):
     format: Literal["fullscope"]
-    version: Literal[1, 2, 3, 4, 5]
+    version: Literal[1, 2, 3, 4, 5, 6]
     exported_at: datetime
     base_currency: str | None
     accounts: list[AccountItem]
@@ -276,7 +302,7 @@ def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
     batches = list(
         db.scalars(
             select(ImportBatch)
-            .options(selectinload(ImportBatch.rows))
+            .options(selectinload(ImportBatch.rows), selectinload(ImportBatch.fund_rows))
             .order_by(ImportBatch.created_at, ImportBatch.id)
         )
     )
@@ -324,9 +350,28 @@ def _import_items(db: Session, entry_index: dict[int, int]) -> list[ImportItem]:
                     )
                     for o in b.balance_offers
                 ],
+                fund_rows=[_fund_row_item(r, account.currency, entry_index) for r in b.fund_rows],
             )
         )
     return items
+
+
+def _fund_row_item(r: StagedFundRow, currency: str, entry_index: dict[int, int]) -> FundRowItem:
+    return FundRowItem(
+        operation_date=r.operation_date,
+        settlement_date=r.settlement_date,
+        order_number=r.order_number,
+        market=r.market,
+        kind=r.kind,
+        isin=r.isin,
+        fund=r.fund,
+        units=r.units,
+        currency=currency,
+        price=r.price,
+        amount=format_amount(r.amount_minor, MINOR_UNITS[currency]),
+        skipped=r.skipped,
+        entries=[FundLinkItem(entry=entry_index[k.entry_id], linked=k.linked) for k in r.links],
+    )
 
 
 def _staged(r: ImportRow) -> StagedRow:
@@ -360,7 +405,7 @@ def parse(data: Any) -> ExportFile:
     version = fields.get("version")
     # type() and not isinstance(): true is an int in Python, and Pydantic takes true or 1.0 as 1.
     if type(version) is not int:
-        raise InvalidImport("version: Input should be 1, 2, 3, 4 or 5")
+        raise InvalidImport("version: Input should be 1, 2, 3, 4, 5 or 6")
     if version > VERSION:
         raise InvalidImport("This file was made by a newer Fullscope. Upgrade first.")
     try:
@@ -395,6 +440,8 @@ def parse(data: Any) -> ExportFile:
         raise InvalidImport(f"version: a version {file.version} file needs budget_limits.")
     if file.version < 5 and _has_version_5_fields(file):
         raise InvalidImport(f"version: a version {file.version} file has no isin, units or fund.")
+    if file.version < 6 and any("fund_rows" in i.model_fields_set for i in file.imports or []):
+        raise InvalidImport(f"version: a version {file.version} file has no fund_rows.")
     return file
 
 
@@ -519,8 +566,10 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
         account = db.scalar(select(Account).where(Account.name == item.account))
         if account is None:
             raise InvalidImport(f"{where}: no account named {item.account!r}.")
-        if item.source not in SOURCES:
+        if item.source not in (*SOURCES, FUND_SOURCE):
             raise InvalidImport(f"{where}.source: unknown source {item.source!r}.")
+        if item.rows if item.source == FUND_SOURCE else item.fund_rows:
+            raise InvalidImport(f"{where}: rows of the wrong kind for {item.source!r}.")
         balance_id = None
         if item.balance_date is not None:
             balance_id = db.scalar(
@@ -563,6 +612,10 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
                 for k, o in enumerate(item.balance_offers)
             ],
             created_at=item.created_at,
+            fund_rows=[
+                _fund_row(db, r, j, account, entries, f"{where}.fund_rows.{j}")
+                for j, r in enumerate(item.fund_rows)
+            ],
         )
         for j, (r, row) in enumerate(zip(item.rows, staged, strict=True)):
             entry = None
@@ -600,6 +653,49 @@ def _write_imports(db: Session, items: list[ImportItem], entries: list[Entry]) -
                 if not (0 <= a < i and 0 <= b < len(written[a])) and not (a == i and 0 <= b < j):
                     raise InvalidImport(f"{where}.rows.{j}.conflict_with: not an earlier row.")
                 batch.rows[j].conflict_with_id = written[a][b].id
+
+
+def _fund_row(
+    db: Session,
+    item: FundRowItem,
+    position: int,
+    account: Account,
+    entries: list[Entry],
+    where: str,
+) -> StagedFundRow:
+    if item.currency != account.currency:
+        raise InvalidImport(f"{where}.currency: not {account.name!r}'s currency.")
+    amount_minor = _amount(item.amount, account.currency, f"{where}.amount")
+    if amount_minor <= 0:
+        raise InvalidImport(f"{where}.amount: must be more than 0.")
+    if Decimal(item.units) == 0:
+        raise InvalidImport(f"{where}.units: must be more than 0.")
+    links: list[FundRowEntry] = []
+    for link in item.entries:
+        entry = entries[link.entry] if 0 <= link.entry < len(entries) else None
+        # Undo deletes the entry a row made: it must be one on a fund.
+        if entry is None or not any(_is_fund(db, p.account_id) for p in entry.postings):
+            raise InvalidImport(f"{where}.entries: not an entry on a fund or pension plan.")
+        links.append(FundRowEntry(entry_id=entry.id, linked=link.linked))
+    return StagedFundRow(
+        position=position,
+        operation_date=item.operation_date,
+        settlement_date=item.settlement_date,
+        order_number=item.order_number,
+        market=item.market,
+        kind=item.kind,
+        isin=item.isin,
+        fund=item.fund,
+        units=item.units,
+        price=item.price,
+        amount_minor=amount_minor,
+        skipped=item.skipped,
+        links=links,
+    )
+
+
+def _is_fund(db: Session, account_id: int | None) -> bool:
+    return account_id is not None and db.get_one(Account, account_id).type in FUNDS
 
 
 def _write_rules(db: Session, items: list[RuleItem], now: datetime) -> None:

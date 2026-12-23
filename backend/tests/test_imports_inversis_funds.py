@@ -53,7 +53,7 @@ def test_settlement_before_the_operation_keeps_both_dates() -> None:
 
 def test_unsorted_rows_keep_the_file_order() -> None:
     days = ["2026-03-05", "2026-03-02", "2026-03-09"]
-    rows = read_funds(html([operation(day) for day in days]), "EUR")
+    rows = read_funds(html([operation(d, order=str(i)) for i, d in enumerate(days)]), "EUR")
     assert [row.operation_date.isoformat() for row in rows] == days
 
 

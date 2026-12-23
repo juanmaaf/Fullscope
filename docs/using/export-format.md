@@ -5,7 +5,7 @@
 ```json
 {
   "format": "fullscope",
-  "version": 5,
+  "version": 6,
   "exported_at": "2026-11-28T20:00:00Z",
   "base_currency": "EUR",
   "accounts": [
@@ -47,7 +47,23 @@
       "rows": [
         { "date": "2026-02-03", "value_date": "2026-02-03", "label": "MARKET", "extra": "", "amount": "-12.34", "balance": "1222.22", "entry": 0, "linked": false, "skipped": false, "conflict_with": null, "repeat": 0 }
       ],
-      "balance_offers": []
+      "balance_offers": [],
+      "fund_rows": []
+    },
+    {
+      "account": "Savings",
+      "source": "inversis_funds",
+      "first_date": "2026-03-02",
+      "last_date": "2026-03-02",
+      "balance_misses": [],
+      "closing_balance": null,
+      "balance_date": null,
+      "created_at": "2026-03-05T09:00:00Z",
+      "rows": [],
+      "balance_offers": [],
+      "fund_rows": [
+        { "operation_date": "2026-03-02", "settlement_date": "2026-03-04", "order_number": "123456789", "market": "FONDOS EXTRANJEROS", "kind": "SUSCRIPCION", "isin": "IE00B0000001", "fund": "WORLD INDEX FUND", "units": "12.3456789", "currency": "EUR", "price": "24.30000000", "amount": "300.00", "skipped": false, "entries": [] }
+      ]
     }
   ],
   "rules": [{ "text": "MARKET", "category": { "default_key": "groceries", "name": null } }],
@@ -58,7 +74,7 @@
 
 | Field | Meaning |
 |---|---|
-| `format`, `version` | Always `"fullscope"`; `5` for this layout. A newer version is refused, never guessed. |
+| `format`, `version` | Always `"fullscope"`; `6` for this layout. A newer version is refused, never guessed. |
 | `exported_at` | When the file was made (UTC). Ignored on import. |
 | `base_currency` | ISO 4217 code totals are shown in, or `null` ([ADR-0010](../adr/0010-currencies-base-currency-with-user-entered-rates.md)). |
 | `accounts[].type` | `cash`, `wallet`, `investment`, `property`, `vehicle`, `pension`, `other_asset` (assets); `loan`, `mortgage`, `credit_card`, `other_liability` (liabilities); `person` (by sign, ADR-0024). |
@@ -72,6 +88,7 @@
 | `imports[]` | Every imported bank file, oldest first: the `account` it went to (by name), its `source`, its period, the dates whose running balance didn't add up (`balance_misses`), its `closing_balance`, and `balance_date`, the date of the account's balance it recorded, if any. The file itself isn't kept. |
 | `imports[].rows[]` | The rows it brought, oldest first, with the bank's text masked as at upload. `entry` is the position in `entries` (from 0) of the entry the row made or was linked to (`linked`: a transfer the other account's row made); `skipped` rows were left out; `conflict_with` is `[import, row]`, the positions of an earlier row it looked like; `repeat` counts the identical rows before it in its file, so each stays told apart. |
 | `imports[].balance_offers[]` | Earlier days where your recorded balance (`recorded`) differed from the file's (`file`), and your answer: `status` is `open`, `accepted` (the balance became the file's; undo puts `recorded` back) or `declined`. Optional: missing means none. |
+| `imports[].fund_rows[]` | The rows of a fund operations file, in the file's order; only an import whose `source` is `inversis_funds` has them, and it has no `rows` ([ADR-0025](../adr/0025-importing-fund-operations.md)). `order_number` identifies the row and can't repeat in the export. `kind` is the operation type as the file writes it. `units` and `price` are never used in a figure. `entries` lists the entries the row made or was linked to: `entry` is the position in `entries` (from 0), `linked` as in `rows[]`. |
 | `rules[]` | Category rules in order, the first match wins: the `text` a row must contain, and its `category` as in postings. |
 | `closed_through` | The last day of the last closed month, or `null`. |
 | `budget_limits[]` | Budget limits by target, then month ([ADR-0023](../adr/0023-budgets-monthly-limits-valid-until-changed.md)): a `category` as in postings, or a `line` (a PGC 6 line code or `629.EF`, cash spending), the `month` (`YYYY-MM`) it applies from, and the `amount` in the base currency, or `null` where it was removed. |
@@ -83,4 +100,4 @@ Import checks everything with the same rules as the app and writes nothing if an
 
 ## Earlier versions
 
-Files from Fullscope 0.6.0 have `"version": 4` and no `isin`, `units` or `fund`. Files from 0.4.0 and 0.5.0 have `"version": 3` and no `budget_limits`. Files from 0.3.0 have `"version": 2` and no `imports`, `rules` or `closed_through`. Files from 0.2.0 and earlier have `"version": 1`, and no `categories` or `entries` either; the default categories stay as they are. All still import.
+Files with `"version": 5`, from development versions before 0.7.0, have no `fund_rows`. Files from Fullscope 0.6.0 have `"version": 4` and no `isin`, `units` or `fund`. Files from 0.4.0 and 0.5.0 have `"version": 3` and no `budget_limits`. Files from 0.3.0 have `"version": 2` and no `imports`, `rules` or `closed_through`. Files from 0.2.0 and earlier have `"version": 1`, and no `categories` or `entries` either; the default categories stay as they are. All still import.
