@@ -95,7 +95,7 @@ def test_the_same_file_twice_adds_nothing(signed_in: TestClient) -> None:
     bank = account(signed_in)
     upload(signed_in, bank, MARCH)
     body = upload(signed_in, bank, MARCH).json()
-    assert body == {"batch": None, "new": 0, "already_imported": 3, "conflicts": 0}
+    assert body == {"batch": None, "new": 0, "already_imported": 3, "conflicts": 0, "changed": []}
     assert len(signed_in.get("/api/imports").json()) == 1
 
 
@@ -220,7 +220,7 @@ def test_the_same_inversis_file_twice_adds_nothing(signed_in: TestClient) -> Non
     cash = account(signed_in)
     send_inversis(signed_in, cash)
     body = send_inversis(signed_in, cash).json()
-    assert body == {"batch": None, "new": 0, "already_imported": 2, "conflicts": 0}
+    assert body == {"batch": None, "new": 0, "already_imported": 2, "conflicts": 0, "changed": []}
 
 
 def test_an_inversis_file_sent_as_caixabank_is_422(signed_in: TestClient) -> None:
@@ -267,7 +267,7 @@ def test_the_same_revolut_file_twice_adds_nothing(signed_in: TestClient) -> None
     wallet = account(signed_in)
     send_revolut(signed_in, wallet)
     body = send_revolut(signed_in, wallet).json()
-    assert body == {"batch": None, "new": 0, "already_imported": 3, "conflicts": 0}
+    assert body == {"batch": None, "new": 0, "already_imported": 3, "conflicts": 0, "changed": []}
 
 
 def test_a_revolut_top_up_matches_a_bank_outflow_as_an_own_transfer(

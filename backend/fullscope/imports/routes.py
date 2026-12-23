@@ -19,8 +19,9 @@ from fullscope.entries.core import Template
 from fullscope.entries.routes import SplitIn, split_draft
 from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
+from fullscope.imports.inversis_funds import operation_of
 from fullscope.imports.match import Leg
-from fullscope.imports.models import ImportBatch, ImportRow
+from fullscope.imports.models import ImportBatch, ImportRow, StagedFundRow
 from fullscope.imports.profile import InvalidFile
 from fullscope.imports.suggest import Source, Suggestion, is_bizum
 from fullscope.money.currencies import MINOR_UNITS
@@ -104,8 +105,28 @@ class RowOut(BaseModel):
     several_pairs: bool  # matches more than one transfer leg: the user chooses (#137)
 
 
+class FundRowOut(BaseModel):
+    """A row of a fund operations file, in the file's order (ADR-0025)."""
+
+    id: int
+    operation_date: date
+    settlement_date: date
+    order_number: str
+    market: str
+    kind: str  # the operation type, as the file writes it
+    operation: str | None  # such as "buy"; null for a type that isn't supported
+    isin: str
+    fund: str
+    units: str
+    price: str
+    amount: str  # always positive
+    entry_ids: list[int]
+    skipped: bool
+
+
 class BatchDetail(BatchOut):
     rows: list[RowOut]
+    fund_rows: list[FundRowOut]  # only a fund operations import has these, and no `rows`
 
 
 class UploadOut(BaseModel):
@@ -113,6 +134,7 @@ class UploadOut(BaseModel):
     new: int
     already_imported: int
     conflicts: int
+    changed: list[str]  # fund order numbers imported before with other content: not staged
 
 
 def _units(db: Session, batch: ImportBatch) -> int:
@@ -141,8 +163,9 @@ def _batch(db: Session, batch: ImportBatch) -> BatchOut:
             )
             for offer in batch.balance_offers
         ],
-        row_count=len(batch.rows),
-        to_review=sum(row.entry_id is None and not row.skipped for row in batch.rows),
+        row_count=len(batch.rows) + len(batch.fund_rows),
+        to_review=sum(row.entry_id is None and not row.skipped for row in batch.rows)
+        + sum(row.to_review for row in batch.fund_rows),
         created_at=batch.created_at,
     )
 
@@ -184,7 +207,7 @@ def _row(row: ImportRow, units: int, suggestion: Suggestion | None, tie: bool) -
 @router.post("/api/accounts/{account_id}/imports", status_code=201)
 def upload(
     account_id: int,
-    source: Literal["caixabank", "inversis", "revolut"],
+    source: Literal["caixabank", "inversis", "revolut", "inversis_funds"],
     data: Annotated[bytes, Depends(file_body)],
     db: Db,
 ) -> UploadOut:
@@ -199,6 +222,7 @@ def upload(
         new=result.new,
         already_imported=result.already_imported,
         conflicts=result.conflicts,
+        changed=list(result.changed),
     )
 
 
@@ -215,6 +239,26 @@ def get_batch(batch_id: int, db: Db) -> BatchDetail:
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
+def _fund_row(row: StagedFundRow, units: int) -> FundRowOut:
+    operation = operation_of(row.kind)
+    return FundRowOut(
+        id=row.id,
+        operation_date=row.operation_date,
+        settlement_date=row.settlement_date,
+        order_number=row.order_number,
+        market=row.market,
+        kind=row.kind,
+        operation=None if operation is None else operation.name.lower(),
+        isin=row.isin,
+        fund=row.fund,
+        units=row.units,
+        price=row.price,
+        amount=format_amount(row.amount_minor, units),
+        entry_ids=[link.entry_id for link in row.links],
+        skipped=row.skipped,
+    )
+
+
 def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
     units = _units(db, batch)
     suggested = service.suggestions(db, batch)
@@ -222,7 +266,8 @@ def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
         _row(row, units, suggested.by_row.get(row.id), row.id in suggested.ties)
         for row in batch.rows
     ]
-    return BatchDetail(**_batch(db, batch).model_dump(), rows=rows)
+    fund_rows = [_fund_row(row, units) for row in batch.fund_rows]
+    return BatchDetail(**_batch(db, batch).model_dump(), rows=rows, fund_rows=fund_rows)
 
 
 # Review and confirm (#135)

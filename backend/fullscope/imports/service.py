@@ -29,9 +29,10 @@ from fullscope.imports.core import (
     single_closings,
     to_minor,
 )
+from fullscope.imports.fund_staging import new_rows
 from fullscope.imports.inversis import INVERSIS
 from fullscope.imports.match import Leg, match, pairs_for
-from fullscope.imports.models import ImportBatch, ImportRow
+from fullscope.imports.models import FundRowEntry, ImportBatch, ImportRow, StagedFundRow
 from fullscope.imports.read import read
 from fullscope.imports.revolut import REVOLUT
 from fullscope.imports.suggest import CategoryRef, Last, Rule, Suggestion, suggest
@@ -42,6 +43,7 @@ from fullscope.money.currencies import MINOR_UNITS
 from fullscope.rules.service import list_rules
 
 SOURCES = {"caixabank": CAIXABANK, "inversis": INVERSIS, "revolut": REVOLUT}
+FUND_SOURCE = "inversis_funds"  # its rows are fund rows (ADR-0025)
 
 
 class NotFound(Exception):
@@ -54,6 +56,7 @@ class Upload:
     new: int
     already_imported: int
     conflicts: int
+    changed: Sequence[str] = ()  # fund order numbers imported before with other content
 
 
 def _account(db: Session, account_id: int) -> Account:
@@ -86,6 +89,8 @@ def _staged(data: bytes, source: str, currency: str) -> list[StagedRow]:
 
 def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
     account = _account(db, account_id)
+    if source == FUND_SOURCE:
+        return _upload_funds(db, account, data)
     rows = _staged(data, source, account.currency)
     hashes = row_hashes(account_id, rows)
     known = set(db.scalars(select(ImportRow.hash).where(ImportRow.hash.in_(hashes))))
@@ -137,6 +142,26 @@ def upload(db: Session, account_id: int, source: str, data: bytes) -> Upload:
     db.commit()
     conflicts = sum(row.conflict_with_id is not None for row in batch.rows)
     return Upload(batch, len(new), len(rows) - len(new), conflicts)
+
+
+def _upload_funds(db: Session, account: Account, data: bytes) -> Upload:
+    rows, new, changed = new_rows(db, account, data)
+    known = len(rows) - len(new) - len(changed)
+    if not new:
+        return Upload(None, 0, known, 0, changed)
+    days = [row.operation_date for row in rows]
+    batch = ImportBatch(
+        account_id=account.id,
+        source=FUND_SOURCE,
+        first_date=min(days),
+        last_date=max(days),
+        balance_misses=[],
+        created_at=datetime.now(UTC),
+        fund_rows=new,
+    )
+    db.add(batch)
+    db.commit()
+    return Upload(batch, len(new), known, 0, changed)
 
 
 def _offers(db: Session, account_id: int, rows: Sequence[StagedRow]) -> list[dict[str, Any]]:
@@ -235,7 +260,11 @@ def _ref(db: Session, account_id: int) -> AccountRef:
 
 
 def _rows(batch: ImportBatch, row_ids: Sequence[int]) -> list[ImportRow]:
-    by_id = {row.id: row for row in batch.rows}
+    return _pick(batch.rows, row_ids)
+
+
+def _pick[R: (ImportRow, StagedFundRow)](rows: Sequence[R], row_ids: Sequence[int]) -> list[R]:
+    by_id = {row.id: row for row in rows}
     if len(set(row_ids)) != len(row_ids):
         raise InvalidImport("A row is listed twice.")
     missing = next((row_id for row_id in row_ids if row_id not in by_id), None)
@@ -367,10 +396,16 @@ def _linked_accounts(db: Session, entry_id: int) -> set[int]:
 def skip(db: Session, batch_id: int, row_ids: Sequence[int], skipped: bool) -> ImportBatch:
     """Skip rows that shouldn't become entries, or bring them back."""
     batch = get_batch(db, batch_id)
-    for row in _rows(batch, row_ids):
-        if row.entry_id is not None:
-            raise InvalidImport(f"Row {row.id} is already confirmed.")
-        row.skipped = skipped
+    if batch.source == FUND_SOURCE:
+        for row in _pick(batch.fund_rows, row_ids):
+            if row.links:
+                raise InvalidImport(f"Row {row.id} is already confirmed.")
+            row.skipped = skipped
+    else:
+        for row in _rows(batch, row_ids):
+            if row.entry_id is not None:
+                raise InvalidImport(f"Row {row.id} is already confirmed.")
+            row.skipped = skipped
     db.commit()
     return batch
 
@@ -415,7 +450,8 @@ def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
     and put back the amounts its accepted balance offers replaced (#180).
 
     An entry a row only linked to stays (#137). An entry another import's row still links to
-    stays too, and that row takes it over, so undoing that import later removes it. The two
+    stays too, and that row takes it over, so undoing that import later removes it; cash and
+    fund rows count alike (ADR-0025). The two
     halves of money in transit are the exception: both go (#138). Any of these dated in a
     closed month needs the user's confirmation (#139).
     """
@@ -429,19 +465,14 @@ def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
             # Both halves go, whichever import confirmed them; the other row reopens (#138).
             entries.delete_halves(db, entry)
             continue
-        if row.linked:
-            continue
-        others = list(
-            db.scalars(
-                select(ImportRow).where(
-                    ImportRow.entry_id == row.entry_id, ImportRow.batch_id != batch.id
-                )
-            )
-        )
-        for other in others:
-            other.linked = False
-        if not others:
-            db.delete(db.get_one(Entry, row.entry_id))
+        if not row.linked:
+            _release(db, batch, row.entry_id)
+    created = {link.entry_id for row in batch.fund_rows for link in row.links if not link.linked}
+    for row in batch.fund_rows:
+        row.links.clear()
+    db.flush()  # before the entries go: the database deletes an entry's links with it
+    for entry_id in created:
+        _release(db, batch, entry_id)
     if batch.balance_id is not None:
         db.delete(db.get_one(Balance, batch.balance_id))
     for offer in _accepted(batch):
@@ -451,6 +482,23 @@ def undo(db: Session, batch_id: int, confirmed: bool = False) -> None:
             balance.amount_minor = offer["recorded_minor"]
     db.delete(batch)
     db.commit()
+
+
+def _release(db: Session, batch: ImportBatch, entry_id: int) -> None:
+    """Another import's rows that link to the entry take it over; with none, it is deleted."""
+    cash_rows = select(ImportRow).where(
+        ImportRow.entry_id == entry_id, ImportRow.batch_id != batch.id
+    )
+    fund_links = (
+        select(FundRowEntry)
+        .join(StagedFundRow)
+        .where(FundRowEntry.entry_id == entry_id, StagedFundRow.batch_id != batch.id)
+    )
+    others = [*db.scalars(cash_rows), *db.scalars(fund_links)]
+    for other in others:
+        other.linked = False
+    if not others:
+        db.delete(db.get_one(Entry, entry_id))
 
 
 def _accepted(batch: ImportBatch) -> list[dict[str, Any]]:
@@ -465,6 +513,8 @@ def _undo_dates(db: Session, batch: ImportBatch) -> list[date]:
         if row.entry_id is not None:
             entry = db.get_one(Entry, row.entry_id)
             dates += [half.date for half in entries.halves(db, entry)]
+    for row in batch.fund_rows:
+        dates += [db.get_one(Entry, link.entry_id).date for link in row.links]
     if batch.balance_id is not None:
         dates.append(db.get_one(Balance, batch.balance_id).date)
     return dates

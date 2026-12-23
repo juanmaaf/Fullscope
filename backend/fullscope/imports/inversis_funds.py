@@ -39,6 +39,11 @@ class Operation(StrEnum):
     SWITCH_OUT = "BAJA IIC SWITCH"
 
 
+def operation_of(kind: str) -> Operation | None:
+    """None: a type this reader doesn't know, kept for the user to see."""
+    return Operation(kind) if kind in Operation else None
+
+
 @dataclass(frozen=True)
 class FundRow:
     operation_date: date
@@ -55,8 +60,7 @@ class FundRow:
 
     @property
     def operation(self) -> Operation | None:
-        """None: a type this reader doesn't know, kept for the user to see."""
-        return Operation(self.kind) if self.kind in Operation else None
+        return operation_of(self.kind)
 
 
 def read_funds(data: bytes, currency: str) -> list[FundRow]:
@@ -66,12 +70,18 @@ def read_funds(data: bytes, currency: str) -> list[FundRow]:
     if start is None:
         raise InvalidFile("No two rows have the expected column names.")
     rows: list[FundRow] = []
+    orders: set[str] = set()
     for number, values in enumerate(sheet[start:], start=start + 1):
         if all(value == "" for value in values):
             continue
         if len(values) != len(_COLUMNS):
             raise InvalidFile(f"expected {len(_COLUMNS)} columns", number)
-        rows.append(_row(Cells(number, dict(zip(_COLUMNS, values, strict=True))), currency))
+        cells = Cells(number, dict(zip(_COLUMNS, values, strict=True)))
+        row = _row(cells, currency)
+        if row.order_number in orders:  # it identifies the row (ADR-0025)
+            raise cells.error(ORDER, "repeated in the file")
+        orders.add(row.order_number)
+        rows.append(row)
     if not rows:
         raise InvalidFile("The file has no movements.")
     return rows

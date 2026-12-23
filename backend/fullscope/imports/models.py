@@ -1,4 +1,4 @@
-"""Import batches and their staged rows (ADR-0019). Rows become entries in #135."""
+"""Import batches and their staged rows (ADR-0019, ADR-0025). Rows become entries in #135."""
 
 from datetime import date, datetime
 from typing import Any
@@ -17,7 +17,7 @@ class ImportBatch(Base):
     account_id: Mapped[int] = mapped_column(
         ForeignKey("account.id", ondelete="CASCADE"), index=True
     )
-    source: Mapped[str] = mapped_column(String(30))  # a key of service.SOURCES
+    source: Mapped[str] = mapped_column(String(30))  # a key of service.SOURCES, or FUND_SOURCE
     first_date: Mapped[date]  # the file's period, all rows included
     last_date: Mapped[date]
     # ISO dates whose movements miss the file's running balance. Checked on the whole file
@@ -36,6 +36,10 @@ class ImportBatch(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     rows: Mapped[list[ImportRow]] = relationship(
         cascade="all, delete-orphan", order_by="ImportRow.position"
+    )
+    # A fund operations file's rows; such a batch has no `rows`.
+    fund_rows: Mapped[list[StagedFundRow]] = relationship(
+        cascade="all, delete-orphan", order_by="StagedFundRow.position"
     )
 
 
@@ -70,3 +74,51 @@ class ImportRow(Base):
     # transfer, or an entry made by hand (#137). Undo deletes only entries a row created.
     linked: Mapped[bool] = mapped_column(default=False)
     skipped: Mapped[bool] = mapped_column(default=False)  # not imported, kept so it won't return
+
+
+class StagedFundRow(Base):
+    """A row of a fund operations file (ADR-0025): its columns, unchanged after the upload."""
+
+    __tablename__ = "fund_row"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The database deletes a batch's rows with it.
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("import_batch.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]  # in the file, which has no date order
+    operation_date: Mapped[date]
+    settlement_date: Mapped[date]
+    order_number: Mapped[str] = mapped_column(String(12), unique=True)  # the row's identity
+    market: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)  # the operation type, as the file writes it
+    isin: Mapped[str] = mapped_column(String(12))
+    fund: Mapped[str] = mapped_column(Text)
+    # Exact text, never in a calculation (ADR-0018).
+    units: Mapped[str] = mapped_column(String(30))
+    price: Mapped[str] = mapped_column(String(30))
+    # The batch account's currency, in integer minor units (ADR-0004); always positive.
+    amount_minor: Mapped[int]
+    skipped: Mapped[bool] = mapped_column(default=False)
+    links: Mapped[list[FundRowEntry]] = relationship(
+        cascade="all, delete-orphan", order_by="FundRowEntry.entry_id"
+    )
+
+    @property
+    def to_review(self) -> bool:
+        return not self.links and not self.skipped
+
+
+class FundRowEntry(Base):
+    """An entry a fund row created or was linked to: one sale can have several."""
+
+    __tablename__ = "fund_row_entry"
+
+    fund_row_id: Mapped[int] = mapped_column(
+        ForeignKey("fund_row.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Deleting the entry returns the row to staged.
+    entry_id: Mapped[int] = mapped_column(
+        ForeignKey("entry.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    linked: Mapped[bool] = mapped_column(default=False)  # as ImportRow.linked
