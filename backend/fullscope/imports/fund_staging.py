@@ -35,8 +35,8 @@ def new_rows(
             kind=row.kind,
             isin=row.isin,
             fund=row.fund,
-            units=str(row.units),
-            price=str(row.price),
+            units=format(row.units, "f"),  # never 1E-7
+            price=format(row.price, "f"),
             amount_minor=to_minor(row.amount, MINOR_UNITS[row.currency]),
         )
         earlier = known.get(row.order_number)

@@ -247,6 +247,14 @@ def test_export_and_restore_keep_rows_links_and_skips(signed_in: TestClient) -> 
     assert send(signed_in, cash, [BUY, OUT, IN]).json()["already_imported"] == 3
 
 
+def test_tiny_units_and_a_zero_price_stay_plain_text(signed_in: TestClient) -> None:
+    _, batch = staged(signed_in, [operation(units="0.0000001", price="0.00000000")])
+    [row] = batch["fund_rows"]
+    assert (row["units"], row["price"]) == ("0.0000001", "0.00000000")
+    [exported] = export(signed_in)["imports"][0]["fund_rows"]
+    assert (exported["units"], exported["price"]) == ("0.0000001", "0.00000000")
+
+
 @pytest.mark.parametrize(
     ("change", "where"),
     [
@@ -255,6 +263,10 @@ def test_export_and_restore_keep_rows_links_and_skips(signed_in: TestClient) -> 
         ({"currency": "USD"}, "imports.0.fund_rows.0.currency"),
         ({"amount": "-300.00"}, "imports.0.fund_rows.0.amount"),
         ({"amount": "300.001"}, "imports.0.fund_rows.0.amount"),
+        ({"units": "0.00"}, "imports.0.fund_rows.0.units"),
+        ({"units": "1.12345678"}, "imports.0.fund_rows.0.units"),
+        ({"kind": ""}, "imports.0.fund_rows.0.kind"),
+        ({"fund": ""}, "imports.0.fund_rows.0.fund"),
         ({"entries": [{"entry": 9, "linked": False}]}, "imports.0.fund_rows.0.entries"),
     ],
 )

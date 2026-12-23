@@ -8,6 +8,7 @@ No account credentials or sessions are exported.
 import json
 from collections import Counter
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationError
@@ -155,10 +156,10 @@ class FundRowItem(_Strict):
     settlement_date: date
     order_number: str = Field(pattern=r"^[0-9]{1,12}$")
     market: str
-    kind: str
+    kind: str = Field(min_length=1)
     isin: str = Field(pattern=ISIN_PATTERN)
-    fund: str
-    units: str = Field(pattern=UNITS_PATTERN)
+    fund: str = Field(min_length=1)
+    units: str = Field(pattern=r"^[0-9]{1,18}(\.[0-9]{1,7})?$")
     currency: str  # the account's
     price: str = Field(pattern=r"^-?[0-9]{1,18}(\.[0-9]{1,8})?$")
     amount: str
@@ -667,6 +668,8 @@ def _fund_row(
     amount_minor = _amount(item.amount, account.currency, f"{where}.amount")
     if amount_minor <= 0:
         raise InvalidImport(f"{where}.amount: must be more than 0.")
+    if Decimal(item.units) == 0:
+        raise InvalidImport(f"{where}.units: must be more than 0.")
     links: list[FundRowEntry] = []
     for link in item.entries:
         entry = entries[link.entry] if 0 <= link.entry < len(entries) else None
