@@ -13,6 +13,7 @@ from fullscope.imports.mask import mask
 
 MAX_DECIMALS = 2
 _DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+_ISO = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SPANISH_NUMBER = re.compile(r"[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?")
 _PLAIN_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
 
@@ -60,6 +61,13 @@ class Cells:
             raise self.error(column, "expected text")
         return mask(str(value).strip())
 
+    def code(self, column: str, pattern: str, expected: str) -> str:
+        """The cell unmasked: only for a code, such as an ISIN, that `pattern` matches whole."""
+        value = self._values[column]
+        if not isinstance(value, str) or re.fullmatch(pattern, value.strip()) is None:
+            raise self.error(column, expected)
+        return value.strip()
+
     def number(self, column: str) -> Decimal | None:
         """The number cell as an exact Decimal, or None when empty (ADR-0004)."""
         value = self._values[column]
@@ -76,12 +84,12 @@ class Cells:
             raise self.error(column, "expected a number like 1.234,56")
         return self._checked(column, Decimal(text.replace(".", "").replace(",", ".")))
 
-    def plain_number(self, column: str) -> Decimal:
+    def plain_number(self, column: str, decimals: int = MAX_DECIMALS) -> Decimal:
         """A number written as text with a dot for decimals: `-4.50`, `20`, `0`."""
         text = self.text(column)
         if _PLAIN_NUMBER.fullmatch(text) is None:
             raise self.error(column, "expected a number like -4.50")
-        return self._checked(column, Decimal(text))
+        return self._checked(column, Decimal(text), decimals)
 
     def dmy_date(self, column: str) -> date:
         """A dd/mm/yyyy text date."""
@@ -94,12 +102,22 @@ class Cells:
         except ValueError:
             raise self.error(column, "not a real date") from None
 
-    def _checked(self, column: str, number: Decimal) -> Decimal:
+    def iso_date(self, column: str) -> date:
+        """A yyyy-mm-dd text date."""
+        text = self.text(column)
+        if _ISO.fullmatch(text) is None:
+            raise self.error(column, "expected a yyyy-mm-dd date")
+        try:
+            return date.fromisoformat(text)
+        except ValueError:
+            raise self.error(column, "not a real date") from None
+
+    def _checked(self, column: str, number: Decimal, decimals: int = MAX_DECIMALS) -> Decimal:
         exponent = number.as_tuple().exponent
         if not isinstance(exponent, int):
             raise self.error(column, "expected a finite number")
-        if exponent < -MAX_DECIMALS:
-            raise self.error(column, f"more than {MAX_DECIMALS} decimals")
+        if exponent < -decimals:
+            raise self.error(column, f"more than {decimals} decimals")
         return number
 
 
