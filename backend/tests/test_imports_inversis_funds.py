@@ -110,7 +110,25 @@ def test_a_file_with_only_the_header_has_no_movements() -> None:
     assert refused(html([])) == "The file has no movements."
 
 
-# 5. The header, and the wrong source
+# 5. Missing end tags never lose a row
+@pytest.mark.parametrize("tags", [("</tr>",), ("</td>",), ("</td>", "</tr>")])
+def test_rows_without_their_end_tags_are_all_read(tags: tuple[str, ...]) -> None:
+    rows = [operation(order="1"), operation(order="2")]
+    for tag in tags:
+        rows = [row.replace(tag, "") for row in rows]
+    assert [row.order_number for row in read_funds(html(rows), "EUR")] == ["1", "2"]
+
+
+@pytest.mark.parametrize("rest", ["2026-03-04", "0.00</td></tr>", "</tr>"])
+def test_a_file_cut_in_the_middle_of_a_row_is_refused(rest: str) -> None:
+    # The second cut leaves 11 columns and an amount of 30.
+    data = html([operation(), operation()])
+    assert (
+        refused(data[: data.rindex(rest.encode())]) == "Row 4: the file ends in the middle of a row"
+    )
+
+
+# 6. The header, and the wrong source
 @pytest.mark.parametrize(
     "header", [HEADER, SUBHEADER, HEADER.replace("Divisa", "Moneda") + SUBHEADER, ""]
 )

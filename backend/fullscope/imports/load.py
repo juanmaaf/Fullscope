@@ -37,8 +37,10 @@ class _Table(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "tr":
+            self._end_row()  # HTML allows leaving out </td> and </tr>
             self._row = []
         elif tag in ("td", "th") and self._row is not None:
+            self._end_cell()
             self._lines = [""]
             span = dict(attrs).get("colspan") or "1"
             if re.fullmatch(r"[1-9][0-9]{0,2}", span) is None:
@@ -52,18 +54,31 @@ class _Table(HTMLParser):
             self._lines[-1] += data
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in ("td", "th") and self._row is not None and self._lines is not None:
-            if len(self._row) + self._span > MAX_COLUMNS:
-                raise self._too_wide()
-            lines = [" ".join(line.split()) for line in self._lines]
-            if len(lines) == self._span:  # a header spanning n columns, one line each
-                self._row.extend(lines)
-            else:
-                self._row.extend(
-                    [" ".join(line for line in lines if line)] + [""] * (self._span - 1)
-                )
-            self._lines = None
-        elif tag == "tr" and self._row is not None:
+        if tag in ("td", "th"):
+            self._end_cell()
+        elif tag in ("tr", "table"):
+            self._end_row()
+
+    def close(self) -> None:
+        super().close()
+        if self._row is not None:  # its last cell may be cut short: 300.00 read as 30
+            raise InvalidFile("the file ends in the middle of a row", len(self.rows) + 1)
+
+    def _end_cell(self) -> None:
+        if self._row is None or self._lines is None:
+            return
+        if len(self._row) + self._span > MAX_COLUMNS:
+            raise self._too_wide()
+        lines = [" ".join(line.split()) for line in self._lines]
+        if len(lines) == self._span:  # a header spanning n columns, one line each
+            self._row.extend(lines)
+        else:
+            self._row.extend([" ".join(line for line in lines if line)] + [""] * (self._span - 1))
+        self._lines = None
+
+    def _end_row(self) -> None:
+        self._end_cell()
+        if self._row is not None:
             self.rows.append(self._row)
             self._row = None
 
