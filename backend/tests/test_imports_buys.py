@@ -299,6 +299,63 @@ def conflicts(book: Book, made: dict[str, Any]) -> None:
     assert fund_rows(book, funds)[0]["entry_ids"] == []
 
 
+def europe_paid_as_an_expense(book: Book) -> tuple[int, dict[str, Any], dict[str, Any]]:
+    """World and Europe buys with equal amounts and dates. World's cash row is open, Europe's
+    is an expense: the bank holds 700.00. Returns the fund batch and a choice for each buy."""
+    cash = cash_file(book, paid(), paid("EXAMPLE EUROPE"))
+    world_row, europe_row = cash_rows(book, cash)
+    expense = {"template": "expense", "category_id": book.fees}
+    done(confirm(book, cash, {"row_id": europe_row["id"], **expense}))
+    [made] = entries(book.client)
+    funds = funds_file(book, BUY, OTHER_BUY)
+    world, europe = fund_rows(book, funds)
+    assert [pair["row_id"] for pair in europe["buy"]["pairs"]] == [world_row["id"]]
+    assert europe["buy"]["conflict"]["entry_id"] == made["id"]
+    with_row = transfer(world, book.fund, pair_row_id=world_row["id"])
+    return funds, with_row, transfer(europe, other_fund(book))
+
+
+def nothing_saved(book: Book, funds: int) -> None:
+    assert len(entries(book.client)) == 1
+    assert book.position(book.bank, "2026-03-31") == (70000, 70000, 0)
+    assert [row["entry_ids"] for row in fund_rows(book, funds)] == [[], []]
+
+
+@pytest.mark.parametrize("params", [{}, {"confirm_alone": "true"}])
+def test_a_conflict_stays_when_another_buy_takes_the_only_candidate(
+    book: Book, params: dict[str, str]
+) -> None:
+    funds, world, europe = europe_paid_as_an_expense(book)
+    assert confirm(book, funds, world, europe, **params).status_code == 422
+    nothing_saved(book, funds)
+
+
+def test_confirming_alone_with_a_candidate_never_overrides_a_conflict(book: Book) -> None:
+    funds, _, europe = europe_paid_as_an_expense(book)
+    response = confirm(book, funds, europe)
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "pair_exists"
+    assert confirm(book, funds, europe, confirm_alone="true").status_code == 422
+    nothing_saved(book, funds)
+
+
+def test_a_transfer_edited_to_another_amount_is_a_conflict(book: Book) -> None:
+    cash = cash_file(book, paid())
+    done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
+    [made] = entries(book.client)
+    form = {
+        "template": "transfer",
+        "date": "2026-03-02",
+        "account_id": book.bank,
+        "to_account_id": book.fund,
+        "amount": "100.00",
+    }
+    done(book.client.put(f"/api/entries/{made['id']}", json=form))
+    [made] = entries(book.client)
+    assert made["amount"] == "100.00"
+    conflicts(book, made)
+
+
 def test_another_open_buy_s_transfer_is_no_conflict(book: Book) -> None:
     cash = cash_file(book, paid())
     done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
