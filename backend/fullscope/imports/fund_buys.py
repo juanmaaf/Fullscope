@@ -1,4 +1,5 @@
-"""Match a fund operations file's buys with the cash rows that paid them (#204, ADR-0026)."""
+"""Match a fund operations file's buys with the cash rows that paid them, or with transfers
+typed by hand (#204, ADR-0026)."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -22,7 +23,8 @@ class BuyMatch:
 
     accounts: list[int]  # the fund accounts with its ISIN and currency
     pair: Leg | None  # the suggested one of `pairs`; None on a tie too
-    pairs: list[Leg]  # an open cash row, or the transfer to the fund a cash row already made
+    pairs: list[Leg]  # open cash rows, and transfers to the fund that no other buy has
+    typed: list[Leg]  # those of `pairs` typed by hand, without a cash row
     conflict: Leg | None  # the entry a matching cash row made instead, with or without pairs
     explained: list[Leg]  # as `conflict`, but transfers another open buy may take
 
@@ -54,6 +56,7 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
     )
     buys = {buy.id: buy for buy in db.scalars(open_buys)}
     made: dict[int, dict[int, Leg]] = defaultdict(dict)  # buy -> cash row -> its transfer
+    typed: dict[int, dict[int, Leg]] = {}  # those of `made` typed by hand: see _typed
     free: dict[int, dict[int, Leg]] = defaultdict(dict)  # buy -> open cash row
     other: dict[int, dict[int, Leg]] = defaultdict(dict)  # buy -> cash row -> another entry
     named: dict[tuple[int, int], int] = {}
@@ -73,14 +76,18 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
                 text,
             )
             named[buy.id, row.id] = words_named(buy.fund, text)
+        typed[buy.id] = _typed(db, cash, buy, accounts)
+        made[buy.id] |= typed[buy.id]
+        named |= {(buy.id, key): 0 for key in typed[buy.id]}  # no bank text to name the fund
 
     # A transfer already made to the fund first, then the open rows.
     pairs = by_name({(b, r): named[b, r] for b, rows in made.items() for r in rows})
     taken = set(pairs.values())
     waiting = {b for b, rows in made.items() if b in pairs or rows.keys() - taken}
-    pairs |= by_name(
-        {(b, r): named[b, r] for b, rows in free.items() if b not in waiting for r in rows}
-    )
+    # An open row may be a typed transfer's own, so that transfer's buy still competes for it.
+    competing = {b for b in free if b not in waiting or typed[b]}
+    open_rows = by_name({(b, r): named[b, r] for b in competing for r in free[b]})
+    pairs |= {b: r for b, r in open_rows.items() if b not in waiting}
 
     explained = {row_id for rows in made.values() for row_id in rows}  # as another open buy's
     matches: dict[int, BuyMatch] = {}
@@ -91,6 +98,7 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
             accounts=[account.id for account in _funds(db, cash.currency, buy.isin)],
             pair=legs[pairs[buy.id]] if buy.id in pairs else None,
             pairs=list(legs.values()),
+            typed=list(typed[buy.id].values()),
             conflict=conflicts[0] if conflicts else None,
             explained=[leg for row_id, leg in other[buy.id].items() if row_id in explained],
         )
@@ -114,6 +122,22 @@ def _cash_rows(db: Session, cash_id: int, buy: StagedFundRow) -> list[ImportRow]
         .order_by(ImportRow.id)
     )
     return list(db.scalars(query))
+
+
+def _typed(db: Session, cash: Account, buy: StagedFundRow, accounts: set[int]) -> dict[int, Leg]:
+    """The transfers of the buy's amount from the cash account to one of `accounts`, on its
+    operation date, that no imported row is linked to. Keyed by the entry's id as a negative
+    number: match_buys keys the others by cash row."""
+    query = select(Entry).where(
+        Entry.date == buy.operation_date,
+        ~select(ImportRow).where(ImportRow.entry_id == Entry.id).exists(),
+        ~select(FundRowEntry).where(FundRowEntry.entry_id == Entry.id).exists(),
+    )
+    return {
+        -entry.id: Leg(None, entry.id, to, cash.currency, entry.date, -buy.amount_minor, None)
+        for entry in db.scalars(query.order_by(Entry.id))
+        if (to := _transfer_to(db, entry.id, cash.id, buy)) in accounts
+    }
 
 
 def _transfer_to(db: Session, entry_id: int, cash_id: int, buy: StagedFundRow) -> int | None:

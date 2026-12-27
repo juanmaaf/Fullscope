@@ -244,7 +244,7 @@ class Choice:
     category_id: int | None = None
     to_account_id: int | None = None
     # A transfer's other leg (#137): an open row of another import, or a transfer entry.
-    # A buy's: the cash row that paid it, or the transfer that row made (ADR-0026).
+    # A buy's: the cash row that paid it, or a transfer already recorded (ADR-0026).
     pair_row_id: int | None = None
     pair_entry_id: int | None = None
     split: entries.SplitDraft | None = None
@@ -259,10 +259,10 @@ class BalanceConflict(Exception):
 
 
 class PairExists(Exception):
-    """Buys confirmed alone while a cash row that may have paid them exists: ask first."""
+    """Buys that would add an entry while another payment may be the same one: ask first."""
 
     def __init__(self, row_ids: list[int]) -> None:
-        super().__init__("A cash row may already hold this buy.")
+        super().__init__("A cash row or a transfer may already hold this buy.")
         self.row_ids = row_ids
 
 
@@ -301,7 +301,7 @@ def confirm(
     All or none: on an error nothing is committed, and the request's session rolls back. A
     new entry dated in a closed month, or the other row of a pair, needs the user's
     confirmation (#139); linking to an existing entry changes no figure. `alone`: the user
-    agreed to confirm buys without the cash rows that match them.
+    agreed to confirm buys without the cash rows or transfers that match them.
     """
     batch = get_batch(db, batch_id)
     if batch.source == FUND_SOURCE:
@@ -343,13 +343,13 @@ def confirm(
 def _confirm_buys(
     db: Session, batch: ImportBatch, choices: Sequence[Choice], alone: bool
 ) -> list[date]:
-    """Each chosen buy becomes a transfer to its fund on the operation date, or links to the
-    one its cash row made (ADR-0026). Oldest first. Returns the new entries' dates."""
+    """Each chosen buy becomes a transfer to its fund on the operation date, or links to one
+    already recorded (ADR-0026). Oldest first. Returns the new entries' dates."""
     cash = _account(db, batch.account_id)
     rows = _pick(batch.fund_rows, [choice.row_id for choice in choices])
     matches = match_buys(db, cash)
     touched: list[date] = []
-    unpaired: list[int] = []
+    created: list[tuple[int, Leg | None]] = []  # each buy with a new entry, and its cash row
     taken: set[Leg] = set()
     chosen = zip(rows, choices, strict=True)
     for row, choice in sorted(chosen, key=lambda c: (c[0].operation_date, c[0].position)):
@@ -371,18 +371,19 @@ def _confirm_buys(
         db.flush()  # gives the entry its id
         row.links.append(FundRowEntry(entry_id=entry.id, linked=False))
         touched.append(row.operation_date)
-        if pair is None:
-            unpaired.append(row.id)
-        else:
+        created.append((row.id, pair))
+        if pair is not None:
             paid = db.get_one(ImportRow, pair.row_id)
             paid.entry_id, paid.linked = entry.id, True
             taken.add(pair)
     ask: list[int] = []
-    for row_id in unpaired:
+    for row_id, pair in created:
         match = matches[row_id]
-        if not alone and {*match.pairs, *match.explained} - taken:
+        # A typed transfer and the cash row the buy took are probably one payment.
+        same = match.typed if pair is not None else [*match.pairs, *match.explained]
+        if not alone and set(same) - taken:
             ask.append(row_id)
-        elif match.conflict is not None:  # `alone` never overrides it
+        elif pair is None and match.conflict is not None:  # `alone` never overrides it
             raise InvalidImport(
                 f"Row {row_id}: Its cash row is recorded as something else: fix that entry first."
             )
