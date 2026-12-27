@@ -112,7 +112,9 @@ class BuyOut(BaseModel):
     accounts: list[int]  # the fund accounts with its ISIN; none: create one, or pick one without
     pair: PairOut | None  # the suggested one of `pairs`
     pairs: list[PairOut]  # open cash rows, or transfers to the fund cash rows already made
-    conflict: PairOut | None  # the entry its cash row made instead: to fix first
+    # The entry a matching cash row made instead, with or without `pairs`: fix it first to
+    # confirm the buy alone.
+    conflict: PairOut | None
 
 
 class FundRowOut(BaseModel):

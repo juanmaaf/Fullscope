@@ -23,7 +23,7 @@ class BuyMatch:
     accounts: list[int]  # the fund accounts with its ISIN and currency
     pair: Leg | None  # the suggested one of `pairs`; None on a tie too
     pairs: list[Leg]  # an open cash row, or the transfer to the fund a cash row already made
-    conflict: Leg | None  # without pairs: the entry a matching cash row made instead
+    conflict: Leg | None  # the entry a matching cash row made instead, with or without pairs
 
 
 def _funds(db: Session, currency: str, isin: str | None) -> list[Account]:
@@ -59,7 +59,7 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
     for buy in buys.values():
         accounts = {account.id for account in accounts_for(db, cash.currency, buy.isin)}
         for row in _cash_rows(db, cash.id, buy):
-            to = None if row.entry_id is None else _transfer_to(db, row.entry_id, cash.id)
+            to = None if row.entry_id is None else _transfer_to(db, row.entry_id, cash.id, buy)
             found = free if row.entry_id is None else made if to in accounts else other
             text = f"{row.label} {row.extra}".strip()
             found[buy.id][row.id] = Leg(
@@ -90,7 +90,7 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
             accounts=[account.id for account in _funds(db, cash.currency, buy.isin)],
             pair=legs[pairs[buy.id]] if buy.id in pairs else None,
             pairs=list(legs.values()),
-            conflict=conflicts[0] if conflicts and not legs else None,
+            conflict=conflicts[0] if conflicts else None,
         )
     return matches
 
@@ -114,10 +114,13 @@ def _cash_rows(db: Session, cash_id: int, buy: StagedFundRow) -> list[ImportRow]
     return list(db.scalars(query))
 
 
-def _transfer_to(db: Session, entry_id: int, cash_id: int) -> int | None:
-    """The account the entry transfers to from the cash account; None for any other entry."""
+def _transfer_to(db: Session, entry_id: int, cash_id: int, buy: StagedFundRow) -> int | None:
+    """The account the entry transfers the buy's amount to from the cash account; None for any
+    other entry, such as a transfer whose amount was edited since."""
     entry = db.get_one(Entry, entry_id)
     if entry.template != Template.TRANSFER:
         return None
     form = entries.form_of_entry(entry)
-    return form.to_account.id if form.to_account and form.account.id == cash_id else None
+    if form.account.id != cash_id or form.amount_minor != buy.amount_minor:
+        return None
+    return form.to_account.id if form.to_account else None

@@ -377,8 +377,15 @@ def _confirm_buys(
             paid = db.get_one(ImportRow, pair.row_id)
             paid.entry_id, paid.linked = entry.id, True
             taken.add(pair)
-    ask = [row_id for row_id in unpaired if set(matches[row_id].pairs) - taken]
-    if ask and not alone:
+    ask: list[int] = []
+    for row_id in unpaired:
+        if not alone and set(matches[row_id].pairs) - taken:
+            ask.append(row_id)
+        elif matches[row_id].conflict is not None:  # `alone` never overrides it
+            raise InvalidImport(
+                f"Row {row_id}: Its cash row is recorded as something else: fix that entry first."
+            )
+    if ask:
         raise PairExists(ask)
     return touched
 
@@ -404,8 +411,6 @@ def _buy_pair(match: BuyMatch, choice: Choice, fund_id: int) -> Leg | None:
     """The cash row or entry `choice` pairs the buy with, checked; None: the buy alone."""
     chosen = (choice.pair_row_id, choice.pair_entry_id)
     if chosen == (None, None):
-        if match.conflict is not None:
-            raise InvalidImport("Its cash row is recorded as something else: fix that entry first.")
         return None
     pair = next((leg for leg in match.pairs if (leg.row_id, leg.entry_id) == chosen), None)
     if pair is None:
