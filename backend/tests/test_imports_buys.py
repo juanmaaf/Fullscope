@@ -574,6 +574,181 @@ def test_a_new_buy_in_a_closed_month_asks_and_linking_does_not(book: Book) -> No
     done(confirm(book, funds, transfer(second, book.fund), confirm_closed="true"))
 
 
+# 12. Transfers typed by hand, with no cash row
+def typed(book: Book) -> dict[str, Any]:
+    """The buy's transfer, typed by hand."""
+    book.buy(book.fund, "2026-03-02", "300.00")
+    return one_buy(book)
+
+
+def offered(book: Book, funds: int) -> list[tuple[int | None, list[int | None]]]:
+    """For each buy, the entry suggested and the entries offered."""
+    buys = [row["buy"] for row in fund_rows(book, funds)]
+    return [
+        (buy["pair"] and buy["pair"]["entry_id"], [pair["entry_id"] for pair in buy["pairs"]])
+        for buy in buys
+    ]
+
+
+def test_a_buy_links_to_a_transfer_typed_by_hand(book: Book) -> None:
+    made = typed(book)
+    funds = funds_file(book, BUY)
+    [buy] = fund_rows(book, funds)
+    pair = {
+        "row_id": None,
+        "entry_id": made["id"],
+        "account_id": book.fund,
+        "date": "2026-03-02",
+        "label": None,
+    }
+    assert (buy["buy"]["pair"], buy["buy"]["pairs"]) == (pair, [pair])
+    done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=made["id"])))
+    assert one_buy(book) == made
+    assert fund_rows(book, funds)[0]["entry_ids"] == [made["id"]]
+    undo(book, funds)
+    assert one_buy(book) == made
+
+
+def test_confirming_alone_with_a_typed_transfer_asks_first(book: Book) -> None:
+    made = typed(book)
+    funds = funds_file(book, BUY)
+    [buy] = fund_rows(book, funds)
+    alone = transfer(buy, book.fund)
+    asks_for_a_pair(confirm(book, funds, alone), buy)
+    assert one_buy(book) == made
+    assert fund_rows(book, funds)[0]["entry_ids"] == []
+    done(confirm(book, funds, alone, confirm_alone="true"))
+    assert len(entries(book.client)) == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"date": "2026-03-03"},
+        {"date": "2026-03-04"},  # the settlement date
+        {"amount": "300.01"},
+        {"account_id": "second bank"},
+        {"to_account_id": "other fund"},
+        {"to_account_id": "second bank"},
+        {"template": "expense"},
+    ],
+)
+def test_another_typed_entry_is_not_offered(book: Book, change: dict[str, str]) -> None:
+    accounts = {"second bank": book.account("Second bank"), "other fund": other_fund(book)}
+    form: dict[str, Any] = {
+        "template": "transfer",
+        "date": "2026-03-02",
+        "account_id": book.bank,
+        "to_account_id": book.fund,
+        "amount": "300.00",
+    }
+    form |= {key: accounts.get(value, value) for key, value in change.items()}
+    if form["template"] == "expense":
+        del form["to_account_id"]
+        form["category_id"] = book.fees
+    book.entry(**form)
+    [made] = entries(book.client)
+    funds = funds_file(book, BUY)
+    assert offered(book, funds) == [(None, [])]
+    [buy] = fund_rows(book, funds)
+    pair = {"pair_entry_id": made["id"]}
+    assert confirm(book, funds, transfer(buy, book.fund, **pair)).status_code == 422
+    done(confirm(book, funds, transfer(buy, book.fund)))
+
+
+def test_a_typed_transfer_another_buy_links_to_is_not_offered(book: Book) -> None:
+    made = typed(book)
+    first = funds_file(book, BUY)
+    [buy] = fund_rows(book, first)
+    done(confirm(book, first, transfer(buy, book.fund, pair_entry_id=made["id"])))
+    assert offered(book, funds_file(book, operation(order="9"))) == [(None, [])]
+
+
+def test_two_buys_and_one_typed_transfer_are_a_tie(book: Book) -> None:
+    made = typed(book)
+    funds = funds_file(book, BUY, operation(order="2"))
+    assert offered(book, funds) == [(None, [made["id"]])] * 2
+    first, second = fund_rows(book, funds)
+    pair = {"pair_entry_id": made["id"]}
+    both = [transfer(row, book.fund, **pair) for row in (first, second)]
+    assert confirm(book, funds, *both).status_code == 422
+    # One takes it, so the other is a second payment and nothing is asked.
+    done(confirm(book, funds, both[0], transfer(second, book.fund)))
+    assert len(entries(book.client)) == 2
+
+
+def test_one_buy_and_two_typed_transfers_are_a_tie(book: Book) -> None:
+    book.buy(book.fund, "2026-03-02", "300.00")
+    book.buy(book.fund, "2026-03-02", "300.00")
+    ids = sorted(entry["id"] for entry in entries(book.client))
+    funds = funds_file(book, BUY)
+    assert offered(book, funds) == [(None, ids)]
+    [buy] = fund_rows(book, funds)
+    done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=ids[1])))
+    assert fund_rows(book, funds)[0]["entry_ids"] == [ids[1]]
+    assert len(entries(book.client)) == 2
+
+
+def test_a_typed_transfer_is_suggested_before_its_open_cash_row(book: Book) -> None:
+    made = typed(book)
+    cash, funds = cash_file(book, paid()), funds_file(book, BUY)
+    [sent], [buy] = cash_rows(book, cash), fund_rows(book, funds)
+    assert buy["buy"]["pair"]["entry_id"] == made["id"]
+    assert {pair["row_id"] for pair in buy["buy"]["pairs"]} == {None, sent["id"]}
+    # The row alone would make a second entry for one payment.
+    with_row = transfer(buy, book.fund, pair_row_id=sent["id"])
+    asks_for_a_pair(confirm(book, funds, with_row), buy)
+    assert one_buy(book) == made
+    assert cash_rows(book, cash)[0]["entry_id"] is None
+    done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=made["id"])))
+    links_its_cash_row(book, cash, made)
+
+
+def test_a_cash_row_can_still_be_a_second_payment(book: Book) -> None:
+    typed(book)
+    cash, funds = cash_file(book, paid()), funds_file(book, BUY)
+    [sent], [buy] = cash_rows(book, cash), fund_rows(book, funds)
+    with_row = transfer(buy, book.fund, pair_row_id=sent["id"])
+    done(confirm(book, funds, with_row, confirm_alone="true"))
+    assert len(entries(book.client)) == 2
+
+
+def links_its_cash_row(book: Book, cash: int, made: dict[str, Any]) -> None:
+    """The typed transfer is suggested for its cash row, and linking it adds no entry."""
+    [sent] = cash_rows(book, cash)
+    assert sent["suggestion"]["pair"]["entry_id"] == made["id"]
+    done(confirm(book, cash, transfer(sent, book.fund, pair_entry_id=made["id"])))
+    assert one_buy(book) == made
+    assert cash_rows(book, cash)[0]["entry_id"] == made["id"]
+
+
+def test_a_cash_file_imported_later_links_to_the_typed_transfer(book: Book) -> None:
+    made = typed(book)
+    funds = funds_file(book, BUY)
+    [buy] = fund_rows(book, funds)
+    done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=made["id"])))
+    cash = cash_file(book, paid())
+    links_its_cash_row(book, cash, made)
+    undo(book, funds)
+    undo(book, cash)
+    assert one_buy(book) == made
+
+
+def test_a_typed_transfer_its_cash_row_links_to_is_offered_once(book: Book) -> None:
+    made = typed(book)
+    links_its_cash_row(book, cash_file(book, paid()), made)
+    assert offered(book, funds_file(book, BUY)) == [(made["id"], [made["id"]])]
+
+
+def test_an_open_row_that_may_be_the_typed_transfer_s_is_not_suggested(book: Book) -> None:
+    made = typed(book)
+    sent = cash_rows(book, cash_file(book, paid()))[0]["id"]
+    world, europe = fund_rows(book, funds_file(book, BUY, OTHER_BUY))
+    assert world["buy"]["pair"]["entry_id"] == made["id"]
+    assert europe["buy"]["pair"] is None
+    assert [pair["row_id"] for pair in europe["buy"]["pairs"]] == [sent]
+
+
 # Backup
 def test_export_and_restore_keep_a_confirmed_buy_s_links(book: Book) -> None:
     paired_buy(book)
@@ -587,3 +762,17 @@ def test_export_and_restore_keep_a_confirmed_buy_s_links(book: Book) -> None:
         assert len(entries(book.client)) == 1
         undo(book, batch["id"])
     assert entries(book.client) == []
+
+
+def test_export_and_restore_keep_a_typed_transfer_s_link(book: Book) -> None:
+    made = typed(book)
+    funds = funds_file(book, BUY)
+    [buy] = fund_rows(book, funds)
+    done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=made["id"])))
+    before = export(book.client)
+    assert before["imports"][0]["fund_rows"][0]["entries"] == [{"entry": 0, "linked": True}]
+    assert restore(book.client, before).status_code == 204
+    assert export(book.client) == before
+    [batch] = book.client.get("/api/imports").json()
+    undo(book, batch["id"])
+    assert len(entries(book.client)) == 1
