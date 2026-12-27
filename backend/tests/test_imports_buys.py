@@ -356,13 +356,57 @@ def test_a_transfer_edited_to_another_amount_is_a_conflict(book: Book) -> None:
     conflicts(book, made)
 
 
-def test_another_open_buy_s_transfer_is_no_conflict(book: Book) -> None:
+def asks_for_a_pair(response: httpx2.Response, buy: dict[str, Any]) -> None:
+    assert response.status_code == 409
+    assert response.json()["detail"] == {"code": "pair_exists", "row_ids": [buy["id"]]}
+
+
+def test_another_open_buy_s_transfer_is_no_conflict_but_asks(book: Book) -> None:
     cash = cash_file(book, paid())
     done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
+    made = one_buy(book)
     funds = funds_file(book, BUY, OTHER_BUY)
-    buy, other_buy = fund_rows(book, funds)
-    assert buy["buy"]["pair"] is not None
-    assert (other_buy["buy"]["pairs"], other_buy["buy"]["conflict"]) == ([], None)
+    world, europe = fund_rows(book, funds)
+    assert world["buy"]["pair"]["entry_id"] == made["id"]
+    assert (europe["buy"]["pairs"], europe["buy"]["conflict"]) == ([], None)
+    alone = transfer(europe, other_fund(book))
+    asks_for_a_pair(confirm(book, funds, alone), europe)
+    assert one_buy(book) == made
+    done(confirm(book, funds, alone, confirm_alone="true"))
+    assert len(entries(book.client)) == 2
+
+
+def test_another_buy_taking_its_transfer_in_the_same_confirm_asks_nothing(book: Book) -> None:
+    cash = cash_file(book, paid())
+    done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
+    made = one_buy(book)
+    funds = funds_file(book, BUY, OTHER_BUY)
+    world, europe = fund_rows(book, funds)
+    choices = (
+        transfer(world, book.fund, pair_entry_id=made["id"]),
+        transfer(europe, other_fund(book)),
+    )
+    done(confirm(book, funds, *choices))
+    assert len(entries(book.client)) == 2
+
+
+def test_a_transfer_the_other_buy_doesn_t_take_asks(book: Book) -> None:
+    # Europe's cash row was recorded as a transfer to World by mistake.
+    cash = cash_file(book, paid("EXAMPLE EUROPE"), paid())
+    europe_row, world_row = cash_rows(book, cash)
+    done(confirm(book, cash, transfer(europe_row, book.fund)))
+    made = one_buy(book)
+    funds = funds_file(book, BUY, OTHER_BUY)
+    world, europe = fund_rows(book, funds)
+    choices = (
+        transfer(world, book.fund, pair_row_id=world_row["id"]),
+        transfer(europe, other_fund(book)),
+    )
+    asks_for_a_pair(confirm(book, funds, *choices), europe)
+    assert one_buy(book) == made
+    assert [row["entry_ids"] for row in fund_rows(book, funds)] == [[], []]
+    done(confirm(book, funds, *choices, confirm_alone="true"))
+    assert len(entries(book.client)) == 3
 
 
 # 8. Undo
