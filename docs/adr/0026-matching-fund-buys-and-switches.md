@@ -45,4 +45,5 @@ Chosen option: "A. Exact dates for buys; legs in added up per fund and day", bec
 * B lost because it leaves both of the file's switches to the user. C lost because the `TRASPASO` totals match to the cent, so a tolerance there only adds wrong matches.
 * The evidence is one file with two switches. A longer export is checked before the switch matching is built.
 * Not verified: whether order numbers stay the same between two exports.
+* 2026-12-28: a buy also matches a transfer typed by hand, without a cash row, as decided in [#204](https://github.com/juanmaaf/Fullscope/issues/204#issuecomment-8132659848).
 * Revisit the 10 days and the 1% if real files give ties or leave switches without a suggestion.

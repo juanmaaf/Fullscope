@@ -339,6 +339,13 @@ def test_confirming_alone_with_a_candidate_never_overrides_a_conflict(book: Book
     nothing_saved(book, funds)
 
 
+def test_a_conflict_does_not_stop_a_buy_with_its_cash_row(book: Book) -> None:
+    funds, world, _ = europe_paid_as_an_expense(book)
+    assert fund_rows(book, funds)[0]["buy"]["conflict"] is not None
+    done(confirm(book, funds, world))
+    assert len(entries(book.client)) == 2
+
+
 def test_a_transfer_edited_to_another_amount_is_a_conflict(book: Book) -> None:
     cash = cash_file(book, paid())
     done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
@@ -687,6 +694,14 @@ def test_one_buy_and_two_typed_transfers_are_a_tie(book: Book) -> None:
     done(confirm(book, funds, transfer(buy, book.fund, pair_entry_id=ids[1])))
     assert fund_rows(book, funds)[0]["entry_ids"] == [ids[1]]
     assert len(entries(book.client)) == 2
+
+
+def test_a_transfer_whose_bank_text_names_the_fund_beats_a_typed_one(book: Book) -> None:
+    made = typed(book)
+    cash = cash_file(book, paid())
+    done(confirm(book, cash, transfer(cash_rows(book, cash)[0], book.fund)))
+    [other] = [entry["id"] for entry in entries(book.client) if entry["id"] != made["id"]]
+    assert offered(book, funds_file(book, BUY)) == [(other, [other, made["id"]])]
 
 
 def test_a_typed_transfer_is_suggested_before_its_open_cash_row(book: Book) -> None:
