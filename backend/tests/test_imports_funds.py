@@ -58,6 +58,7 @@ def test_an_upload_stages_every_row_with_the_file_s_columns(signed_in: TestClien
         "amount": "300.00",
         "entry_ids": [],
         "skipped": False,
+        "buy": {"accounts": [], "pair": None, "pairs": [], "conflict": None},
     }
 
 

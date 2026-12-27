@@ -5,12 +5,13 @@ A leg is an open imported row, or the free side of a transfer entry already in t
 inflow of the same amount in another account, 0 to 4 days later. Matching only suggests.
 """
 
+import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from fullscope.imports.suggest import is_bizum
+from fullscope.imports.suggest import fold, is_bizum
 
 WINDOW_DAYS = 4
 PAIRS_LISTED = 10
@@ -143,3 +144,31 @@ def pairs_for(leg: Leg, legs: Sequence[Leg]) -> list[Leg]:
         )
     )
     return found[:PAIRS_LISTED]
+
+
+# Fund buys and the cash rows that paid them (#204, ADR-0026)
+
+
+def words_named(fund: str, text: str) -> int:
+    """How many of the fund's words the bank's text has: it often cuts the name short."""
+    return len(set(re.findall(r"\w+", fold(fund))) & set(re.findall(r"\w+", fold(text))))
+
+
+def by_name(options: Mapping[tuple[int, int], int]) -> dict[int, int]:
+    """buy -> cash row, one to one, from each possible pair's words_named.
+
+    A pair is taken when no other option of its buy or of its row names the fund as well, so
+    a lone option needs no name. Then again with what is left; the rest are ties.
+    """
+    left, pairs = dict(options), dict[int, int]()
+    while True:
+        found = [
+            (buy, row)
+            for (buy, row), words in left.items()
+            if all(words > w for (b, r), w in left.items() if (b == buy) != (r == row))
+        ]
+        if not found:
+            return pairs
+        pairs.update(found)
+        rows = set(pairs.values())
+        left = {k: w for k, w in left.items() if k[0] not in pairs and k[1] not in rows}

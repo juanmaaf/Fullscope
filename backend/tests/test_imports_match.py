@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from fullscope.imports.match import Leg, Matches, match, pairs_for
+from fullscope.imports.match import Leg, Matches, by_name, match, pairs_for, words_named
 
 A, B, C = 1, 2, 3
 START = date(2026, 3, 2)
@@ -159,3 +159,25 @@ def test_equal_legs_whose_date_order_pairs_two_entries_stay_ties() -> None:
     legs += [row(B, 0, 4000), row(B, 0, 4000), entry_leg(B, 0, 4000, A)]
     matches = match(legs)
     assert matches.pairs == {} and matches.ties == frozenset(legs)
+
+
+# Fund buys and their cash rows (#204, ADR-0026): the name breaks ties
+def test_words_named_ignores_case_accents_and_missing_words() -> None:
+    fund = "EXAMPLE GLOBAL ÍNDICE FUND"
+    assert words_named(fund, "Compra Example global indice") == 3
+    assert words_named(fund, "COMPRA GLOBALES") == 0
+
+
+def test_a_lone_option_needs_no_name() -> None:
+    assert by_name({(1, 10): 0}) == {1: 10}
+
+
+def test_the_best_name_wins_and_the_rest_follow() -> None:
+    # Row 20 names buy 2 better; row 10 fits both until then.
+    assert by_name({(1, 10): 3, (1, 20): 3, (2, 10): 3, (2, 20): 4}) == {1: 10, 2: 20}
+
+
+def test_equal_names_are_a_tie() -> None:
+    assert by_name({(1, 10): 2, (1, 20): 2, (2, 10): 2, (2, 20): 2}) == {}
+    assert by_name({(1, 10): 2, (1, 20): 2}) == {}  # one buy, two rows
+    assert by_name({(1, 10): 2, (2, 10): 2}) == {}  # two buys, one row

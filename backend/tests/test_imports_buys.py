@@ -247,6 +247,16 @@ def test_a_tie_names_don_t_settle_is_left_to_the_user(book: Book) -> None:
     assert len(entries(book.client)) == 2
 
 
+def test_a_transfer_already_made_to_the_fund_wins_over_an_open_row(book: Book) -> None:
+    cash = cash_file(book, paid("X"), paid("Y"))
+    first, second = cash_rows(book, cash)
+    done(confirm(book, cash, transfer(first, book.fund)))
+    funds = funds_file(book, BUY, OTHER_BUY)
+    made = entries(book.client)[0]["id"]
+    pairs = [row["buy"]["pair"] for row in fund_rows(book, funds)]
+    assert [(p["row_id"], p["entry_id"]) for p in pairs] == [(None, made), (second["id"], None)]
+
+
 def test_two_buys_can_t_take_the_same_cash_row(book: Book) -> None:
     other = other_fund(book)
     cash, funds = cash_file(book, paid()), funds_file(book, BUY, OTHER_BUY)
