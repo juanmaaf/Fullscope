@@ -103,7 +103,7 @@ def _row(cells: Cells, currency: str) -> FundRow:
         kind=_filled(cells, KIND),
         isin=cells.code(ISIN, ISIN_PATTERN, "expected 12 characters, such as IE00B0000001"),
         fund=_filled(cells, FUND),
-        units=_positive(cells, UNITS, 7),
+        units=_positive(cells, UNITS, 8),
         currency=currency,
         price=cells.plain_number(PRICE, 8),
         amount=_positive(cells, AMOUNT, 2),

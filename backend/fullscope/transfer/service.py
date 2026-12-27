@@ -159,7 +159,7 @@ class FundRowItem(_Strict):
     kind: str = Field(min_length=1)
     isin: str = Field(pattern=ISIN_PATTERN)
     fund: str = Field(min_length=1)
-    units: str = Field(pattern=r"^[0-9]{1,18}(\.[0-9]{1,7})?$")
+    units: str = Field(pattern=r"^[0-9]{1,18}(\.[0-9]{1,8})?$")
     currency: str  # the account's
     price: str = Field(pattern=r"^-?[0-9]{1,18}(\.[0-9]{1,8})?$")
     amount: str

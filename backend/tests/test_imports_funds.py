@@ -248,11 +248,14 @@ def test_export_and_restore_keep_rows_links_and_skips(signed_in: TestClient) -> 
 
 
 def test_tiny_units_and_a_zero_price_stay_plain_text(signed_in: TestClient) -> None:
-    _, batch = staged(signed_in, [operation(units="0.0000001", price="0.00000000")])
+    _, batch = staged(signed_in, [operation(units="0.00000001", price="0.00000000")])
     [row] = batch["fund_rows"]
-    assert (row["units"], row["price"]) == ("0.0000001", "0.00000000")
-    [exported] = export(signed_in)["imports"][0]["fund_rows"]
-    assert (exported["units"], exported["price"]) == ("0.0000001", "0.00000000")
+    assert (row["units"], row["price"]) == ("0.00000001", "0.00000000")
+    before = export(signed_in)
+    [exported] = before["imports"][0]["fund_rows"]
+    assert (exported["units"], exported["price"]) == ("0.00000001", "0.00000000")
+    assert restore(signed_in, before).status_code == 204
+    assert without_time(export(signed_in)) == without_time(before)
 
 
 @pytest.mark.parametrize(
@@ -264,7 +267,7 @@ def test_tiny_units_and_a_zero_price_stay_plain_text(signed_in: TestClient) -> N
         ({"amount": "-300.00"}, "imports.0.fund_rows.0.amount"),
         ({"amount": "300.001"}, "imports.0.fund_rows.0.amount"),
         ({"units": "0.00"}, "imports.0.fund_rows.0.units"),
-        ({"units": "1.12345678"}, "imports.0.fund_rows.0.units"),
+        ({"units": "1.123456789"}, "imports.0.fund_rows.0.units"),
         ({"kind": ""}, "imports.0.fund_rows.0.kind"),
         ({"fund": ""}, "imports.0.fund_rows.0.fund"),
         ({"entries": [{"entry": 9, "linked": False}]}, "imports.0.fund_rows.0.entries"),
