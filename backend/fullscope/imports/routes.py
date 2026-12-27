@@ -341,8 +341,9 @@ def confirm(
     confirm_closed: bool = False,
     confirm_alone: bool = False,
 ) -> BatchDetail:
-    """409 `pair_exists` for buys sent without a pair while a cash row matches them, unless
-    `confirm_alone`: confirming both would count the cash twice (ADR-0026)."""
+    """409 `pair_exists` for buys sent without a pair while a cash row matches them, also one
+    whose transfer only another open buy explains, unless `confirm_alone`: the cash could
+    count twice (ADR-0026)."""
     choices = [
         service.Choice(**choice.model_dump(exclude={"split"}), split=split_draft(choice.split))
         for choice in form.rows

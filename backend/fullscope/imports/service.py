@@ -379,9 +379,10 @@ def _confirm_buys(
             taken.add(pair)
     ask: list[int] = []
     for row_id in unpaired:
-        if not alone and set(matches[row_id].pairs) - taken:
+        match = matches[row_id]
+        if not alone and {*match.pairs, *match.explained} - taken:
             ask.append(row_id)
-        elif matches[row_id].conflict is not None:  # `alone` never overrides it
+        elif match.conflict is not None:  # `alone` never overrides it
             raise InvalidImport(
                 f"Row {row_id}: Its cash row is recorded as something else: fix that entry first."
             )

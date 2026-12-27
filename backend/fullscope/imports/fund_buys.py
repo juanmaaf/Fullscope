@@ -24,6 +24,7 @@ class BuyMatch:
     pair: Leg | None  # the suggested one of `pairs`; None on a tie too
     pairs: list[Leg]  # an open cash row, or the transfer to the fund a cash row already made
     conflict: Leg | None  # the entry a matching cash row made instead, with or without pairs
+    explained: list[Leg]  # as `conflict`, but transfers another open buy may take
 
 
 def _funds(db: Session, currency: str, isin: str | None) -> list[Account]:
@@ -91,6 +92,7 @@ def match_buys(db: Session, cash: Account) -> dict[int, BuyMatch]:
             pair=legs[pairs[buy.id]] if buy.id in pairs else None,
             pairs=list(legs.values()),
             conflict=conflicts[0] if conflicts else None,
+            explained=[leg for row_id, leg in other[buy.id].items() if row_id in explained],
         )
     return matches
 
