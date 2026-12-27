@@ -63,14 +63,14 @@ class Suggestion:
     pair: Leg | None = None  # source "transfer_match": the other leg
 
 
-def _fold(text: str) -> str:
+def fold(text: str) -> str:
     """Ignoring case and accents: "Nómina" and "NOMINA" match."""
     decomposed = unicodedata.normalize("NFKD", text)
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def is_bizum(label: str) -> bool:
-    return "bizum" in _fold(label)
+    return "bizum" in fold(label)
 
 
 def _fit(category: CategoryRef, money_in: bool) -> Template | None:
@@ -91,15 +91,15 @@ def suggest(
     """`built_in` maps each default category's key to it, leaving out hidden or deleted ones."""
     if is_bizum(label):
         return None
-    text, money_in = _fold(f"{label} {extra}"), amount_minor > 0
+    text, money_in = fold(f"{label} {extra}"), amount_minor > 0
     for rule in rules:
         template = _fit(rule.category, money_in)
-        if template and _fold(rule.text) in text:
+        if template and fold(rule.text) in text:
             return Suggestion(template, rule.category.id, None, "rule", rule.id, rule.text)
     for word, key in BUILT_IN:
         category = built_in.get(key)
         template = category and _fit(category, money_in)
-        if category and template and re.search(rf"\b{_fold(word)}\b", text):
+        if category and template and re.search(rf"\b{fold(word)}\b", text):
             return Suggestion(template, category.id, None, "built_in", None, word)
     if last is None:
         return None

@@ -29,8 +29,10 @@ from fullscope.imports.core import (
     single_closings,
     to_minor,
 )
+from fullscope.imports.fund_buys import BuyMatch, accounts_for, match_buys
 from fullscope.imports.fund_staging import new_rows
 from fullscope.imports.inversis import INVERSIS
+from fullscope.imports.inversis_funds import Operation
 from fullscope.imports.match import Leg, match, pairs_for
 from fullscope.imports.models import FundRowEntry, ImportBatch, ImportRow, StagedFundRow
 from fullscope.imports.read import read
@@ -242,6 +244,7 @@ class Choice:
     category_id: int | None = None
     to_account_id: int | None = None
     # A transfer's other leg (#137): an open row of another import, or a transfer entry.
+    # A buy's: the cash row that paid it, or the transfer that row made (ADR-0026).
     pair_row_id: int | None = None
     pair_entry_id: int | None = None
     split: entries.SplitDraft | None = None
@@ -253,6 +256,14 @@ class BalanceConflict(Exception):
     def __init__(self, yours_minor: int, file_minor: int) -> None:
         super().__init__("A different balance is already recorded on that date.")
         self.yours_minor, self.file_minor = yours_minor, file_minor
+
+
+class PairExists(Exception):
+    """Buys confirmed alone while a cash row that may have paid them exists: ask first."""
+
+    def __init__(self, row_ids: list[int]) -> None:
+        super().__init__("A cash row may already hold this buy.")
+        self.row_ids = row_ids
 
 
 def _ref(db: Session, account_id: int) -> AccountRef:
@@ -279,15 +290,24 @@ def _open(row: ImportRow) -> None:
 
 
 def confirm(
-    db: Session, batch_id: int, choices: Sequence[Choice], confirmed: bool = False
+    db: Session,
+    batch_id: int,
+    choices: Sequence[Choice],
+    confirmed: bool = False,
+    alone: bool = False,
 ) -> ImportBatch:
     """Each chosen row becomes an entry on its operation date.
 
     All or none: on an error nothing is committed, and the request's session rolls back. A
     new entry dated in a closed month, or the other row of a pair, needs the user's
-    confirmation (#139); linking to an existing entry changes no figure.
+    confirmation (#139); linking to an existing entry changes no figure. `alone`: the user
+    agreed to confirm buys without the cash rows that match them.
     """
     batch = get_batch(db, batch_id)
+    if batch.source == FUND_SOURCE:
+        month_close.check_open(db, _confirm_buys(db, batch, choices, alone), confirmed)
+        db.commit()
+        return batch
     account = _ref(db, batch.account_id)
     rows = _rows(batch, [choice.row_id for choice in choices])
     touched: list[date] = []
@@ -318,6 +338,92 @@ def confirm(
     month_close.check_open(db, touched, confirmed)
     db.commit()
     return batch
+
+
+def _confirm_buys(
+    db: Session, batch: ImportBatch, choices: Sequence[Choice], alone: bool
+) -> list[date]:
+    """Each chosen buy becomes a transfer to its fund on the operation date, or links to the
+    one its cash row made (ADR-0026). Oldest first. Returns the new entries' dates."""
+    cash = _account(db, batch.account_id)
+    rows = _pick(batch.fund_rows, [choice.row_id for choice in choices])
+    matches = match_buys(db, cash)
+    touched: list[date] = []
+    unpaired: list[int] = []
+    taken: set[Leg] = set()
+    chosen = zip(rows, choices, strict=True)
+    for row, choice in sorted(chosen, key=lambda c: (c[0].operation_date, c[0].position)):
+        try:
+            fund = _fund_for(db, row, choice, cash.currency)
+            pair = _buy_pair(matches[row.id], choice, fund.id)
+            if pair in taken:
+                raise InvalidImport("The row or entry to pair with is taken by another buy.")
+            if pair is not None and pair.entry_id is not None:
+                row.links.append(FundRowEntry(entry_id=pair.entry_id, linked=True))
+                taken.add(pair)
+                continue
+            to = AccountRef(fund.id, fund.currency)
+            form = form_for(-row.amount_minor, _ref(db, cash.id), choice.template, None, to)
+            check_form(form)
+        except (InvalidImport, InvalidEntry) as e:
+            raise InvalidImport(f"Row {row.id}: {e}") from e
+        entry = entries.add_entry(db, form, row.operation_date)
+        db.flush()  # gives the entry its id
+        row.links.append(FundRowEntry(entry_id=entry.id, linked=False))
+        touched.append(row.operation_date)
+        if pair is None:
+            unpaired.append(row.id)
+        else:
+            paid = db.get_one(ImportRow, pair.row_id)
+            paid.entry_id, paid.linked = entry.id, True
+            taken.add(pair)
+    ask: list[int] = []
+    for row_id in unpaired:
+        match = matches[row_id]
+        if not alone and {*match.pairs, *match.explained} - taken:
+            ask.append(row_id)
+        elif match.conflict is not None:  # `alone` never overrides it
+            raise InvalidImport(
+                f"Row {row_id}: Its cash row is recorded as something else: fix that entry first."
+            )
+    if ask:
+        raise PairExists(ask)
+    return touched
+
+
+def _fund_for(db: Session, row: StagedFundRow, choice: Choice, currency: str) -> Account:
+    """The account an open buy goes to. One without an ISIN gets the buy's."""
+    if not row.to_review:
+        raise InvalidImport("Already confirmed or skipped.")
+    if row.kind != Operation.BUY:
+        raise InvalidImport("Only buys can be confirmed.")
+    if choice.template != Template.TRANSFER or choice.category_id is not None or choice.split:
+        raise InvalidImport("A buy is a transfer to its fund.")
+    account = next(
+        (a for a in accounts_for(db, currency, row.isin) if a.id == choice.to_account_id), None
+    )
+    if account is None:
+        raise InvalidImport("Choose the account with this ISIN; if none has it, one without any.")
+    account.isin = row.isin
+    return account
+
+
+def _buy_pair(match: BuyMatch, choice: Choice, fund_id: int) -> Leg | None:
+    """The cash row or entry `choice` pairs the buy with, checked; None: the buy alone."""
+    chosen = (choice.pair_row_id, choice.pair_entry_id)
+    if chosen == (None, None):
+        return None
+    pair = next((leg for leg in match.pairs if (leg.row_id, leg.entry_id) == chosen), None)
+    if pair is None:
+        raise InvalidImport("The row or entry to pair with doesn't match this buy.")
+    if pair.entry_id is not None and pair.account_id != fund_id:
+        raise InvalidImport("The transfer to pair with goes to another account.")
+    return pair
+
+
+def buy_matches(db: Session, batch: ImportBatch) -> dict[int, BuyMatch]:
+    """What each open buy of the batch can be confirmed with, worked out now (never stored)."""
+    return match_buys(db, _account(db, batch.account_id)) if batch.source == FUND_SOURCE else {}
 
 
 def _in_transit(db: Session, form: Form, row: ImportRow, pair: ImportRow) -> None:

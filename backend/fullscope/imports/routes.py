@@ -19,6 +19,7 @@ from fullscope.entries.core import Template
 from fullscope.entries.routes import SplitIn, split_draft
 from fullscope.imports import service
 from fullscope.imports.core import InvalidImport
+from fullscope.imports.fund_buys import BuyMatch
 from fullscope.imports.inversis_funds import operation_of
 from fullscope.imports.match import Leg
 from fullscope.imports.models import ImportBatch, ImportRow, StagedFundRow
@@ -105,6 +106,17 @@ class RowOut(BaseModel):
     several_pairs: bool  # matches more than one transfer leg: the user chooses (#137)
 
 
+class BuyOut(BaseModel):
+    """What an open buy can be confirmed with (ADR-0026)."""
+
+    accounts: list[int]  # the fund accounts with its ISIN; none: create one, or pick one without
+    pair: PairOut | None  # the suggested one of `pairs`
+    pairs: list[PairOut]  # open cash rows, or transfers to the fund cash rows already made
+    # The entry a matching cash row made instead, with or without `pairs`: fix it first to
+    # confirm the buy alone.
+    conflict: PairOut | None
+
+
 class FundRowOut(BaseModel):
     """A row of a fund operations file, in the file's order (ADR-0025)."""
 
@@ -122,6 +134,7 @@ class FundRowOut(BaseModel):
     amount: str  # always positive
     entry_ids: list[int]
     skipped: bool
+    buy: BuyOut | None  # open buys only
 
 
 class BatchDetail(BatchOut):
@@ -239,7 +252,16 @@ def get_batch(batch_id: int, db: Db) -> BatchDetail:
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
-def _fund_row(row: StagedFundRow, units: int) -> FundRowOut:
+def _buy(match: BuyMatch) -> BuyOut:
+    return BuyOut(
+        accounts=match.accounts,
+        pair=None if match.pair is None else _pair(match.pair),
+        pairs=[_pair(leg) for leg in match.pairs],
+        conflict=None if match.conflict is None else _pair(match.conflict),
+    )
+
+
+def _fund_row(row: StagedFundRow, units: int, match: BuyMatch | None) -> FundRowOut:
     operation = operation_of(row.kind)
     return FundRowOut(
         id=row.id,
@@ -256,6 +278,7 @@ def _fund_row(row: StagedFundRow, units: int) -> FundRowOut:
         amount=format_amount(row.amount_minor, units),
         entry_ids=[link.entry_id for link in row.links],
         skipped=row.skipped,
+        buy=None if match is None else _buy(match),
     )
 
 
@@ -266,7 +289,8 @@ def _detail(db: Session, batch: ImportBatch) -> BatchDetail:
         _row(row, units, suggested.by_row.get(row.id), row.id in suggested.ties)
         for row in batch.rows
     ]
-    fund_rows = [_fund_row(row, units) for row in batch.fund_rows]
+    buys = service.buy_matches(db, batch)
+    fund_rows = [_fund_row(row, units, buys.get(row.id)) for row in batch.fund_rows]
     return BatchDetail(**_batch(db, batch).model_dump(), rows=rows, fund_rows=fund_rows)
 
 
@@ -279,7 +303,7 @@ class ChoiceIn(BaseModel):
     category_id: int | None = None
     to_account_id: int | None = None  # a transfer's other account
     pair_row_id: int | None = None  # a transfer's other leg (#137): a row of another import
-    pair_entry_id: int | None = None  # or a transfer entry already there
+    pair_entry_id: int | None = None  # or a transfer entry already there; a buy's as well
     split: SplitIn | None = None  # a split of a money-out row: the shares add up to the row
 
 
@@ -310,12 +334,27 @@ def _changed(db: Session, change: Callable[[], ImportBatch]) -> BatchDetail:
 
 
 @router.post("/api/imports/{batch_id}/confirm")
-def confirm(batch_id: int, form: ConfirmIn, db: Db, confirm_closed: bool = False) -> BatchDetail:
+def confirm(
+    batch_id: int,
+    form: ConfirmIn,
+    db: Db,
+    confirm_closed: bool = False,
+    confirm_alone: bool = False,
+) -> BatchDetail:
+    """409 `pair_exists` for buys sent without a pair while a cash row matches them, also one
+    whose transfer only another open buy explains, unless `confirm_alone`: the cash could
+    count twice (ADR-0026)."""
     choices = [
         service.Choice(**choice.model_dump(exclude={"split"}), split=split_draft(choice.split))
         for choice in form.rows
     ]
-    return _changed(db, lambda: service.confirm(db, batch_id, choices, confirm_closed))
+    try:
+        return _changed(
+            db, lambda: service.confirm(db, batch_id, choices, confirm_closed, confirm_alone)
+        )
+    except service.PairExists as e:
+        detail = {"code": "pair_exists", "row_ids": e.row_ids}
+        raise HTTPException(status_code=409, detail=detail) from e
 
 
 @router.post("/api/imports/{batch_id}/skip")
