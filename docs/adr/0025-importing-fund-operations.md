@@ -6,6 +6,8 @@ decision-makers: Juanma
 
 # Importing fund operations: order number as identity, their own staging table, switches grouped only when unambiguous
 
+Partly superseded: [ADR-0026](0026-matching-fund-buys-and-switches.md) replaces the **Grouping** rule and the buy part of the **Dates** rule.
+
 ## Context and Problem Statement
 
 The Inversis funds operations file ([#204](https://github.com/juanmaaf/Fullscope/issues/204)) lists buys and switch legs. [ADR-0019](0019-importing-bank-and-broker-files.md) covers cash files: rows with a running balance and no movement ID. These rows have an order number, a fund, units and a price, and no balance. [ADR-0018](0018-investments-value-and-cost-per-fund.md) defines a switch from one fund to one other, but the file lists each leg on its own row, and one sale may go into several funds. To decide: where the rows are staged, what identifies them, how legs become switches, how cost is shared, and which date an entry takes.
