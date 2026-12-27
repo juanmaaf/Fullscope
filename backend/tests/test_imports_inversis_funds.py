@@ -83,7 +83,7 @@ def test_operation_types(text: str, expected: Operation | None) -> None:
         ({"amount": "0.00"}, "column Importe neto: expected more than 0"),
         ({"amount": "300,00"}, "column Importe neto: expected a number like -4.50"),
         ({"amount": ""}, "column Importe neto: expected a number like -4.50"),
-        ({"units": "12.34567891"}, "column Títulos/NOMINAL: more than 7 decimals"),
+        ({"units": "12.345678912"}, "column Títulos/NOMINAL: more than 8 decimals"),
         ({"units": "0"}, "column Títulos/NOMINAL: expected more than 0"),
         ({"price": "24.300000001"}, "column Precio Neto: more than 8 decimals"),
         ({"day": "2026-02-30"}, "column Fechas Operación: not a real date"),
